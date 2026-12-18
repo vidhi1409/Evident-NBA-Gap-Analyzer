@@ -69,6 +69,8 @@ class FrameworkVersion(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     total_marks: Mapped[float] = mapped_column(Float, default=0)
     is_demo_configuration: Mapped[bool] = mapped_column(Boolean, default=True)
+    validation_status: Mapped[str] = mapped_column(String(40), default="demo_provisional")
+    programme_scope: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
     created_by: Mapped[str] = mapped_column(String(120), default="")
     approved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -91,6 +93,7 @@ class FrameworkCriterion(Base):
     reference: Mapped[str] = mapped_column(String(200), default="")
     subcriteria: Mapped[list] = mapped_column(JSON, default=list)  # [{code,label,hint,requiredEvidence}]
     checklist: Mapped[list] = mapped_column(JSON, default=list)  # [{id,label,hint}]
+    rules: Mapped[list] = mapped_column(JSON, default=list)  # typed scoring rules; never executable code
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     framework: Mapped[FrameworkVersion] = relationship(back_populates="criteria")
 
@@ -116,6 +119,7 @@ class Document(Base):
     size_kb: Mapped[int] = mapped_column(Integer, default=0)
     department_id: Mapped[str] = mapped_column(String(40), index=True)
     criterion_id: Mapped[str] = mapped_column(String(12), index=True, default="C1")
+    sub_code: Mapped[str] = mapped_column(String(20), default="")
     sub_item: Mapped[str] = mapped_column(String(240), default="")
     academic_year: Mapped[str] = mapped_column(String(20), default="2025-26", index=True)
     semester: Mapped[str] = mapped_column(String(40), default="")
@@ -144,6 +148,8 @@ class Document(Base):
     quality_issues: Mapped[list] = mapped_column(JSON, default=list)
     extracted_text: Mapped[str] = mapped_column(Text, default="")
     extracted_meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    ocr_meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    processing_history: Mapped[list] = mapped_column(JSON, default=list)
     classification: Mapped[dict] = mapped_column(JSON, default=dict)
     replaces_doc_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
     is_demo_seed: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -350,6 +356,8 @@ class Reminder(Base):
     priority: Mapped[str] = mapped_column(String(20), default="medium")
     department_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     criterion_id: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    sub_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    evidence_type: Mapped[str | None] = mapped_column(String(160), nullable=True)
     due_date: Mapped[str | None] = mapped_column(String(20), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="open", index=True)  # open | resolved
     source_record_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
@@ -357,6 +365,7 @@ class Reminder(Base):
     created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
     resolved_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     last_seen_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+    email_sent_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
 class BackupRecord(Base):
@@ -463,6 +472,9 @@ class ScoreCalculation(Base):
     max_marks: Mapped[float] = mapped_column(Float, default=0)
     provisional: Mapped[bool] = mapped_column(Boolean, default=True)
     breakdown: Mapped[list] = mapped_column(JSON, default=list)
+    programme_id: Mapped[str] = mapped_column(String(60), default="all")
+    basis: Mapped[str] = mapped_column(String(40), default="provisional_working")
+    framework_validation_status: Mapped[str] = mapped_column(String(40), default="demo_provisional")
 
 
 class ErpRecord(Base):
@@ -475,3 +487,73 @@ class ErpRecord(Base):
     connection_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
     import_id: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
     created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class ScoreInput(Base):
+    """Typed institutional numerical inputs used by quantitative/attainment scoring rules."""
+    __tablename__ = "score_inputs"
+    __table_args__ = (UniqueConstraint("framework_id", "cycle_id", "programme_id", "key"),)
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    framework_id: Mapped[str] = mapped_column(String(50), index=True)
+    cycle_id: Mapped[str] = mapped_column(String(60), default="")
+    programme_id: Mapped[str] = mapped_column(String(60), default="ALL")
+    key: Mapped[str] = mapped_column(String(80))
+    value: Mapped[float] = mapped_column(Float, default=0)
+    unit: Mapped[str] = mapped_column(String(30), default="")
+    source: Mapped[str] = mapped_column(String(200), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    updated_by: Mapped[str] = mapped_column(String(120), default="")
+    updated_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class QualitativeAssessment(Base):
+    """Authorized human qualitative review used by qualitative scoring rules."""
+    __tablename__ = "qualitative_assessments"
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    framework_id: Mapped[str] = mapped_column(String(50), index=True)
+    cycle_id: Mapped[str] = mapped_column(String(60), default="")
+    programme_id: Mapped[str] = mapped_column(String(60), default="ALL")
+    criterion_id: Mapped[str] = mapped_column(String(12), index=True)
+    sub_code: Mapped[str] = mapped_column(String(20), default="")
+    reviewer_id: Mapped[str] = mapped_column(String(40), default="")
+    reviewer_name: Mapped[str] = mapped_column(String(120), default="")
+    reviewer_role: Mapped[str] = mapped_column(String(20), default="")
+    score: Mapped[float] = mapped_column(Float, default=0)
+    max_score: Mapped[float] = mapped_column(Float, default=100)
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class ClassificationFeedback(Base):
+    """Human corrections stored as governed feedback data for later model review."""
+    __tablename__ = "classification_feedback"
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(60), index=True)
+    predicted_criterion: Mapped[str] = mapped_column(String(12), default="")
+    predicted_sub: Mapped[str] = mapped_column(String(240), default="")
+    predicted_category: Mapped[str] = mapped_column(String(80), default="")
+    corrected_criterion: Mapped[str] = mapped_column(String(12), default="")
+    corrected_sub: Mapped[str] = mapped_column(String(240), default="")
+    corrected_category: Mapped[str] = mapped_column(String(80), default="")
+    reviewer_id: Mapped[str] = mapped_column(String(40), default="")
+    reviewer_name: Mapped[str] = mapped_column(String(120), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class ErpSyncLog(Base):
+    __tablename__ = "erp_sync_logs"
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    connection_id: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
+    entity: Mapped[str] = mapped_column(String(40), default="students")
+    status: Mapped[str] = mapped_column(String(20), default="running")  # running | success | failed | cancelled
+    mode: Mapped[str] = mapped_column(String(20), default="full")  # full | incremental
+    pages_fetched: Mapped[int] = mapped_column(Integer, default=0)
+    records_fetched: Mapped[int] = mapped_column(Integer, default=0)
+    import_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    watermark: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str] = mapped_column(String(120), default="")
+    started_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+    finished_at: Mapped[str | None] = mapped_column(String(40), nullable=True)

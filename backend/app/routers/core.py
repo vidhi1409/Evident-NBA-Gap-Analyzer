@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import (
-    AuditEvent, BaseMark, ConflictGroup, CoverageCell, Department, Document, DocumentVersion, FrameworkVersion, Gap,
-    Milestone, Notification, Program, SarDraft, Setting, SharedCoverage, Snapshot, User, new_id, now_iso,
+    AuditEvent, BaseMark, ClassificationFeedback, ConflictGroup, CoverageCell, Department, Document, DocumentVersion,
+    FrameworkVersion, Gap, Milestone, Notification, Program, SarDraft, Setting, SharedCoverage, Snapshot, User,
+    new_id, now_iso,
 )
 from ..schemas import (
     AssignGapIn, ConflictResolveIn, DemoLoginIn, DocMetadataPatch, DocReviewIn, LanguageIn, LoginIn, NotificationReadIn,
@@ -173,22 +174,40 @@ def review_evidence(doc_id: str, body: DocReviewIn, user: User = Depends(require
         doc.reviewer = actor.name
         doc.flagged = None
         doc.review_flag = None
+        if not doc.sub_code:
+            import re as _re
+            m = _re.search(r"\bC\d+\.\d+\b", doc.sub_item or "")
+            doc.sub_code = m.group(0).upper() if m else ""
         log_audit(db, actor, "Document verified", "Evidence", doc.file_name,
-                  f"Classification accepted at {int(doc.confidence)}% rule-based match score for {doc.criterion_id}: {doc.sub_item}. Counted as verified evidence.", doc.department_id)
+                  f"Classification accepted at {int(doc.confidence)}% ({(doc.classification or {}).get('method', 'classifier')}) for {doc.criterion_id}: {doc.sub_item}. Counted as verified evidence.", doc.department_id)
     elif decision == "correct":
         crit = (body.criterionId or doc.criterion_id or "").strip()
         if not crit:
             raise HTTPException(status_code=422, detail="Choose a criterion.")
         sub = (body.subItem or doc.sub_item).strip()
-        changed = crit != doc.criterion_id or sub != doc.sub_item
+        old_crit, old_sub = doc.criterion_id, doc.sub_item
+        changed = crit != old_crit or sub != old_sub
         doc.criterion_id = crit
         doc.sub_item = sub
+        import re as _re
+        m = _re.search(r"\bC\d+\.\d+\b", sub)
+        doc.sub_code = m.group(0).upper() if m else ""
         doc.status = "verified"
         doc.reviewer = actor.name
         doc.flagged = None
         doc.review_flag = None
+        if changed:
+            # Human correction is stored as governed feedback for later model review (never auto-retrained).
+            db.add(ClassificationFeedback(
+                id=f"cf-{__import__('uuid').uuid4().hex[:10]}", document_id=doc.id,
+                predicted_criterion=old_crit, predicted_sub=old_sub,
+                predicted_category=str((doc.classification or {}).get("predicted_category") or ""),
+                corrected_criterion=crit, corrected_sub=sub,
+                corrected_category=doc.category or "", reviewer_id=actor.id, reviewer_name=actor.name,
+                note=(body.note or "")[:1000], created_at=now_iso(),
+            ))
         log_audit(db, actor, "Classification corrected" if changed else "Document verified", "Evidence", doc.file_name,
-                  (f"Human reviewer changed classification from {doc.criterion_id} to {crit} ({sub}). {body.note or ''}" if changed
+                  (f"Human reviewer changed classification from {old_crit} to {crit} ({sub}). {body.note or ''}" if changed
                    else f"Manual confirmation. {body.note or ''}"), doc.department_id)
     elif decision == "request_info":
         doc.review_flag = "info_requested"

@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import (
-    AccreditationCycle, BaseMark, CoverageCell, Document, FrameworkCriterion, FrameworkVersion, Gap, SharedCoverage,
-    User, now_iso,
+    AccreditationCycle, BaseMark, CoverageCell, Document, FrameworkCriterion, FrameworkVersion, Gap, Reminder,
+    SharedCoverage, User, now_iso,
 )
 from ..schemas import FrameworkCreateIn, FrameworkUpdateIn, ActivateFrameworkIn
 from ..security import get_current_user, require_roles
@@ -19,6 +19,7 @@ from ..serializers import framework_out, state_snapshot
 from ..services import get_setting, log_audit, notify, set_setting
 from ..services.documents import framework_criteria, save_bytes, storage_path
 from ..services.engine import compute_scores, generate_reminders
+from ..services.rules import framework_validation_status, normalise_rules
 
 router = APIRouter(prefix="/api/frameworks", tags=["frameworks"])
 
@@ -27,7 +28,7 @@ def criterion_detail(c: FrameworkCriterion) -> dict:
     return {
         "code": c.code, "name": c.name, "shortName": c.short_name, "maxMarks": c.max_marks, "kind": c.kind,
         "description": c.description, "reference": c.reference, "subcriteria": c.subcriteria or [],
-        "sortOrder": c.sort_order,
+        "rules": c.rules or [], "sortOrder": c.sort_order,
     }
 
 
@@ -37,13 +38,14 @@ def framework_detail(db: Session, f: FrameworkVersion) -> dict:
     out["criteria"] = [criterion_detail(c) for c in sorted(f.criteria, key=lambda x: x.sort_order)]
     out["criteriaCount"] = len(out["criteria"])
     out["subcriteriaCount"] = sum(len(c["subcriteria"]) for c in out["criteria"])
+    out["rulesCount"] = sum(len(c["rules"]) for c in out["criteria"])
     out["isActive"] = f.id == active_id
     cycles = db.query(AccreditationCycle).filter(AccreditationCycle.framework_id == f.id).all()
     out["linkedCycles"] = [{"id": c.id, "label": c.label, "status": c.status} for c in cycles]
     return out
 
 
-def _normalise_criteria(items) -> list[dict]:
+def _normalise_criteria(items, is_demo: bool = True) -> list[dict]:
     out = []
     codes = set()
     for idx, c in enumerate(items):
@@ -51,7 +53,7 @@ def _normalise_criteria(items) -> list[dict]:
             data = {
                 "code": c.code, "name": c.name, "shortName": c.short_name, "maxMarks": c.max_marks,
                 "kind": c.kind, "description": c.description, "reference": c.reference,
-                "subcriteria": c.subcriteria or [],
+                "subcriteria": c.subcriteria or [], "rules": c.rules or [],
             }
         elif hasattr(c, "model_dump"):
             data = c.model_dump()
@@ -80,11 +82,21 @@ def _normalise_criteria(items) -> list[dict]:
             if scode in sub_codes:
                 raise HTTPException(status_code=422, detail=f"Duplicate subcriterion code {scode} in {code}.")
             sub_codes.add(scode)
-            subs.append({"code": scode, "label": slabel, "hint": str(s.get("hint", "")), "requiredEvidence": bool(s.get("requiredEvidence", True))})
+            entry = {"code": scode, "label": slabel, "hint": str(s.get("hint", "")), "requiredEvidence": bool(s.get("requiredEvidence", True))}
+            if s.get("evidenceType"):
+                entry["evidenceType"] = str(s.get("evidenceType"))[:160]
+            subs.append(entry)
+        raw_rules = data.get("rules")
+        if raw_rules is None and isinstance(c, FrameworkCriterion):
+            raw_rules = c.rules or []
+        try:
+            rules = normalise_rules(raw_rules or [], code, sorted(sub_codes), marks, is_demo)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
         out.append({
             "code": code, "name": name, "short_name": str(data.get("shortName", "")).strip() or name[:60],
             "max_marks": marks, "kind": data.get("kind", "program"), "description": str(data.get("description", "")),
-            "reference": str(data.get("reference", "")), "subcriteria": subs, "sort_order": idx,
+            "reference": str(data.get("reference", "")), "subcriteria": subs, "rules": rules, "sort_order": idx,
             "checklist": [{"id": s["code"], "label": s["label"], "hint": s["hint"]} for s in subs],
         })
     if not out:
@@ -104,7 +116,7 @@ def _criteria_signature(db: Session, framework_id: str) -> list[dict]:
     rows = db.query(FrameworkCriterion).filter(FrameworkCriterion.framework_id == framework_id).order_by(FrameworkCriterion.sort_order).all()
     return [
         {"code": r.code, "name": r.name, "shortName": r.short_name, "maxMarks": r.max_marks, "kind": r.kind,
-         "subcriteria": r.subcriteria or []}
+         "subcriteria": r.subcriteria or [], "rules": r.rules or []}
         for r in rows
     ]
 
@@ -174,6 +186,21 @@ def _diff(db: Session, base: FrameworkVersion | None, target_criteria: list[dict
             changes.append({"field": "subcriteriaRemoved", "items": [s["code"] for s in subs_removed]})
         if req_changed:
             changes.append({"field": "requiredEvidenceChanged", "items": req_changed})
+        old_rules = {r.get("id"): r for r in old.get("rules", [])}
+        new_rules = {r.get("id"): r for r in new.get("rules", [])}
+        rules_added = [rid for rid in new_rules if rid not in old_rules]
+        rules_removed = [rid for rid in old_rules if rid not in new_rules]
+        rules_changed = []
+        for rid in old_rules.keys() & new_rules.keys():
+            if old_rules[rid] != new_rules[rid]:
+                fields = [k for k in set(old_rules[rid]) | set(new_rules[rid]) if old_rules[rid].get(k) != new_rules[rid].get(k)]
+                rules_changed.append({"ruleId": rid, "fields": sorted(fields)})
+        if rules_added:
+            changes.append({"field": "rulesAdded", "items": rules_added})
+        if rules_removed:
+            changes.append({"field": "rulesRemoved", "items": rules_removed})
+        if rules_changed:
+            changes.append({"field": "rulesChanged", "items": rules_changed})
         if changes:
             changed.append({"code": code, "name": new["name"], "changes": changes})
             affected_codes.add(code)
@@ -232,17 +259,18 @@ def create_framework(body: FrameworkCreateIn, user: User = Depends(require_roles
     source_id = body.cloneFromId or get_setting(db, "activeFrameworkId")
     source = db.get(FrameworkVersion, source_id) if source_id else None
     if body.criteria is not None:
-        normalised = _normalise_criteria(body.criteria)
+        normalised = _normalise_criteria(body.criteria, body.isDemoConfiguration)
     elif source:
-        normalised = _normalise_criteria(source.criteria)
+        normalised = _normalise_criteria(source.criteria, body.isDemoConfiguration)
     else:
         raise HTTPException(status_code=422, detail="Provide criteria or a source framework to clone.")
+    validation_status = "demo_provisional" if body.isDemoConfiguration else ("source_declared" if body.sourceReference.strip() else "unvalidated")
     fw = FrameworkVersion(
         id=f"fw-{uuid.uuid4().hex[:8]}", label=body.label.strip(), sar_version=body.sarVersion.strip(),
         effective_cycle=body.effectiveCycle.strip(), effective_date=body.effectiveDate, status="draft",
         source_reference=body.sourceReference.strip(), publication_info=body.publicationInfo.strip(),
         notes=body.notes.strip(), is_demo_configuration=body.isDemoConfiguration, created_at=now_iso(),
-        created_by=user.name, approved_by=None, approved_at=None,
+        created_by=user.name, approved_by=None, approved_at=None, validation_status=validation_status,
     )
     _set_criteria(db, fw, normalised)
     db.add(fw)
@@ -263,7 +291,7 @@ def update_framework(framework_id: str, body: FrameworkUpdateIn, user: User = De
         raise HTTPException(status_code=409, detail="Only draft frameworks can be edited. Clone this version to start a new draft.")
     fields = body.model_dump(exclude_unset=True)
     if "criteria" in fields and fields["criteria"] is not None:
-        normalised = _normalise_criteria(body.criteria or [])
+        normalised = _normalise_criteria(body.criteria or [], fw.is_demo_configuration)
         _set_criteria(db, fw, normalised)
     for attr_in, attr in (
         ("label", "label"), ("sarVersion", "sar_version"), ("effectiveCycle", "effective_cycle"),
@@ -277,6 +305,7 @@ def update_framework(framework_id: str, body: FrameworkUpdateIn, user: User = De
             setattr(fw, attr, value)
     if "isDemoConfiguration" in fields and fields["isDemoConfiguration"] is not None:
         fw.is_demo_configuration = bool(fields["isDemoConfiguration"])
+    fw.validation_status = "demo_provisional" if fw.is_demo_configuration else ("source_declared" if fw.source_reference else "unvalidated")
     if not fw.label:
         raise HTTPException(status_code=422, detail="Framework label is required.")
     log_audit(db, user, "Framework draft updated", "Framework", fw.label,
@@ -330,6 +359,11 @@ def submit_framework(framework_id: str, user: User = Depends(require_roles("admi
         raise HTTPException(status_code=422, detail="Add at least one criterion before submitting for approval.")
     if not fw.is_demo_configuration and not fw.source_reference:
         raise HTTPException(status_code=422, detail="Add the official source reference before submitting an official (non-demo) framework.")
+    if not fw.is_demo_configuration:
+        for crit in fw.criteria:
+            for rule in (crit.rules or []):
+                if not rule.get("sourceReference") and not fw.source_reference:
+                    raise HTTPException(status_code=422, detail=f"Rule {rule.get('id')} in {crit.code} needs a source reference.")
     fw.status = "pending_approval"
     log_audit(db, user, "Framework submitted for approval", "Framework", fw.label,
               f"Draft {fw.id} submitted for administrative approval. Effective date: {fw.effective_date or 'not set'}. Linked cycle: {fw.effective_cycle or 'not set'}.")
@@ -370,20 +404,47 @@ def activate_framework(framework_id: str, body: ActivateFrameworkIn, user: User 
     if not cycle:
         raise HTTPException(status_code=404, detail="Accreditation cycle not found.")
     previous = cycle.framework_id
+    before_missing = {
+        r.dedupe_key for r in db.query(Reminder).filter(Reminder.status == "open", Reminder.type.in_(["missing_document", "missing_subcriterion"])).all()
+    }
+    score_before = compute_scores(db, persist=False, programme_id=str(get_setting(db, "selectedProgramId", "all")))
     cycle.framework_id = fw.id
-    set_setting(db, "activeFrameworkId", fw.id)
+    current_cycle = str(get_setting(db, "currentCycleId", "2025-26") or "2025-26")
+    selected_year = str(get_setting(db, "selectedAcademicYear", "2025-26") or "2025-26")
+    scope_applied = cycle_id in (current_cycle, selected_year)
+    if scope_applied:
+        set_setting(db, "activeFrameworkId", fw.id)
     log_audit(db, user, "Framework activated", "Framework", fw.label,
               f"Framework {fw.id} linked to cycle {cycle.label}. Previous framework {previous} remains unchanged for its other cycles; "
               "historical score calculations are retained unchanged.")
     notify(db, "Working framework changed", f"{fw.label} is now active for cycle {cycle.label}. Previous score calculations remain in history.", "system", "/admin/framework")
     db.commit()
-    compute_scores(db, persist=True, created_by=user.name)
+    score_after = compute_scores(db, persist=True, created_by=user.name) if scope_applied else None
     db.commit()
+    newly_missing: list[str] = []
+    reminders_result = None
     try:
-        generate_reminders(db)
+        reminders_result = generate_reminders(db)
+        after_missing = {
+            r.dedupe_key for r in db.query(Reminder).filter(Reminder.status == "open", Reminder.type.in_(["missing_document", "missing_subcriterion"])).all()
+        }
+        newly_missing = sorted(after_missing - before_missing)[:50]
     except Exception:
         db.rollback()
-    return {"ok": True, "framework": framework_detail(db, fw), "state": state_snapshot(db, user)}
+    return {
+        "ok": True, "framework": framework_detail(db, fw), "state": state_snapshot(db, user),
+        "activationImpact": {
+            "cycleId": cycle_id, "cycleScoped": scope_applied, "previousFrameworkId": previous,
+            "programmeId": str(get_setting(db, "selectedProgramId", "all")),
+            "readinessBefore": score_before.get("readiness"), "readinessAfter": score_after.get("readiness") if score_after else None,
+            "unsupportedCriteria": [], "newlyMissingEvidence": newly_missing,
+            "newlyMissingEvidenceCount": len(newly_missing), "reminders": reminders_result,
+            "note": (
+                "Assessment calculations are scoped to the selected programme and academic cycle. "
+                "Unrelated accreditation cycles and historical score records were not changed."
+            ),
+        },
+    }
 
 
 @router.post("/{framework_id}/archive")

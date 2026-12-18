@@ -76,9 +76,10 @@ def seed_database(db: Session, force: bool = False) -> bool:
     if force:
         # Order respects foreign keys
         for model in (
-            models.Job, models.ErpRecord, models.ErpImport, models.ErpConnection, models.BackupRecord,
+            models.Job, models.ErpRecord, models.ErpSyncLog, models.ErpImport, models.ErpConnection, models.BackupRecord,
             models.SupportMessage, models.SupportTicket, models.TaskComment, models.TaskEvidence, models.Task,
-            models.Reminder, models.ScoreCalculation, models.Notification, models.AuditEvent,
+            models.Reminder, models.ScoreCalculation, models.ScoreInput, models.QualitativeAssessment,
+            models.ClassificationFeedback, models.Notification, models.AuditEvent,
             models.ConflictGroup, models.SarDraft, models.DocumentVersion, models.Document, models.Gap,
             models.CoverageCell, models.SharedCoverage, models.BaseMark, models.Snapshot, models.Milestone,
             models.Setting, models.FrameworkCriterion, models.AccreditationCycle, models.FrameworkVersion,

@@ -63,10 +63,14 @@ def test_bulk_upload_partial_failure_real_storage_and_pipeline(client, coord):
     detail = client.get(f"/api/evidence/{accepted[0]['docId']}", headers=coord).json()
     assert "Course Outcomes" in detail["extractedText"]
     cls = detail["classification"]
-    assert cls["method"] == "rule_based_keyword_baseline_v1"
-    assert cls["model_trained"] is False and cls["human_review_required"] is True
-    assert "not a trained model" in cls["rationale"].lower()
-    assert detail["confidenceKind"] == "rule_match_score"
+    assert cls["method"] == "tfidf_logreg_hybrid_v1"
+    assert cls["model_trained"] is True and cls["human_review_required"] is True
+    assert cls["calibrated_probability"] is None
+    assert "synthetic" in cls["rationale"].lower() and "human reviewer" in cls["rationale"].lower()
+    assert cls["ranked_candidates"] and cls["ranked_candidates"][0]["criterion_id"] == "C3"
+    assert detail["confidenceKind"] == "model_probability_uncalibrated"
+    # The keyword baseline is preserved for comparison and fallback.
+    assert detail["classification"]["baseline_top"]["method"] == "rule_based_keyword_baseline_v1"
 
     docx = statuses["Faculty_Records_2026.docx"]
     assert docx["status"] == "review"

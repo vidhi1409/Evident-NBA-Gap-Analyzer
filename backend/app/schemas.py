@@ -98,6 +98,7 @@ class SubcriterionIn(BaseModel):
     label: str
     hint: str = ""
     requiredEvidence: bool = True
+    evidenceType: str | None = None
 
 
 class CriterionIn(BaseModel):
@@ -109,6 +110,7 @@ class CriterionIn(BaseModel):
     description: str = ""
     reference: str = ""
     subcriteria: list[SubcriterionIn] = Field(default_factory=list)
+    rules: list[dict[str, Any]] | None = None
 
 
 class FrameworkCreateIn(BaseModel):
@@ -237,3 +239,35 @@ class SupportTicketPatchIn(BaseModel):
 
 class SupportMessageIn(BaseModel):
     body: str
+
+
+# ---- Scoring rules: inputs and qualitative reviews -------------------------
+
+class ScoreInputIn(BaseModel):
+    frameworkId: str | None = None
+    cycleId: str | None = None
+    programmeId: str = "ALL"
+    key: str
+    value: float
+    unit: str = ""
+    source: str = ""
+    note: str = ""
+
+
+class QualitativeAssessmentIn(BaseModel):
+    frameworkId: str | None = None
+    cycleId: str | None = None
+    programmeId: str = "ALL"
+    criterionId: str
+    subCode: str = ""
+    score: float
+    maxScore: float = 100
+    rationale: str = ""
+
+
+# ---- ERP REST sync --------------------------------------------------------
+
+class ErpSyncIn(BaseModel):
+    entity: str = "students"
+    mode: Literal["full", "incremental"] = "full"
+    mapping: dict[str, str] | None = None

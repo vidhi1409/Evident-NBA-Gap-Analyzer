@@ -127,10 +127,21 @@ app.include_router(operations.router)
 @app.get("/api/health", tags=["system"])
 def health():
     settings = get_settings()
-    from .services.documents import tesseract_available
+    from .services.documents import ocr_available_info, tesseract_available
+    info = ocr_available_info()
     return {
         "status": "ok", "app": settings.app_name, "environment": settings.environment,
         "database": "sqlite" if settings.is_sqlite else "postgresql",
         "ocrAvailable": tesseract_available(),
+        "ocr": info,
         "demoDate": settings.demo_date,
     }
+
+
+@app.get("/api/system/ocr", tags=["system"])
+def system_ocr():
+    """Report real OCR engine, version and installed language capabilities."""
+    from .services.documents import ocr_available_info
+    settings = get_settings()
+    return ocr_available_info() | {"maxPages": settings.ocr_max_pages, "pageTimeoutSeconds": settings.ocr_page_timeout_seconds,
+                                   "note": ocr_available_info().get("note", "")}

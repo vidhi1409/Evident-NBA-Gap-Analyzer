@@ -1,0 +1,418 @@
+"""Genuine model-based evidence classification: TF-IDF + logistic regression hybrid.
+
+* The model is trained on a small curated SYNTHETIC labelled corpus (classification_corpus.py).
+  It is a real trained scikit-learn model, not a pretrained transformer and not an accuracy claim
+  for real institutional documents.
+* The original keyword baseline is preserved as an explainable baseline, as a comparison in the
+  evaluation report, and as a fallback when model training/inference is unavailable.
+* Model probabilities are uncalibrated logistic-regression outputs. They are not calibrated
+  prediction probabilities and not semantic similarity from a language model.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from functools import lru_cache
+
+from .classification_corpus import HELDOUT_SAMPLES, TRAIN_SAMPLES
+
+CATEGORY_CUES: dict[str, list[str]] = {
+    "Attainment sheet": ["co po", "attainment", "co po pso", "co attainment"],
+    "Course file": ["lesson plan", "course file", "syllabus", "teaching plan", "course plan"],
+    "Faculty record": ["faculty", "cv", "qualification", "appointment", "resume", "fdp", "publication"],
+    "Student record": ["student", "attendance", "result", "marksheet", "enrolment", "placement", "internship"],
+    "Laboratory record": ["lab", "laboratory", "inventory", "equipment", "calibration", "experiment"],
+    "Policy document": ["policy", "vision", "mission", "minutes", "committee", "feedback", "report"],
+}
+
+STOPWORDS = {
+    "the", "and", "for", "with", "from", "that", "this", "are", "was", "were", "have", "has", "not", "all", "any",
+    "into", "per", "of", "in", "to", "on", "a", "an", "by", "as", "is", "at", "or", "be", "it", "its", "their",
+    "record", "records", "document", "documents", "file", "copy", "uploaded", "upload", "pdf", "docx", "xlsx",
+}
+
+MODEL_NAME = "evident-tfidf-logreg"
+MODEL_VERSION = "1.0.0"
+CORPUS_NAME = "synthetic_curated_v1"
+
+
+def tokenize(text: str) -> list[str]:
+    raw = re.findall(r"[a-zA-Z\u0900-\u097F][a-zA-Z\u0900-\u097F0-9]{1,}", (text or "").lower())
+    out: list[str] = []
+    for t in raw:
+        if t in STOPWORDS or len(t) < 3:
+            continue
+        out.append(t)
+        if t.endswith("s") and len(t) > 4:
+            out.append(t[:-1])
+    return out
+
+
+def criteria_signature(criteria: list[dict]) -> str:
+    parts = []
+    for c in criteria:
+        subs = c.get("subcriteria") or []
+        parts.append("|".join([
+            str(c.get("code", "")), str(c.get("name", "")), str(c.get("short_name", "")),
+            str(c.get("description", ""))[:200], ",".join(str(s.get("code", "")) for s in subs),
+        ]))
+    return hashlib.sha1("||".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+def _criterion_blocks(c: dict) -> list[dict]:
+    subs = c.get("subcriteria") or [{"code": f"{c.get('code', 'C1')}.1", "label": c.get("name", ""), "hint": "", "requiredEvidence": True}]
+    return subs
+
+
+def baseline_scores(text: str, criteria: list[dict]) -> list[dict]:
+    """The original transparent keyword-overlap baseline (match score 0-100, not a probability)."""
+    tokens = tokenize(text[:60_000])
+    counts: dict[str, int] = {}
+    for t in tokens:
+        counts[t] = counts.get(t, 0) + 1
+    scored = []
+    hay = (text or "").lower()
+    for crit in criteria:
+        code = crit.get("code", "")
+        subs = _criterion_blocks(crit)
+        chunks = [(f"{code} {crit.get('name', '')} {crit.get('short_name', '')} {crit.get('description', '')} {crit.get('reference', '')}", 1.0)]
+        for sub in subs:
+            chunks.append((f"{sub.get('code','')} {sub.get('label','')} {sub.get('hint','')}", 2.0))
+        corpus: dict[str, float] = {}
+        for chunk, weight in chunks:
+            for tok in tokenize(chunk):
+                corpus[tok] = max(corpus.get(tok, 0.0), weight)
+        matched: list[str] = []
+        score = 0.0
+        max_score = 0.0
+        for tok, weight in corpus.items():
+            max_score += weight
+            if tok in counts:
+                tf = 1 + min(counts[tok] - 1, 3) * 0.15
+                score += weight * tf
+                matched.append(tok)
+        cat_boost = 0.0
+        for cat, cues in CATEGORY_CUES.items():
+            if any(cue in hay for cue in cues) and any(cue.split()[0] in " ".join(corpus.keys()).lower() for cue in cues):
+                cat_boost += 0.5
+        score += cat_boost
+        normalized = 0.0 if max_score == 0 else min(100.0, round((score / max_score) * 260.0, 1))
+        # best subcriterion
+        best_sub = subs[0]
+        best_sub_score = -1.0
+        for sub in subs:
+            terms = tokenize(f"{sub.get('code','')} {sub.get('label','')} {sub.get('hint','')}")
+            s = sum(1 for t in set(terms) if t in hay)
+            if s > best_sub_score:
+                best_sub_score = s
+                best_sub = sub
+        sub_code = best_sub.get("code", f"{code}.1")
+        scored.append({
+            "criterion_id": code,
+            "criterion_name": crit.get("name", ""),
+            "score": normalized,
+            "raw_matched": len(matched),
+            "matched_terms": sorted(set(matched))[:12],
+            "sub_code": sub_code,
+            "sub_item": f"{sub_code} · {best_sub.get('label', crit.get('name', ''))}",
+            "_subs": subs,
+            "_text": text,
+        })
+    scored.sort(key=lambda x: (-x["score"], x["criterion_id"]))
+    return scored
+
+
+def _baseline_classification(text: str, criteria: list[dict], reason: str = "") -> dict:
+    if not criteria:
+        return {
+            "criterion_id": "C1", "sub_item": "C1.1", "sub_code": "C1.1", "match_score": 0,
+            "method": "rule_based_keyword_baseline_v1", "model_trained": False,
+            "rationale": "No active framework criteria were found. A reviewer must classify this document.",
+            "candidates": [], "matched_terms": [], "human_review_required": True,
+            "uncertain": True, "classification_status": "uncertain",
+        }
+    scored = baseline_scores(text, criteria)
+    top = scored[0]
+    tie = len(scored) > 1 and scored[1]["score"] == top["score"]
+    conf = 0.0 if top["raw_matched"] == 0 else top["score"]
+    rationale = (
+        f"Keyword baseline match score {int(conf)}% from term overlap. "
+        + ("Top two criteria have equal scores. " if tie else "")
+        + "This is a transparent keyword baseline, not a trained model and not a probability."
+        + (f" {reason}" if reason else "")
+    )
+    return {
+        "criterion_id": top["criterion_id"], "criterion_name": top["criterion_name"],
+        "sub_item": top["sub_item"], "sub_code": top["sub_code"], "match_score": conf,
+        "method": "rule_based_keyword_baseline_v1", "model_trained": False,
+        "rationale": rationale, "matched_terms": top["matched_terms"],
+        "candidates": [{"criterion_id": s["criterion_id"], "score": s["score"], "sub_item": s["sub_item"]} for s in scored[:4]],
+        "human_review_required": True, "tie": tie, "uncertain": conf < 50,
+        "classification_status": "uncertain" if conf < 50 else "suggested",
+        "model_probability": None, "calibrated_probability": None, "semantic_similarity": None,
+    }
+
+
+@lru_cache(maxsize=8)
+def _train_model(signature: str, criteria_key: tuple):
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import FeatureUnion, Pipeline
+
+    criteria = [
+        {
+            "code": c[0], "name": c[1], "short_name": c[2], "description": c[3], "reference": c[4],
+            "subcriteria": [{"code": s[0], "label": s[1], "hint": s[2]} for s in c[5]],
+        }
+        for c in criteria_key
+    ]
+    codes = {c.get("code") for c in criteria}
+    texts, labels, cats = [], [], []
+    for code, cat, text in TRAIN_SAMPLES:
+        if code in codes:
+            texts.append(text)
+            labels.append(code)
+            cats.append(cat)
+    # Add framework criterion metadata as labelled training documents (domain vocabulary).
+    for c in criteria:
+        sub_text = " ".join(f"{s.get('label', '')} {s.get('hint', '')}" for s in (c.get("subcriteria") or []))
+        doc = f"{c.get('name', '')} {c.get('short_name', '')} {c.get('description', '')} {c.get('reference', '')} {sub_text}"
+        texts.append(doc)
+        labels.append(c.get("code"))
+        cats.append(_default_category_for(c.get("code", "")))
+    if len(set(labels)) < 2:
+        raise RuntimeError("Need at least two criteria with training samples to fit the classifier.")
+    vectorizer = FeatureUnion([
+        ("word", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, lowercase=True, stop_words="english", max_features=6000)),
+        ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, lowercase=True, max_features=8000)),
+    ])
+    criterion_model = Pipeline([
+        ("features", vectorizer),
+        ("clf", LogisticRegression(max_iter=2000, C=6.0, random_state=42)),
+    ])
+    criterion_model.fit(texts, labels)
+    category_model = Pipeline([
+        ("features", FeatureUnion([
+            ("word", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, lowercase=True, stop_words="english", max_features=3000)),
+            ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, lowercase=True, max_features=3000)),
+        ])),
+        ("clf", LogisticRegression(max_iter=1500, C=6.0, random_state=42)),
+    ])
+    category_model.fit(texts, cats)
+    return criterion_model, category_model
+
+
+def _default_category_for(code: str) -> str:
+    return {
+        "C1": "Policy document", "C2": "Course file", "C3": "Attainment sheet", "C4": "Student record",
+        "C5": "Faculty record", "C6": "Laboratory record", "C7": "Policy document", "C8": "Policy document",
+        "C9": "Policy document",
+    }.get(code, "Policy document")
+
+
+def _get_models(criteria: list[dict]):
+    key = []
+    for c in criteria:
+        d = dict(c)
+        d["subcriteria"] = list(c.get("subcriteria") or [])
+        key.append(d)
+    criteria_key = tuple(
+        (c.get("code"), c.get("name"), c.get("short_name") or c.get("shortName", ""), (c.get("description") or "")[:400],
+         c.get("reference", ""), tuple(sorted((s.get("code"), s.get("label"), s.get("hint")) for s in (c.get("subcriteria") or []))))
+        for c in criteria
+    )
+    return _train_model(criteria_signature(criteria), criteria_key)
+
+
+def _sub_for(text: str, subs: list[dict], fallback_name: str, code: str) -> tuple[dict, float]:
+    if not subs:
+        return {"code": f"{code}.1", "label": fallback_name}, 0.0
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+    docs = [f"{s.get('code', '')} {s.get('label', '')} {s.get('hint', '')}" for s in subs]
+    try:
+        vec = TfidfVectorizer(ngram_range=(1, 2), lowercase=True, stop_words="english").fit(docs + [text[:20_000]])
+        sims = cosine_similarity(vec.transform([text[:20_000]]), vec.transform(docs))[0]
+        idx = int(sims.argmax())
+        return subs[idx], float(round(sims[idx], 4))
+    except Exception:
+        return subs[0], 0.0
+
+
+def classify_with_model(text: str, file_name: str, category: str, criteria: list[dict],
+                        threshold: float = 0.50, margin_threshold: float = 0.08) -> dict:
+    """Classify extracted content. Model suggestions always require human review."""
+    combined = f"{file_name}\n{text[:40_000]}"
+    if not criteria:
+        return _baseline_classification(combined, criteria, "No active framework criteria.")
+    try:
+        criterion_model, category_model = _get_models(criteria)
+    except Exception as exc:
+        result = _baseline_classification(combined, criteria, f"Model unavailable, keyword baseline used ({exc.__class__.__name__}).")
+        result["fallback_reason"] = f"{exc.__class__.__name__}: {str(exc)[:160]}"
+        return result
+
+    baseline = baseline_scores(combined, criteria)
+    baseline_by_code = {b["criterion_id"]: b for b in baseline}
+    model_input = combined.strip() or "empty document"
+    probs = criterion_model.predict_proba([model_input])[0]
+    classes = list(criterion_model.classes_)
+    order = sorted(range(len(classes)), key=lambda i: -probs[i])
+    top_idx = order[0]
+    top_code = classes[top_idx]
+    top_prob = float(probs[top_idx])
+    second_prob = float(probs[order[1]]) if len(order) > 1 else 0.0
+    margin = top_prob - second_prob
+    crit_by_code = {c.get("code"): c for c in criteria}
+    top_crit = crit_by_code.get(top_code, {})
+    try:
+        cat_probs = category_model.predict_proba([model_input])[0]
+        cat_classes = list(category_model.classes_)
+        pred_cat = cat_classes[int(cat_probs.argmax())]
+        cat_prob = float(cat_probs.max())
+    except Exception:
+        pred_cat, cat_prob = category or "Other", None
+
+    top_subs = top_crit.get("subcriteria") or []
+    best_sub, sub_sim = _sub_for(combined, top_subs, top_crit.get("name", ""), top_code)
+    sub_code = best_sub.get("code", f"{top_code}.1")
+    sub_item = f"{sub_code} · {best_sub.get('label', top_crit.get('name', ''))}"
+
+    ranked = []
+    for idx in order[:4]:
+        code = classes[idx]
+        crit = crit_by_code.get(code, {})
+        subs = crit.get("subcriteria") or []
+        sub, _ = _sub_for(combined, subs, crit.get("name", ""), code)
+        b = baseline_by_code.get(code)
+        ranked.append({
+            "criterion_id": code,
+            "criterion_name": crit.get("name", ""),
+            "sub_code": sub.get("code", f"{code}.1"),
+            "sub_item": f"{sub.get('code', f'{code}.1')} · {sub.get('label', crit.get('name', ''))}",
+            "model_probability": round(float(probs[idx]), 4),
+            "score": round(float(probs[idx]) * 100, 1),
+            "keyword_overlap_score": b["score"] if b else 0.0,
+            "supporting_terms": b["matched_terms"][:8] if b else [],
+        })
+
+    uncertain = bool(top_prob < threshold or margin < margin_threshold)
+    top_baseline = baseline[0]
+    supporting_terms = ranked[0]["supporting_terms"]
+    snippet = re.sub(r"\s+", " ", text[:500]).strip()
+    explanation = (
+        f"Trained TF-IDF + logistic-regression model selected {top_code} with an uncalibrated model probability of "
+        f"{top_prob * 100:.1f}% (margin over next criterion {margin * 100:.1f}%). "
+        f"Leading supporting terms in the extracted content: {', '.join(supporting_terms[:6]) or 'none'}. "
+        f"Predicted document category: {pred_cat}. "
+        + ("The model is uncertain; human classification is required. " if uncertain else "")
+        + f"Keyword baseline independently suggested {top_baseline['criterion_id']} at {top_baseline['score']}% overlap. "
+        + "The model was trained on a small synthetic labelled corpus; this is a suggestion, not an accuracy guarantee. "
+        + "A human reviewer must verify the mapping before the document counts as evidence."
+    )
+    return {
+        "criterion_id": top_code,
+        "criterion_name": top_crit.get("name", ""),
+        "sub_item": sub_item,
+        "sub_code": sub_code,
+        "subcriterion_similarity": sub_sim,
+        "predicted_category": pred_cat,
+        "document_category": category,
+        "category_probability": round(cat_prob, 4) if cat_prob is not None else None,
+        "match_score": round(top_prob * 100, 1),
+        "model_probability": round(top_prob, 4),
+        "probability_kind": "uncalibrated_model_probability",
+        "calibrated_probability": None,
+        "semantic_similarity": None,
+        "keyword_similarity": top_baseline["score"],
+        "margin": round(margin, 4),
+        "method": "tfidf_logreg_hybrid_v1",
+        "model_name": MODEL_NAME,
+        "model_version": MODEL_VERSION,
+        "training_corpus": CORPUS_NAME,
+        "model_trained": True,
+        "rationale": explanation,
+        "explanation": explanation,
+        "supporting_text": snippet,
+        "supporting_terms": supporting_terms,
+        "matched_terms": supporting_terms,
+        "ranked_candidates": ranked,
+        "candidates": [{"criterion_id": r["criterion_id"], "score": r["score"], "sub_item": r["sub_item"]} for r in ranked],
+        "human_review_required": True,
+        "uncertain": uncertain,
+        "classification_status": "uncertain" if uncertain else "suggested",
+        "tie": margin < 0.02,
+        "baseline_top": {
+            "criterion_id": top_baseline["criterion_id"], "score": top_baseline["score"],
+            "method": "rule_based_keyword_baseline_v1",
+        },
+        "probabilities_note": "Scores are uncalibrated logistic-regression probabilities, not calibrated confidence and not semantic similarity.",
+    }
+
+
+def evaluate_model(criteria: list[dict]) -> dict:
+    """Evaluate the trained model and keyword baseline on the disjoint synthetic held-out split."""
+    from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
+
+    codes = [c.get("code") for c in criteria]
+    code_set = set(codes)
+    held = [(code, text) for code, _, text in HELDOUT_SAMPLES if code in code_set]
+    if not criteria or not held:
+        return {"available": False, "reason": "No active criteria with held-out evaluation samples."}
+    try:
+        criterion_model, _ = _get_models(criteria)
+    except Exception as exc:
+        return {"available": False, "reason": f"Model unavailable: {exc.__class__.__name__}: {str(exc)[:160]}"}
+    y_true = [code for code, _ in held]
+    y_pred_model = list(criterion_model.predict([t for _, t in held]))
+    y_pred_base = []
+    for _, text in held:
+        scored = baseline_scores(text, criteria)
+        y_pred_base.append(scored[0]["criterion_id"] if scored else "C1")
+    labels = sorted(code_set)
+    acc = float(accuracy_score(y_true, y_pred_model))
+    prec, rec, f1, support = precision_recall_fscore_support(y_true, y_pred_model, labels=labels, zero_division=0)
+    per_class = [
+        {"criterionId": labels[i], "precision": round(float(prec[i]), 3), "recall": round(float(rec[i]), 3),
+         "f1": round(float(f1[i]), 3), "support": int(support[i])}
+        for i in range(len(labels))
+    ]
+    macro = precision_recall_fscore_support(y_true, y_pred_model, average="macro", zero_division=0)
+    weighted = precision_recall_fscore_support(y_true, y_pred_model, average="weighted", zero_division=0)
+    cm = confusion_matrix(y_true, y_pred_model, labels=labels)
+    base_acc = float(accuracy_score(y_true, y_pred_base))
+    return {
+        "available": True,
+        "evaluatedAt": __import__("datetime").datetime.now().astimezone().isoformat(timespec="seconds"),
+        "model": MODEL_NAME, "modelVersion": MODEL_VERSION,
+        "method": "tfidf_logreg_hybrid_v1",
+        "dataset": {
+            "name": CORPUS_NAME,
+            "type": "synthetic_curated_templates",
+            "trainingSamples": len([1 for c, _, _ in TRAIN_SAMPLES if c in code_set]) + len(criteria),
+            "heldOutSamples": len(held),
+            "split": "disjoint wording templates; no document appears in both splits",
+            "realInstitutionalData": False,
+        },
+        "metrics": {
+            "accuracy": round(acc, 4),
+            "macroPrecision": round(float(macro[0]), 3), "macroRecall": round(float(macro[1]), 3),
+            "macroF1": round(float(macro[2]), 3),
+            "weightedPrecision": round(float(weighted[0]), 3), "weightedRecall": round(float(weighted[1]), 3),
+            "weightedF1": round(float(weighted[2]), 3),
+        },
+        "perClass": per_class,
+        "confusionMatrix": {"labels": labels, "matrix": cm.tolist()},
+        "baselineComparison": {
+            "method": "rule_based_keyword_baseline_v1",
+            "accuracy": round(base_acc, 4),
+            "delta": round(acc - base_acc, 4),
+            "note": "Both classifiers were scored on the same held-out synthetic split.",
+        },
+        "limitations": [
+            "Training and evaluation use small, author-written synthetic samples, not real institutional documents.",
+            "Held-out samples test wording variation only; they do not estimate accuracy on scanned or multilingual records.",
+            "Probabilities are uncalibrated logistic-regression outputs and are not an accuracy guarantee.",
+            "Criterion metadata from the active framework was added to training, so results are version-specific.",
+        ],
+    }

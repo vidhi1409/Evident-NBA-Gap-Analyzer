@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     demo_date: str = "2026-12-15"
     scheduler_enabled: bool = True
     demo_accounts: bool = True
+    erp_allow_private_hosts: bool = False
+    ocr_max_pages: int = 100
+    ocr_page_timeout_seconds: int = 45
 
     @property
     def is_sqlite(self) -> bool:

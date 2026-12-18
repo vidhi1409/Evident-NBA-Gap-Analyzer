@@ -23,12 +23,15 @@ from sqlalchemy.orm import Session
 from ..config import BASE_DIR, get_settings
 from ..database import engine, SessionLocal
 from ..models import (
-    AuditEvent, BackupRecord, BaseMark, CoverageCell, Department, Document, ErpConnection, ErpImport, ErpRecord,
-    FrameworkCriterion, FrameworkVersion, Gap, Reminder, ScoreCalculation, Setting, SharedCoverage, Task, User,
-    now_iso,
+    AuditEvent, BackupRecord, BaseMark, ClassificationFeedback, CoverageCell, Department, Document, ErpConnection,
+    ErpImport, ErpRecord, ErpSyncLog, FrameworkCriterion, FrameworkVersion, Gap, Program, QualitativeAssessment,
+    Reminder, ScoreCalculation, ScoreInput, Setting, SharedCoverage, Task, User, now_iso,
 )
 from . import get_setting, log_audit, notify, set_setting
 from .documents import framework_criteria, storage_root
+from .rules import (
+    doc_sub_code, eligibility_ok, evaluate_calculation, framework_validation_status, rule_applies_to_cycle,
+)
 
 
 # ===========================================================================
@@ -44,27 +47,296 @@ def _framework_for_scoring(db: Session) -> FrameworkVersion | None:
     return db.query(FrameworkVersion).filter(FrameworkVersion.status == "published").order_by(FrameworkVersion.created_at.desc()).first()
 
 
+def _dept_scope(db: Session, programme_id: str) -> list[str]:
+    all_depts = [d.id for d in db.query(Department).all()]
+    if not programme_id or programme_id == "all":
+        return all_depts
+    prog = db.get(Program, programme_id)
+    if prog:
+        return [prog.department_id]
+    if db.get(Department, programme_id):
+        return [programme_id]
+    return []
+
+
+def _programme_dept_ids(db: Session, programme_refs: list[str]) -> set[str]:
+    ids: set[str] = set()
+    for ref in programme_refs:
+        prog = db.get(Program, ref)
+        if prog:
+            ids.add(prog.department_id)
+        elif db.get(Department, ref):
+            ids.add(ref)
+        else:
+            # A bare department code such as CSE is accepted as a programme reference.
+            d = db.get(Department, ref.upper())
+            if d:
+                ids.add(d.id)
+    return ids
+
+
+def _evidence_key(doc: Document) -> str:
+    return doc.sha256 or doc.id
+
+
+def _verified_docs_for(docs: list[Document], crit_code: str, dept_id: str, institution: bool,
+                       rule: dict, cycle_label: str, sub_code: str = "") -> tuple[list[Document], list[Document], list[Document]]:
+    """Return (verified, pending, duplicates_excluded) documents for a criterion/evidence requirement."""
+    allowed_years = rule.get("academicYears") or [cycle_label]
+    candidates = [
+        d for d in docs
+        if d.criterion_id == crit_code and d.deleted_at is None
+        and (institution or d.department_id == dept_id)
+        and (not d.academic_year or d.academic_year in allowed_years)
+        and (not sub_code or doc_sub_code(d) == sub_code.upper() or (not doc_sub_code(d) and sub_code.upper() in (d.sub_item or "").upper()))
+    ]
+    verified_raw = [d for d in candidates if d.status == "verified"]
+    seen: set[str] = set()
+    verified, duplicates = [], []
+    for d in sorted(verified_raw, key=lambda x: (x.uploaded_at or "", x.id)):
+        key = _evidence_key(d)
+        if key in seen:
+            duplicates.append(d)
+            continue
+        seen.add(key)
+        verified.append(d)
+    pending = [d for d in candidates if d.status == "review"]
+    return verified, pending, duplicates
+
+
+def _lookup_input(db: Session, framework_id: str, cycle_label: str, dept_id: str, programme_id: str, key: str) -> ScoreInput | None:
+    order = [dept_id, programme_id if programme_id and programme_id != "all" else "ALL", "ALL"]
+    seen = set()
+    for prog_key in order:
+        if not prog_key or prog_key in seen:
+            continue
+        seen.add(prog_key)
+        prog_val = "ALL" if prog_key.upper() == "ALL" else prog_key
+        row = db.query(ScoreInput).filter(
+            ScoreInput.framework_id == framework_id, ScoreInput.cycle_id == cycle_label,
+            ScoreInput.programme_id == prog_val, ScoreInput.key == key,
+        ).first()
+        if row is not None:
+            return row
+    return db.query(ScoreInput).filter(
+        ScoreInput.framework_id == framework_id, ScoreInput.cycle_id == cycle_label,
+        ScoreInput.programme_id == "ALL", ScoreInput.key == key,
+    ).first()
+
+
+def _doc_ref(d: Document) -> dict:
+    return {"id": d.id, "fileName": d.file_name, "status": d.status, "academicYear": d.academic_year,
+            "subCode": doc_sub_code(d), "sha256": (d.sha256 or "")[:16]}
+
+
+def _evaluate_rule_for_dept(db: Session, rule: dict, crit: FrameworkCriterion, dept_id: str, fw: FrameworkVersion,
+                            cycle_label: str, programme_id: str, docs: list[Document], scenario_gap_ids: set[str],
+                            kind: str) -> dict:
+    institution = crit.kind == "institution"
+    rtype = rule.get("type")
+    max_marks = float(rule.get("maxMarks", 0))
+    target = str(rule.get("target", crit.code)).upper()
+    scope = rule.get("scope", "criterion")
+    sub_code = target if scope == "subcriterion" else ""
+    base = {
+        "ruleId": rule.get("id"), "type": rtype, "title": rule.get("title", ""), "scope": scope,
+        "target": target, "departmentId": dept_id, "maxMarks": max_marks,
+        "sourceReference": rule.get("sourceReference", ""),
+        "validationStatus": "demo_provisional" if fw.is_demo_configuration else rule.get("validationStatus", "source_declared"),
+        "frameworkId": fw.id, "academicYears": rule.get("academicYears") or [],
+        "assessmentCycles": rule.get("assessmentCycles") or [], "programmes": rule.get("programmes") or [],
+    }
+    if rtype == "evidence_requirement":
+        required = [e for e in (rule.get("evidence") or []) if e.get("required", True)]
+        items, satisfied_count, marks_fraction = [], 0, 0.0
+        refs: list[dict] = []
+        pending_refs: list[dict] = []
+        duplicates_excluded = 0
+        used_keys: set[str] = set()
+        for e in required:
+            e_sub = str(e.get("subCode", "") or sub_code).upper()
+            verified_raw, pending, dups = _verified_docs_for(docs, crit.code, dept_id, institution, rule, cycle_label, e_sub)
+            verified = []
+            for d in verified_raw:
+                key = _evidence_key(d)
+                if key in used_keys:
+                    dups = list(dups) + [d]
+                    continue
+                used_keys.add(key)
+                verified.append(d)
+            duplicates_excluded += len(dups)
+            ok = len(verified) > 0
+            if ok:
+                satisfied_count += 1
+                refs.extend(_doc_ref(d) for d in verified[:3])
+            if pending:
+                pending_refs.extend(_doc_ref(d) for d in pending[:3])
+            items.append({
+                "type": e.get("type"), "label": e.get("label", e.get("type")), "subCode": e_sub,
+                "required": True, "satisfied": ok, "evidence": [_doc_ref(d) for d in verified[:5]],
+                "pendingVerification": [_doc_ref(d) for d in pending[:5]],
+            })
+        total = max(1, len(required))
+        marks_fraction = satisfied_count / total if rule.get("partialCredit", True) else (1.0 if satisfied_count == total else 0.0)
+        marks = round(max_marks * marks_fraction, 2)
+        complete = satisfied_count == len(required)
+        status = "calculated" if complete else ("partial" if satisfied_count > 0 and rule.get("partialCredit", True) else "not_satisfied")
+        return {
+            **base, "status": status, "calculatedMarks": marks,
+            "evidenceRequired": len(required), "evidenceSatisfied": satisfied_count,
+            "evidenceCompleteness": round(satisfied_count / total * 100, 1),
+            "evidenceItems": items, "evidenceRefs": refs[:15], "pendingVerification": pending_refs[:10],
+            "duplicatesExcluded": duplicates_excluded,
+            "method": "Verified evidence present for each required evidence type; the same content hash is counted once.",
+            "formula": f"maxMarks × satisfied/total = {max_marks:g} × {satisfied_count}/{len(required)}" + ("" if rule.get("partialCredit", True) else " (all-or-nothing)"),
+            "explanation": (
+                f"{satisfied_count} of {len(required)} required evidence type(s) have verified evidence for {dept_id} in {cycle_label}."
+                + (f" {duplicates_excluded} duplicate copy(ies) were excluded." if duplicates_excluded else "")
+                + (" Pending review documents are listed but not counted." if pending_refs else "")
+            ),
+            "pendingVerificationInfo": bool(pending_refs),
+        }
+    if rtype == "qualitative":
+        q = db.query(QualitativeAssessment).filter(
+            QualitativeAssessment.framework_id == fw.id, QualitativeAssessment.cycle_id == cycle_label,
+            QualitativeAssessment.criterion_id == crit.code,
+        )
+        if not institution and dept_id:
+            q = q.filter(QualitativeAssessment.programme_id.in_([dept_id, programme_id if programme_id != "all" else dept_id, "ALL"]))
+        else:
+            q = q.filter(QualitativeAssessment.programme_id.in_([programme_id if programme_id != "all" else "ALL", "ALL"]))
+        if sub_code:
+            q = q.filter(QualitativeAssessment.sub_code == sub_code)
+        assessment = q.order_by(QualitativeAssessment.created_at.desc()).first()
+        allowed_roles = rule.get("reviewers") or ["coordinator", "admin"]
+        verified, pending, _ = _verified_docs_for(docs, crit.code, dept_id, institution, rule, cycle_label, sub_code)
+        if assessment is None:
+            return {
+                **base, "status": "pending_verification", "calculatedMarks": 0.0,
+                "method": "Authorized human qualitative assessment required; no marks are awarded without a recorded review.",
+                "formula": "maxMarks × (reviewer score / max_score)", "eligibility": [],
+                "pendingVerification": [{"info": "qualitative_review_required", "criterionId": crit.code, "subCode": sub_code or None,
+                                          "allowedRoles": allowed_roles}],
+                "evidenceRefs": [_doc_ref(d) for d in verified[:10]],
+                "explanation": "No authorized qualitative assessment has been recorded for this criterion/subcriterion.",
+                "pendingVerificationInfo": True,
+            }
+        if assessment.reviewer_role not in allowed_roles:
+            return {
+                **base, "status": "pending_verification", "calculatedMarks": 0.0,
+                "method": "Recorded qualitative assessment is by a role not allowed for this rule and is ignored.",
+                "formula": "maxMarks × (reviewer score / max_score)", "eligibility": [],
+                "pendingVerification": [{"info": "reviewer_role_not_allowed", "recordedRole": assessment.reviewer_role, "allowedRoles": allowed_roles}],
+                "evidenceRefs": [_doc_ref(d) for d in verified[:10]],
+                "explanation": "The recorded qualitative assessment is not authorized for this rule.",
+                "pendingVerificationInfo": True,
+            }
+        ratio = max(0.0, min(1.0, float(assessment.score) / float(assessment.max_score or 100)))
+        marks = round(max_marks * ratio, 2)
+        return {
+            **base, "status": "calculated", "calculatedMarks": marks,
+            "method": "Authorized human qualitative assessment.",
+            "formula": f"maxMarks × (reviewer score / max_score) = {max_marks:g} × ({assessment.score:g}/{assessment.max_score:g})",
+            "eligibility": [],
+            "qualitativeReview": {"id": assessment.id, "reviewerName": assessment.reviewer_name, "reviewerRole": assessment.reviewer_role,
+                                   "score": assessment.score, "maxScore": assessment.max_score, "rationale": assessment.rationale,
+                                   "recordedAt": assessment.created_at},
+            "evidenceRefs": [_doc_ref(d) for d in verified[:10]],
+            "explanation": f"Qualitative assessment recorded by {assessment.reviewer_name} ({assessment.reviewer_role}).",
+            "pendingVerificationInfo": False,
+        }
+    # quantitative / attainment
+    inputs_declared = rule.get("inputs") or []
+    values: dict[str, float] = {}
+    actual: dict[str, dict] = {}
+    missing: list[str] = []
+    for inp in inputs_declared:
+        key = inp["key"]
+        row = _lookup_input(db, fw.id, cycle_label, dept_id, programme_id, key)
+        if row is not None:
+            values[key] = float(row.value)
+            actual[key] = {"value": float(row.value), "unit": inp.get("unit", row.unit or ""), "label": inp.get("label", key),
+                           "required": bool(inp.get("required", True)), "source": row.source, "programmeId": row.programme_id}
+        else:
+            actual[key] = {"value": None, "unit": inp.get("unit", ""), "label": inp.get("label", key),
+                           "required": bool(inp.get("required", True)), "source": "", "programmeId": None}
+            if inp.get("required", True):
+                missing.append(key)
+    required_keys = [i["key"] for i in inputs_declared if i.get("required", True)]
+    base.update({
+        "method": (rule.get("calculation") or {}).get("method"),
+        "inputsRequired": [{"key": i["key"], "label": i.get("label", i["key"]), "unit": i.get("unit", ""),
+                            "required": bool(i.get("required", True))} for i in inputs_declared],
+        "inputsActual": actual, "missingInputs": missing,
+    })
+    if missing:
+        return {
+            **base, "status": "not_calculable", "calculatedMarks": 0.0,
+            "formula": "Not calculated: required input value(s) missing.",
+            "eligibility": [], "eligibilityPassed": False,
+            "pendingVerification": [{"info": "missing_inputs", "keys": missing, "deptId": dept_id}],
+            "explanation": f"Required input value(s) missing for {dept_id}: {', '.join(missing)}. No score is assumed from missing data.",
+            "pendingVerificationInfo": True,
+        }
+    elig_ok, elig_trace = eligibility_ok(rule, values)
+    if not elig_ok:
+        return {
+            **base, "status": "not_eligible", "calculatedMarks": 0.0,
+            "formula": "Not calculated: eligibility condition not met.",
+            "eligibility": elig_trace, "eligibilityPassed": False,
+            "pendingVerification": [],
+            "explanation": "One or more configured eligibility conditions are not satisfied for the recorded input values.",
+            "pendingVerificationInfo": False,
+        }
+    marks, formula, trace = evaluate_calculation(rule, values)
+    if marks is None:
+        return {
+            **base, "status": "not_calculable", "calculatedMarks": 0.0, "formula": formula,
+            "eligibility": elig_trace, "eligibilityPassed": True, "calculationTrace": trace,
+            "pendingVerification": [{"info": "calculation_not_possible", "detail": trace.get("error", "")}],
+            "explanation": trace.get("error", "The configured calculation could not be evaluated."),
+            "pendingVerificationInfo": True,
+        }
+    verified, pending, _ = _verified_docs_for(docs, crit.code, dept_id, institution, rule, cycle_label, sub_code)
+    return {
+        **base, "status": "calculated", "calculatedMarks": marks, "formula": formula,
+        "calculationTrace": trace, "eligibility": elig_trace, "eligibilityPassed": True,
+        "evidenceRefs": [_doc_ref(d) for d in verified[:10]],
+        "pendingVerification": [{"info": "evidence_pending_verification", "count": len(pending), "deptId": dept_id}] if pending else [],
+        "explanation": (
+            f"Calculated from recorded inputs for {dept_id} using {trace.get('method')} ({formula.split('=')[0].strip()}). "
+            + ("Related evidence awaits human verification." if pending else "")
+        ),
+        "pendingVerificationInfo": bool(pending),
+    }
+
+
 def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True, created_by: str = "system",
-                   scenario_resolved_gap_ids: list[str] | None = None) -> dict:
+                   scenario_resolved_gap_ids: list[str] | None = None, programme_id: str | None = None) -> dict:
     """Deterministic scoring under the active working framework.
 
-    Separation of concepts:
-      * readiness  = weighted evidence-coverage indicator (internal, 0-100)
-      * marks      = provisional marks under the working framework rules
-      * what-if    = hypothetical scenario (never stored as readiness)
-    The current reference framework is a demonstration configuration, so results are always
-    flagged provisional until an authorised administrator confirms an official framework.
+    Separate representations are returned: evidence completeness, internal readiness, provisional marks,
+    validated marks, what-if projections and the (always null) official accreditation decision.
+    Frameworks without typed rules keep the original demonstration baseline calculation unchanged.
     """
     fw = _framework_for_scoring(db)
     cycle_label = str(get_setting(db, "selectedAcademicYear", "2025-26"))
+    programme_id = programme_id or str(get_setting(db, "selectedProgramId", "all") or "all")
     if not fw:
         return {"readiness": 0, "marks": 0, "maxMarks": 0, "provisional": True, "frameworkId": None,
                 "criterionScores": {}, "criterionCoverage": {}, "projectedMax": 0, "breakdown": [],
-                "cycleLabel": cycle_label, "error": "No framework is configured."}
+                "cycleLabel": cycle_label, "programmeId": programme_id, "mode": "none",
+                "officialDecision": None, "error": "No framework is configured."}
     criteria = framework_criteria(db, fw.id)
-    provisional = bool(fw.is_demo_configuration) or not fw.approved_by or fw.status != "published"
+    fw_status = framework_validation_status(fw)
+    mode = "provisional_baseline" if not any(c.rules for c in criteria) else (
+        "rule_based" if all(c.rules for c in criteria) else "hybrid")
+    provisional = mode == "provisional_baseline" or not fw_status["official"]
 
-    depts = [d.id for d in db.query(Department).all()]
+    all_depts = [d.id for d in db.query(Department).all()]
+    dept_scope = _dept_scope(db, programme_id)
+    if not dept_scope:
+        dept_scope = all_depts
     cells = {(c.department_id, c.criterion_id): c.value for c in db.query(CoverageCell).all()}
     shared = {s.criterion_id: s.value for s in db.query(SharedCoverage).all()}
     bases = {b.criterion_id: b.value for b in db.query(BaseMark).all()}
@@ -75,18 +347,128 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
     criterion_coverage: dict[str, float] = {}
     criterion_scores: dict[str, float] = {}
     breakdown: list[dict] = []
+    evidence_total_required = 0
+    evidence_total_satisfied = 0
+    validated_marks_total = 0.0
+    provisional_marks_total = 0.0
 
     for crit in criteria:
         code = crit.code
+        if crit.rules:
+            institution = crit.kind == "institution"
+            base_depts = ["INST"] if institution else dept_scope
+            rule_results: list[dict] = []
+            applicable_rule_max = 0.0
+            rule_marks_total = 0.0
+            pending_all: list[dict] = []
+            evidence_refs: list[dict] = []
+            duplicates_excluded = 0
+            for rule in crit.rules:
+                rr: dict = {
+                    "ruleId": rule.get("id"), "type": rule.get("type"), "title": rule.get("title", ""),
+                    "scope": rule.get("scope"), "target": rule.get("target"), "maxMarks": float(rule.get("maxMarks", 0)),
+                    "sourceReference": rule.get("sourceReference", ""),
+                    "validationStatus": "demo_provisional" if fw.is_demo_configuration else rule.get("validationStatus", "source_declared"),
+                    "frameworkId": fw.id, "calculatedMarks": 0.0, "status": "not_applicable",
+                    "formula": "", "method": "", "inputsRequired": [], "inputsActual": {},
+                    "evidenceRefs": [], "pendingVerification": [], "eligibility": [],
+                    "explanation": "", "academicYears": rule.get("academicYears") or [],
+                    "assessmentCycles": rule.get("assessmentCycles") or [], "programmes": rule.get("programmes") or [],
+                }
+                if not rule_applies_to_cycle(rule, cycle_label):
+                    rr["explanation"] = f"Rule is scoped to academic years/cycles that do not include {cycle_label}."
+                    rule_results.append(rr)
+                    continue
+                target_depts = list(base_depts)
+                if rule.get("programmes"):
+                    allowed_depts = _programme_dept_ids(db, rule["programmes"])
+                    if institution:
+                        target_depts = ["INST"] if allowed_depts or any(p.upper() in ("ALL", "INST") for p in rule["programmes"]) else []
+                    else:
+                        target_depts = [d for d in target_depts if d in allowed_depts]
+                if not target_depts:
+                    rr["explanation"] = "Rule is scoped to other programmes; it is not applicable to the selected programme."
+                    rule_results.append(rr)
+                    continue
+                per_dept: list[dict] = []
+                for dept_id in sorted(set(target_depts)):
+                    dr = _evaluate_rule_for_dept(db, rule, crit, dept_id, fw, cycle_label, programme_id, docs, scenario_ids, kind)
+                    per_dept.append(dr)
+                # Aggregate per-department results (mean across applicable departments)
+                marks_mean = round(sum(d["calculatedMarks"] for d in per_dept) / len(per_dept), 2)
+                statuses = [d["status"] for d in per_dept]
+                if all(s == "calculated" for s in statuses):
+                    agg_status = "calculated"
+                elif all(s in ("not_satisfied", "not_calculable", "not_eligible", "pending_verification") for s in statuses):
+                    agg_status = statuses[0]
+                else:
+                    agg_status = "partial"
+                rr.update({
+                    "status": agg_status, "calculatedMarks": marks_mean,
+                    "formula": per_dept[0].get("formula", ""), "method": per_dept[0].get("method", ""),
+                    "inputsRequired": per_dept[0].get("inputsRequired", []),
+                    "inputsActual": per_dept[0].get("inputsActual", {}),
+                    "eligibility": per_dept[0].get("eligibility", []),
+                    "explanation": " ".join(d.get("explanation", "") for d in per_dept[:4]),
+                    "departments": per_dept,
+                    "evidenceRefs": [r for d in per_dept for r in d.get("evidenceRefs", [])][:20],
+                    "pendingVerification": [p for d in per_dept for p in d.get("pendingVerification", [])][:20],
+                    "evidenceRequired": sum(d.get("evidenceRequired", 0) for d in per_dept),
+                    "evidenceSatisfied": sum(d.get("evidenceSatisfied", 0) for d in per_dept),
+                    "duplicatesExcluded": sum(d.get("duplicatesExcluded", 0) for d in per_dept),
+                    "pendingVerificationInfo": any(d.get("pendingVerificationInfo") for d in per_dept),
+                    "qualitativeReview": next((d.get("qualitativeReview") for d in per_dept if d.get("qualitativeReview")), None),
+                    "missingInputs": sorted({m for d in per_dept for m in d.get("missingInputs", [])}),
+                })
+                applicable_rule_max += float(rule.get("maxMarks", 0))
+                rule_marks_total += marks_mean
+                if rr["validationStatus"] == "externally_validated":
+                    validated_marks_total += marks_mean
+                else:
+                    provisional_marks_total += marks_mean
+                pending_all.extend(rr["pendingVerification"])
+                evidence_refs.extend(rr["evidenceRefs"])
+                duplicates_excluded += rr.get("duplicatesExcluded", 0)
+                if rule.get("type") == "evidence_requirement":
+                    evidence_total_required += rr.get("evidenceRequired", 0)
+                    evidence_total_satisfied += rr.get("evidenceSatisfied", 0)
+                rule_results.append(rr)
+            score = round(min(max(rule_marks_total, 0.0), crit.max_marks), 2)
+            coverage = round(min(100.0, (score / applicable_rule_max * 100)) if applicable_rule_max else 0.0)
+            if crit.kind == "institution" and not any(r["status"] != "not_applicable" for r in rule_results):
+                coverage = 0
+            criterion_coverage[code] = coverage
+            criterion_scores[code] = score
+            pending_review = sum(1 for d in docs if d.criterion_id == code and d.status == "review")
+            rule_summary = (
+                f"Rule-based calculation: sum of configured typed rules ({len(crit.rules)} rule(s), "
+                f"applicable rule maximum {applicable_rule_max:g}). "
+                + ("At least one rule is provisional/not officially validated; results are provisional." if any(
+                    r["validationStatus"] != "externally_validated" for r in rule_results if r["status"] != "not_applicable") else "")
+            )
+            breakdown.append({
+                "criterionId": code, "name": crit.name, "maxMarks": crit.max_marks, "coverage": coverage,
+                "coverageBasis": f"Rule achievement: {score:g} / {applicable_rule_max:g} configured marks (capped at criterion maximum).",
+                "baseMarks": 0, "adjustments": [], "score": score, "rule": rule_summary,
+                "mode": "rule_based", "rules": rule_results,
+                "applicableRuleMax": applicable_rule_max,
+                "evidence": evidence_refs[:30],
+                "pendingReviewCount": pending_review, "manualVerificationPending": pending_review > 0 or bool(pending_all),
+                "pendingVerification": pending_all[:20],
+                "duplicatesExcluded": duplicates_excluded,
+                "frameworkId": fw.id, "frameworkLabel": fw.label,
+            })
+            continue
+
+        # Original demonstration baseline path (unchanged behaviour for frameworks without typed rules)
         if crit.kind == "institution":
             coverage = float(shared.get(code, 0))
             coverage_basis = f"Institution-level coverage cell {code} = {coverage:g}%"
         else:
-            values = [cells.get((d, code), 0) for d in depts]
+            values = [cells.get((d, code), 0) for d in dept_scope]
             coverage = round(sum(values) / max(1, len(values))) if values else 0
             coverage_basis = f"Average of {len(values)} department coverage cells for {code} (values: {', '.join(f'{v:g}' for v in values)})"
         criterion_coverage[code] = coverage
-
         base = float(bases.get(code, 0))
         adjustments = []
         for g in gaps:
@@ -94,64 +476,93 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
                 continue
             if kind == "what_if" and scenario_ids and g.id in scenario_ids:
                 continue
+            if g.department_id not in dept_scope and crit.kind != "institution":
+                continue
             adjustments.append({"gapId": g.id, "marks": g.marks_potential, "status": "resolved (not in baseline)"})
         for g in gaps:
             if kind == "what_if" and g.id in scenario_ids and g.status != "resolved" and g.criterion_id == code:
-                adjustments.append({"gapId": g.id, "marks": g.marks_potential, "status": "what-if: resolved"})
+                if g.department_id in dept_scope or crit.kind == "institution":
+                    adjustments.append({"gapId": g.id, "marks": g.marks_potential, "status": "what-if: resolved"})
         bonus = sum(a["marks"] for a in adjustments)
-        raw = base + bonus + (sum(g.marks_potential for g in gaps if kind == "what_if" and g.id in scenario_ids and g.status != "resolved" and g.criterion_id == code) * 0)
-        score = round(min(max(raw, 0), crit.max_marks), 2)
+        score = round(min(max(base + bonus, 0), crit.max_marks), 2)
         criterion_scores[code] = score
+        if fw.is_demo_configuration:
+            provisional_marks_total += score
+        else:
+            provisional_marks_total += score  # baseline gaps have no validated rule definition
         evidence = [
             {"id": d.id, "fileName": d.file_name, "status": d.status}
             for d in docs if d.criterion_id == code and d.status == "verified"
         ][:25]
         pending = sum(1 for d in docs if d.criterion_id == code and d.status == "review")
         breakdown.append({
-            "criterionId": code,
-            "name": crit.name,
-            "maxMarks": crit.max_marks,
-            "coverage": coverage,
-            "coverageBasis": coverage_basis,
-            "baseMarks": base,
-            "adjustments": adjustments,
-            "score": score,
+            "criterionId": code, "name": crit.name, "maxMarks": crit.max_marks, "coverage": coverage,
+            "coverageBasis": coverage_basis, "baseMarks": base, "adjustments": adjustments, "score": score,
             "rule": (
                 "Provisional rule (demonstration configuration, not an official NBA formula): "
                 "criterion score = baseline marks + marks of resolved gaps not yet in baseline, capped at criterion maximum. "
-                "Evidence coverage = weighted criterion coverage cells."
+                "Evidence coverage = weighted criterion coverage cells. No typed scoring rules are configured for this criterion."
             ),
-            "evidence": evidence,
-            "pendingReviewCount": pending,
-            "manualVerificationPending": pending > 0,
-            "frameworkId": fw.id,
-            "frameworkLabel": fw.label,
+            "mode": "provisional_baseline", "rules": [],
+            "evidence": evidence, "pendingReviewCount": pending,
+            "manualVerificationPending": pending > 0, "frameworkId": fw.id, "frameworkLabel": fw.label,
         })
 
     total_max = sum(c.max_marks for c in criteria)
     weighted = sum(criterion_coverage.get(c.code, 0) * c.max_marks for c in criteria)
     readiness = round(weighted / total_max) if total_max else 0
     marks = round(sum(criterion_scores.values()), 2)
+    validated_marks = round(validated_marks_total, 2)
+    provisional_marks = round(provisional_marks_total, 2)
+    if mode == "provisional_baseline":
+        validated_marks = 0.0
+        provisional_marks = marks
+    evidence_completeness = (
+        round(evidence_total_satisfied / evidence_total_required * 100, 1) if evidence_total_required else None
+    )
     projected = 0.0
     for c in criteria:
-        extra = sum(
-            g.marks_potential for g in gaps
-            if g.criterion_id == c.code and g.status != "resolved" and g.id not in scenario_ids
-        )
-        projected += min(max(criterion_scores[c.code] + extra, 0), c.max_marks)
+        if c.rules:
+            applicable_depts = ["INST"] if c.kind == "institution" else dept_scope
+            depts_for_gap = set(applicable_depts)
+            extra = sum(
+                g.marks_potential for g in gaps
+                if g.criterion_id == c.code and g.status != "resolved" and g.id not in scenario_ids
+                and (c.kind == "institution" or g.department_id in depts_for_gap)
+            )
+            projected += min(max(criterion_scores[c.code] + extra, 0), c.max_marks)
+        else:
+            extra = sum(
+                g.marks_potential for g in gaps
+                if g.criterion_id == c.code and g.status != "resolved" and g.id not in scenario_ids
+                and (c.kind == "institution" or g.department_id in dept_scope)
+            )
+            projected += min(max(criterion_scores[c.code] + extra, 0), c.max_marks)
     projected = round(projected, 2)
 
     result = {
         "frameworkId": fw.id,
         "frameworkLabel": fw.label,
         "cycleLabel": cycle_label,
+        "cycleId": cycle_label,
+        "programmeId": programme_id,
+        "mode": mode,
         "provisional": provisional,
         "provisionalReason": (
             "Working framework is a demonstration configuration and has not been confirmed as the official NBA framework."
-            if provisional else "Framework marked as confirmed by the administrator."
+            if fw.is_demo_configuration else
+            ("Typed rules are configured but have not been independently validated as the official NBA framework."
+             if not fw_status["official"] else "All applicable rules carry external validation status.")
         ),
+        "frameworkValidation": fw_status,
         "readiness": readiness,
+        "internalReadiness": readiness,
+        "evidenceCompleteness": evidence_completeness,
         "marks": marks,
+        "provisionalMarks": provisional_marks,
+        "validatedMarks": validated_marks,
+        "officialDecision": None,
+        "officialDecisionNote": "Evident never issues an official NBA accreditation decision. Use validated SAR results for official purposes.",
         "maxMarks": total_max,
         "projectedMax": projected,
         "criterionScores": criterion_scores,
@@ -159,11 +570,21 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
         "breakdown": breakdown,
         "calculatedAt": now_iso(),
     }
+    if kind == "what_if":
+        result["kind"] = "what_if"
+        result["scenarioGapIds"] = sorted(scenario_ids)
+        result["note"] = (
+            "Hypothetical what-if projection only. Actual readiness, marks and stored assessments are not changed. "
+            + ("For rule-based frameworks, unresolved gaps do not add marks; only verified evidence can satisfy evidence rules."
+               if mode != "provisional_baseline" else "The projection assumes the selected gaps are resolved with verified evidence.")
+        )
     if persist:
         calc = ScoreCalculation(
             id=f"SC-{uuid.uuid4().hex[:10]}", framework_id=fw.id, cycle_label=cycle_label, created_at=now_iso(),
             created_by=created_by, kind=kind, readiness=readiness, marks=marks, max_marks=total_max,
-            provisional=provisional, breakdown=breakdown,
+            provisional=provisional, breakdown=breakdown, programme_id=programme_id,
+            basis="provisional_working" if provisional else "validated_working",
+            framework_validation_status=fw_status["status"],
         )
         db.add(calc)
     return result
@@ -229,28 +650,48 @@ def resolve_gap_record(db: Session, gap: Gap, actor: User) -> dict:
 # Reminder engine (scheduled via DB jobs / worker thread)
 # ===========================================================================
 
-def _send_email_reminder(db: Session, reminder: Reminder) -> None:
+def email_configured() -> bool:
+    s = get_settings()
+    return bool(s.email_enabled and s.smtp_host and s.smtp_from)
+
+
+def send_reminder_email(db: Session, reminder: Reminder, recipients: list[str] | None = None) -> tuple[bool, str]:
+    """Send one reminder email through the configured SMTP server. Returns (sent, note). Never fakes success."""
     settings = get_settings()
-    if not settings.email_enabled or not settings.smtp_host or not settings.smtp_from:
-        return
-    recipients = [u.email for u in db.query(User).filter(User.status == "active", User.role == "hod").all()
-                  if (not reminder.department_id or u.department_id == reminder.department_id)]
+    if not email_configured():
+        return False, "Email delivery is not configured on the server (set EVIDENT_EMAIL_ENABLED, EVIDENT_SMTP_HOST and EVIDENT_SMTP_FROM)."
+    if recipients is None:
+        recipients = [u.email for u in db.query(User).filter(User.status == "active", User.role == "hod").all()
+                      if (not reminder.department_id or u.department_id == reminder.department_id)]
     if not recipients:
-        return
+        return False, "No recipient email address is available for this reminder."
     try:
         msg = EmailMessage()
         msg["Subject"] = f"[Evident reminder] {reminder.title}"
         msg["From"] = settings.smtp_from
         msg["To"] = ", ".join(recipients)
         msg.set_content(f"{reminder.body}\n\nDue: {reminder.due_date or 'not set'}\nOpen Evident > Reminders for details.")
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
-            smtp.starttls()
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
+            smtp.ehlo()
+            if smtp.has_extn("starttls"):
+                smtp.starttls()
+                smtp.ehlo()
             if settings.smtp_user:
                 smtp.login(settings.smtp_user, settings.smtp_password)
             smtp.send_message(msg)
-        reminder.email_sent_at = now_iso() if hasattr(reminder, "email_sent_at") else None
+        reminder.email_sent_at = now_iso()
+        log_audit(db, None, "Reminder email sent", "Reminder", reminder.title, f"Email delivered to {len(recipients)} recipient(s) via {settings.smtp_host}.")
+        return True, f"Email sent to {', '.join(recipients)}."
     except Exception as exc:  # pragma: no cover - external service
-        log_audit(db, None, "Reminder email failed", "Reminder", reminder.title, f"SMTP delivery failed: {exc.__class__.__name__}")
+        note = f"SMTP delivery failed: {exc.__class__.__name__}: {str(exc)[:160]}"
+        log_audit(db, None, "Reminder email failed", "Reminder", reminder.title, note)
+        return False, note
+
+
+def _send_email_reminder(db: Session, reminder: Reminder) -> None:
+    if not email_configured() or not bool(get_setting(db, "emailReminders", False)):
+        return
+    send_reminder_email(db, reminder)
 
 
 def generate_reminders(db: Session) -> dict:
@@ -269,6 +710,8 @@ def generate_reminders(db: Session) -> dict:
     except ValueError:
         deadline_date = today + timedelta(days=16)
     selected_year = str(get_setting(db, "selectedAcademicYear", "2025-26"))
+    lead_days = max(0, min(60, int(get_setting(db, "reminderLeadDays", 3) or 3)))
+    expiry_lead_days = max(0, min(180, int(get_setting(db, "reminderExpiryLeadDays", 30) or 30)))
     criteria = framework_criteria(db)
     depts = db.query(Department).all()
     docs = db.query(Document).filter(Document.deleted_at.is_(None)).all()
@@ -277,13 +720,16 @@ def generate_reminders(db: Session) -> dict:
 
     active: dict[str, dict] = {}
 
-    def add(key, type_, title, body, priority, dept=None, crit=None, due=None, source=None, assignee=None):
+    def add(key, type_, title, body, priority, dept=None, crit=None, due=None, source=None, assignee=None,
+            sub_code=None, evidence_type=None):
         active[key] = {
             "dedupe_key": key, "type": type_, "title": title[:260], "body": body, "priority": priority,
-            "department_id": dept, "criterion_id": crit, "due_date": due, "source_record_id": source, "assignee_id": assignee,
+            "department_id": dept, "criterion_id": crit, "sub_code": sub_code, "evidence_type": evidence_type,
+            "due_date": due, "source_record_id": source, "assignee_id": assignee,
         }
 
-    # 1. Missing mandatory evidence (per department + criterion)
+    # 1. Missing mandatory evidence at criterion level (only when no verified evidence exists at all)
+    #    AND granular per mandatory subcriterion/evidence type so partial completion never hides missing records.
     for crit in criteria:
         required_subs = [s for s in (crit.subcriteria or []) if s.get("requiredEvidence", True)]
         if not required_subs:
@@ -292,25 +738,45 @@ def generate_reminders(db: Session) -> dict:
         for dept_id, label in targets:
             verified = [
                 d for d in docs
-                if d.status == "verified" and d.criterion_id == crit.code and d.department_id == dept_id
+                if d.status == "verified" and d.criterion_id == crit.code and (crit.kind == "institution" or d.department_id == dept_id)
                 and (not d.academic_year or d.academic_year == selected_year)
             ]
-            if verified:
-                continue
-            missing = ", ".join(s.get("code", "") for s in required_subs[:3])
-            add(
-                f"missing_evidence:{dept_id}:{crit.code}:{selected_year}", "missing_document",
-                f"Missing mandatory evidence: {label} · {crit.code} {crit.short_name}",
-                f"No verified evidence is on record for {crit.code} ({crit.name}) in {label} for academic year {selected_year}. "
-                f"Required subcriteria: {missing}. Upload the mandatory records before {deadline}.",
-                "high", dept_id, crit.code, deadline, None,
-            )
+            if not verified:
+                missing = ", ".join(s.get("code", "") for s in required_subs[:3])
+                add(
+                    f"missing_evidence:{dept_id}:{crit.code}:{selected_year}", "missing_document",
+                    f"Missing mandatory evidence: {label} · {crit.code} {crit.short_name}",
+                    f"No verified evidence is on record for {crit.code} ({crit.name}) in {label} for academic year {selected_year}. "
+                    f"Required subcriteria: {missing}. Upload the mandatory records before {deadline}.",
+                    "high", dept_id, crit.code, deadline, None,
+                )
+            covered = {doc_sub_code(d) for d in verified}
+            for s in required_subs:
+                sub_code = str(s.get("code", "")).upper()
+                if not sub_code or sub_code in covered:
+                    continue
+                sub_label = s.get("label", sub_code)
+                evidence_type = s.get("evidenceType") or sub_label
+                add(
+                    f"missing_subcriterion:{dept_id}:{crit.code}:{sub_code}:{selected_year}", "missing_subcriterion",
+                    f"Missing mandatory evidence: {label} · {sub_code} {sub_label}",
+                    f"Mandatory evidence '{evidence_type}' ({sub_code} {sub_label}) is not verified for {crit.code} ({crit.name}) "
+                    f"in {label} for academic year {selected_year}. Other evidence for this criterion does not replace it. "
+                    f"Upload and verify the required record before {deadline}.",
+                    "high", dept_id, crit.code, deadline, None, sub_code=sub_code, evidence_type=evidence_type,
+                )
 
     for d in docs:
         # 2. Outdated documents
         if d.flagged == "outdated" and d.status != "archived":
             add(f"outdated_doc:{d.id}", "outdated_document", f"Outdated document: {d.title}",
                 f"{d.file_name} ({d.department_id}, {d.criterion_id}) is marked outdated and needs a current version before {deadline}.",
+                "high", d.department_id, d.criterion_id, deadline, d.id)
+        # 2b. Verified evidence from an outdated academic year
+        if d.status == "verified" and d.academic_year and selected_year and d.academic_year != selected_year:
+            add(f"outdated_year_doc:{d.id}", "outdated_academic_year", f"Evidence from outdated academic year: {d.title}",
+                f"{d.file_name} ({d.department_id}, {d.criterion_id}) belongs to academic year {d.academic_year}, "
+                f"not the selected year {selected_year}. Upload current-year evidence or confirm the year in metadata.",
                 "high", d.department_id, d.criterion_id, deadline, d.id)
         # 3. Quality replacement required
         if d.status in ("review", "processing") and d.quality_status in ("needs_attention", "failed"):
@@ -319,12 +785,17 @@ def generate_reminders(db: Session) -> dict:
                 f"Quality check for {d.file_name} ({d.department_id}) reported: {codes or 'issues found'}. "
                 "Review the issues, replace or reprocess the document.",
                 "medium", d.department_id, d.criterion_id, deadline, d.id)
-        # 4. Expiry approaching
+        # 4. Expired or expiring validity (configurable lead time)
         if d.expiry_date and d.status != "archived":
             try:
                 exp = date.fromisoformat(d.expiry_date)
                 days = (exp - today).days
-                if 0 <= days <= 30:
+                if days < 0:
+                    add(f"expired_doc:{d.id}", "expired_document", f"Document expired on {d.expiry_date}: {d.title}",
+                        f"{d.file_name} ({d.department_id}, {d.criterion_id}) had validity until {d.expiry_date} "
+                        f"({-days} day(s) ago). Upload the renewed document or remove it from current evidence.",
+                        "high", d.department_id, d.criterion_id, d.expiry_date, d.id)
+                elif 0 <= days <= expiry_lead_days:
                     add(f"expiring_doc:{d.id}", "expiring_document", f"Document expires in {days} day(s): {d.title}",
                         f"{d.file_name} ({d.department_id}, {d.criterion_id}) expires on {d.expiry_date}. Upload the renewed document.",
                         "medium", d.department_id, d.criterion_id, d.expiry_date, d.id)
@@ -361,7 +832,7 @@ def generate_reminders(db: Session) -> dict:
             add(f"task_overdue:{t.id}", "overdue_task", f"Overdue task: {t.title}",
                 f"Task {t.id} assigned to {t.assignee_name or 'unassigned'} was due on {t.due_date} ({-days} day(s) overdue). Status: {t.status.replace('_', ' ')}.",
                 "high", t.department_id, t.criterion_id, t.due_date, t.id, t.assignee_id)
-        elif days <= 3:
+        elif days <= lead_days:
             add(f"task_due_soon:{t.id}", "task_deadline", f"Task due in {days} day(s): {t.title}",
                 f"Task {t.id} assigned to {t.assignee_name or 'unassigned'} is due on {t.due_date}. Current status: {t.status.replace('_', ' ')}.",
                 "medium", t.department_id, t.criterion_id, t.due_date, t.id, t.assignee_id)
@@ -379,7 +850,7 @@ def generate_reminders(db: Session) -> dict:
             add(f"gap_overdue:{g.id}", "overdue_gap", f"Overdue gap: {g.id} · {g.title}",
                 f"Gap {g.id} ({g.criterion_id}, {g.department_id}) was due on {g.due_date} ({-days} day(s) overdue). Owner: {g.owner or 'not assigned'}.",
                 "high", g.department_id, g.criterion_id, g.due_date, g.id)
-        elif days <= 3 and g.priority in ("critical", "high"):
+        elif days <= lead_days and g.priority in ("critical", "high"):
             add(f"gap_due_soon:{g.id}", "gap_deadline", f"High-priority gap due in {days} day(s): {g.id}",
                 f"{g.id} · {g.title} ({g.criterion_id}, {g.department_id}) is due on {g.due_date}. Assign an owner and verify replacement evidence.",
                 "high", g.department_id, g.criterion_id, g.due_date, g.id)
@@ -406,6 +877,8 @@ def generate_reminders(db: Session) -> dict:
             rem.body = item["body"]
             rem.priority = item["priority"]
             rem.due_date = item["due_date"]
+            rem.sub_code = item.get("sub_code")
+            rem.evidence_type = item.get("evidence_type")
             rem.assignee_id = item["assignee_id"] or rem.assignee_id
             rem.last_seen_at = now_iso()
             if rem.status == "resolved":

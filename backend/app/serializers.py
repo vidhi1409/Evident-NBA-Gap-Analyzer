@@ -35,13 +35,15 @@ def framework_status_out(f: FrameworkVersion) -> str:
 
 
 def framework_out(f: FrameworkVersion) -> dict:
+    from .services.rules import framework_validation_status
     return {
         "id": f.id, "label": f.label, "sarVersion": f.sar_version, "effectiveCycle": f.effective_cycle,
         "effectiveDate": f.effective_date, "status": framework_status_out(f), "rawStatus": f.status,
         "createdAt": f.created_at, "createdBy": f.created_by, "approvedBy": f.approved_by, "approvedAt": f.approved_at,
         "notes": f.notes, "totalMarks": f.total_marks, "isDemoConfiguration": bool(f.is_demo_configuration),
         "sourceReference": f.source_reference, "publicationInfo": f.publication_info,
-        "documentName": f.document_name,
+        "documentName": f.document_name, "programmeScope": f.programme_scope or [],
+        "validation": framework_validation_status(f),
     }
 
 
@@ -50,6 +52,7 @@ def doc_out(d: Document) -> dict:
         "id": d.id, "title": d.title, "fileName": d.file_name, "fileType": d.file_type, "sizeKb": d.size_kb,
         "departmentId": d.department_id, "criterionId": d.criterion_id, "subItem": d.sub_item or "",
         "academicYear": d.academic_year, "semester": d.semester, "category": d.category,
+        "subCode": d.sub_code or "", "ocrMeta": d.ocr_meta or {}, "processingHistory": d.processing_history or [],
         "evidenceDate": d.evidence_date, "uploadedAt": d.uploaded_at, "uploadedBy": d.uploaded_by,
         "status": d.status, "confidence": d.confidence, "confidenceKind": d.confidence_kind, "version": d.version,
         "reviewer": d.reviewer, "description": d.description, "excerpt": d.excerpt, "pages": d.pages,
@@ -138,6 +141,7 @@ def state_snapshot(db: Session, user: User) -> dict:
                 "checklist": [{"id": s.get("code", ""), "label": s.get("label", ""), "hint": s.get("hint", "")}
                               for s in (c.subcriteria or [])],
                 "subcriteria": c.subcriteria or [],
+                "rules": c.rules or [],
             })
 
     app_settings = {

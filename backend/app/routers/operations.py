@@ -15,12 +15,14 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import SessionLocal, get_db
 from ..models import (
-    Department, Document, DocumentVersion, ErpConnection, ErpImport, ErpRecord, Gap, Reminder, ScoreCalculation,
-    SupportMessage, SupportTicket, Task, TaskComment, TaskEvidence, User, now_iso,
+    ClassificationFeedback, Department, Document, DocumentVersion, ErpConnection, ErpImport, ErpRecord, ErpSyncLog,
+    FrameworkVersion, Gap, QualitativeAssessment, Reminder, ScoreCalculation, ScoreInput, SupportMessage,
+    SupportTicket, Task, TaskComment, TaskEvidence, User, now_iso,
 )
 from ..schemas import (
-    BackupSettingsIn, ErpCommitIn, ErpConnectionIn, ReminderPatchIn, ReminderPrefsIn, RestoreIn, SupportMessageIn,
-    SupportTicketPatchIn, TaskCommentIn, TaskCreateIn, TaskEvidenceLinkIn, TaskReviewIn, TaskStatusIn, TaskUpdateIn,
+    BackupSettingsIn, ErpCommitIn, ErpConnectionIn, ErpSyncIn, QualitativeAssessmentIn, ReminderPatchIn,
+    ReminderPrefsIn, RestoreIn, ScoreInputIn, SupportMessageIn, SupportTicketPatchIn, TaskCommentIn, TaskCreateIn,
+    TaskEvidenceLinkIn, TaskReviewIn, TaskStatusIn, TaskUpdateIn,
 )
 from ..security import get_current_user, require_roles
 from ..serializers import state_snapshot, task_out
@@ -29,9 +31,12 @@ from ..services.documents import (
     enqueue, read_bytes, run_all_jobs, safe_name, save_bytes, sha256_hex, sniff_type, storage_path,
 )
 from ..services.engine import (
-    ERP_ENTITIES, _tool, auto_map, commit_import, compute_scores, create_backup, decrypt_secret, encrypt_secret,
-    gap_can_resolve, generate_reminders, parse_import_file, preview_import, resolve_gap_record, restore_backup,
-    verify_backup_record,
+    ERP_ENTITIES, _tool, auto_map, commit_import, compute_scores, create_backup, decrypt_secret, email_configured,
+    encrypt_secret, gap_can_resolve, generate_reminders, parse_import_file, preview_import, resolve_gap_record,
+    restore_backup, send_reminder_email, verify_backup_record,
+)
+from ..services.erp_connector import (
+    erp_sync_out, run_erp_sync, validate_erp_mapping, validate_erp_url,
 )
 
 router = APIRouter(prefix="/api", tags=["operations"])
@@ -467,6 +472,7 @@ def reminder_out(r: Reminder, db: Session, today: str) -> dict:
         "criterionId": r.criterion_id, "dueDate": r.due_date, "daysToDue": days,
         "overdue": bool(days is not None and days < 0 and r.status == "open"),
         "status": r.status, "sourceRecordId": r.source_record_id, "assigneeId": r.assignee_id,
+        "subCode": r.sub_code, "evidenceType": r.evidence_type, "emailSentAt": r.email_sent_at,
         "assigneeName": assignee.name if assignee else None, "createdAt": r.created_at,
         "resolvedAt": r.resolved_at, "lastSeenAt": r.last_seen_at,
     }
@@ -527,7 +533,8 @@ def reminder_prefs(user: User = Depends(get_current_user), db: Session = Depends
         "reminderScheduleMinutes": get_setting(db, "reminderScheduleMinutes", 60),
         "reminderLeadDays": get_setting(db, "reminderLeadDays", 3),
         "emailReminders": bool(get_setting(db, "emailReminders", False)),
-        "emailConfigured": bool(settings.email_enabled and settings.smtp_host),
+        "emailConfigured": email_configured(),
+        "reminderExpiryLeadDays": get_setting(db, "reminderExpiryLeadDays", 30),
         "canEdit": user.role in ("coordinator", "admin"),
         "lastGeneratedAt": get_setting(db, "remindersLastGeneratedAt"),
     }
@@ -547,13 +554,30 @@ def set_reminder_prefs(body: ReminderPrefsIn, user: User = Depends(require_roles
         set_setting(db, "reminderLeadDays", body.reminderLeadDays)
         changed.append("leadDays")
     if body.emailReminders is not None:
-        if body.emailReminders and not (get_settings().email_enabled and get_settings().smtp_host):
-            raise HTTPException(status_code=422, detail="Email delivery is not configured on the server. Set EVIDENT_EMAIL_ENABLED and SMTP variables first.")
+        if body.emailReminders and not email_configured():
+            raise HTTPException(status_code=422, detail="Email delivery is not configured on the server. Set EVIDENT_EMAIL_ENABLED, EVIDENT_SMTP_HOST and EVIDENT_SMTP_FROM first.")
         set_setting(db, "emailReminders", body.emailReminders)
         changed.append("emailReminders")
     log_audit(db, user, "Reminder preferences updated", "Settings", "Reminder preferences", f"Updated: {', '.join(changed)}.")
     db.commit()
     return {"ok": True, "preferences": reminder_prefs(user, db)}
+
+
+@router.post("/reminders/test-email")
+def test_reminder_email(user: User = Depends(require_roles("coordinator", "admin")), db: Session = Depends(get_db)):
+    """Send a real test email through the configured SMTP server. Refuses when SMTP is not configured."""
+    if not email_configured():
+        raise HTTPException(status_code=422, detail="Email delivery is not configured on the server. Set EVIDENT_EMAIL_ENABLED, EVIDENT_SMTP_HOST and EVIDENT_SMTP_FROM first.")
+    probe = Reminder(
+        id=f"REM-TEST-{uuid.uuid4().hex[:6]}", dedupe_key=f"test:{uuid.uuid4().hex[:10]}", type="test_email",
+        title="Evident SMTP test", body="This is a test message from Evident to confirm automated reminder delivery.",
+        priority="low", department_id=user.department_id, created_at=now_iso(), last_seen_at=now_iso(),
+    )
+    sent, note = send_reminder_email(db, probe, recipients=[user.email])
+    db.commit()
+    if not sent:
+        raise HTTPException(status_code=502, detail=note)
+    return {"ok": True, "sentAt": probe.email_sent_at, "to": user.email, "note": note}
 
 
 @router.post("/reminders/generate")
@@ -699,6 +723,11 @@ def connection_out(c: ErpConnection) -> dict:
         "id": c.id, "name": c.name, "kind": c.kind, "config": c.config or {}, "status": c.status,
         "hasApiKey": bool(c.secret_enc), "lastTestedAt": c.last_tested_at, "lastTestResult": c.last_test_result,
         "createdAt": c.created_at, "createdBy": c.created_by,
+        "capabilities": {
+            "readOnly": True, "pagination": ["none", "page", "offset", "cursor"],
+            "incremental": True, "previewBeforeCommit": True,
+            "restrictedTargets": "Private/internal network addresses are blocked unless the server permits test hosts.",
+        },
     }
 
 
@@ -725,10 +754,11 @@ def erp_overview(user: User = Depends(require_roles("admin", "coordinator")), db
     return {
         "connections": [connection_out(c) for c in db.query(ErpConnection).order_by(ErpConnection.created_at.desc()).all()],
         "imports": [import_out(i) for i in db.query(ErpImport).order_by(ErpImport.created_at.desc()).limit(30).all()],
+        "syncs": [erp_sync_out(s) for s in db.query(ErpSyncLog).order_by(ErpSyncLog.started_at.desc()).limit(30).all()],
         "entitySpecs": [{"key": k, **v} for k, v in ERP_ENTITIES.items()],
         "recordCounts": counts,
         "canManage": user.role == "admin",
-        "notice": "No ERP vendor has been finalised. The CSV/XLSX import workflow is fully functional and tested. A live ERP connection needs the vendor's API documentation, base URL and credentials; the REST connector stores API keys encrypted on the server and never sends them to the browser.",
+        "notice": "No ERP vendor has been finalised. CSV/XLSX imports and the generic read-only REST connector are implemented and tested against isolated synthetic services. A live college ERP connection needs the vendor's API documentation, base URL and authorised credentials. REST sync creates a preview only; an administrator commits it. API keys are stored encrypted on the server.",
     }
 
 
@@ -793,18 +823,23 @@ def test_connection(connection_id: str, user: User = Depends(require_roles("admi
         key = decrypt_secret(conn.secret_enc)
         if key:
             headers["Authorization"] = f"Bearer {key}"
-        try:
-            with httpx.Client(timeout=6.0, follow_redirects=True) as client:
-                resp = client.get(url, headers=headers)
-            if 200 <= resp.status_code < 300:
-                conn.status = "connected"
-                conn.last_test_result = f"Server reachable: HTTP {resp.status_code} from {url}. Connectivity only — field mapping must still be validated before importing."
-            else:
-                conn.status = "error"
-                conn.last_test_result = f"Server replied HTTP {resp.status_code} for {url}. Check the endpoint and credentials."
-        except Exception as exc:
+        url_ok, block_reason = validate_erp_url(url)
+        if not url_ok:
             conn.status = "error"
-            conn.last_test_result = f"Connection failed ({exc.__class__.__name__}). Check the base URL, network access and vendor documentation."
+            conn.last_test_result = f"Connection blocked: {block_reason}"
+        else:
+            try:
+                with httpx.Client(timeout=6.0, follow_redirects=False) as client:
+                    resp = client.get(url, headers=headers)
+                if 200 <= resp.status_code < 300:
+                    conn.status = "connected"
+                    conn.last_test_result = f"Server reachable: HTTP {resp.status_code} from {url}. Connectivity only — field mapping must still be validated before importing."
+                else:
+                    conn.status = "error"
+                    conn.last_test_result = f"Server replied HTTP {resp.status_code} for {url}. Check the endpoint and credentials."
+            except Exception as exc:
+                conn.status = "error"
+                conn.last_test_result = f"Connection failed ({exc.__class__.__name__}). Check the base URL, network access and vendor documentation."
     conn.last_tested_at = now
     log_audit(db, user, "ERP connection tested", "ERP", conn.name, f"Result: {conn.status}. {conn.last_test_result}", None)
     db.commit()
@@ -1040,8 +1075,8 @@ def ticket_attachment(ticket_id: str, user: User = Depends(get_current_user), db
 # ===========================================================================
 
 @router.get("/scoring/current")
-def scoring_current(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return compute_scores(db, kind="readiness", persist=False)
+def scoring_current(programmeId: str = "", user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return compute_scores(db, kind="readiness", persist=False, programme_id=programmeId or None)
 
 
 @router.get("/scoring/history")
@@ -1051,7 +1086,9 @@ def scoring_history(limit: int = Query(20, ge=1, le=100), user: User = Depends(r
         "items": [
             {"id": c.id, "frameworkId": c.framework_id, "cycleLabel": c.cycle_label, "createdAt": c.created_at,
              "createdBy": c.created_by, "kind": c.kind, "readiness": c.readiness, "marks": c.marks,
-             "maxMarks": c.max_marks, "provisional": c.provisional, "breakdown": c.breakdown}
+             "maxMarks": c.max_marks, "provisional": c.provisional, "breakdown": c.breakdown,
+             "programmeId": c.programme_id, "basis": c.basis,
+             "frameworkValidationStatus": c.framework_validation_status}
             for c in rows
         ]
     }
@@ -1061,9 +1098,280 @@ def scoring_history(limit: int = Query(20, ge=1, le=100), user: User = Depends(r
 def scoring_what_if(body: dict, user: User = Depends(require_roles("coordinator")), db: Session = Depends(get_db)):
     ids = [str(i) for i in (body.get("resolveGapIds") or [])]
     gaps = db.query(Gap).filter(Gap.id.in_(ids), Gap.status != "resolved").all() if ids else []
-    result = compute_scores(db, kind="what_if", persist=True, created_by=user.name, scenario_resolved_gap_ids=[g.id for g in gaps])
+    result = compute_scores(
+        db, kind="what_if", persist=True, created_by=user.name,
+        scenario_resolved_gap_ids=[g.id for g in gaps],
+        programme_id=str(body.get("programmeId") or "") or None,
+    )
     db.commit()
     result["scenarioGapIds"] = [g.id for g in gaps]
     result["kind"] = "what_if"
-    result["note"] = "Hypothetical what-if scenario. This is not the current readiness and not an official NBA score."
+    result["note"] = (
+        "Hypothetical what-if scenario. This is not the current readiness and not an official NBA score. "
+        + ("For rule-based frameworks, unresolved gaps do not add marks; only verified evidence can satisfy rules."
+           if result.get("mode") != "provisional_baseline" else "")
+    )
     return result
+
+
+@router.get("/scoring/inputs")
+def list_score_inputs(frameworkId: str = "", cycleId: str = "", programmeId: str = "",
+                      user: User = Depends(require_roles("coordinator", "admin")), db: Session = Depends(get_db)):
+    fw_id = frameworkId or str(get_setting(db, "activeFrameworkId", "") or "")
+    fw = db.get(FrameworkVersion, fw_id) if fw_id else None
+    if not fw:
+        raise HTTPException(status_code=404, detail="Framework not found.")
+    cycle = cycleId or str(get_setting(db, "selectedAcademicYear", "2025-26"))
+    q = db.query(ScoreInput).filter(ScoreInput.framework_id == fw.id, ScoreInput.cycle_id == cycle)
+    if programmeId:
+        q = q.filter(ScoreInput.programme_id == programmeId)
+    items = [{
+        "id": r.id, "frameworkId": r.framework_id, "cycleId": r.cycle_id, "programmeId": r.programme_id,
+        "key": r.key, "value": r.value, "unit": r.unit, "source": r.source, "note": r.note,
+        "updatedBy": r.updated_by, "updatedAt": r.updated_at,
+    } for r in q.order_by(ScoreInput.key).all()]
+    declared: dict[str, dict] = {}
+    for crit in fw.criteria:
+        for rule in (crit.rules or []):
+            for inp in (rule.get("inputs") or []):
+                declared.setdefault(inp["key"], {
+                    "key": inp["key"], "label": inp.get("label", inp["key"]), "unit": inp.get("unit", ""),
+                    "required": bool(inp.get("required", True)), "ruleId": rule.get("id"),
+                    "criterionId": crit.code, "ruleType": rule.get("type"),
+                })
+    return {
+        "frameworkId": fw.id, "cycleId": cycle, "programmeId": programmeId or "all",
+        "items": items, "declaredInputs": list(declared.values()),
+    }
+
+
+@router.put("/scoring/inputs")
+def set_score_input(body: ScoreInputIn, user: User = Depends(require_roles("coordinator", "admin")), db: Session = Depends(get_db)):
+    fw_id = body.frameworkId or str(get_setting(db, "activeFrameworkId", "") or "")
+    fw = db.get(FrameworkVersion, fw_id) if fw_id else None
+    if not fw:
+        raise HTTPException(status_code=404, detail="Framework not found.")
+    key = body.key.strip()
+    if not re.fullmatch(r"[a-z][a-z0-9_]{1,60}", key):
+        raise HTTPException(status_code=422, detail="Input key must use lowercase letters, digits and underscores.")
+    declared = set()
+    for crit in fw.criteria:
+        for rule in (crit.rules or []):
+            for inp in (rule.get("inputs") or []):
+                declared.add(inp["key"])
+    if key not in declared:
+        raise HTTPException(status_code=422, detail=f"Input '{key}' is not declared by any scoring rule in this framework.")
+    cycle = (body.cycleId or str(get_setting(db, "selectedAcademicYear", "2025-26"))).strip()
+    programme = (body.programmeId or "ALL").strip()
+    if body.value != body.value or body.value in (float("inf"), float("-inf")):
+        raise HTTPException(status_code=422, detail="Input value must be a finite number.")
+    row = db.query(ScoreInput).filter(
+        ScoreInput.framework_id == fw.id, ScoreInput.cycle_id == cycle,
+        ScoreInput.programme_id == programme, ScoreInput.key == key,
+    ).first()
+    if row is None:
+        row = ScoreInput(
+            id=f"SI-{uuid.uuid4().hex[:10]}", framework_id=fw.id, cycle_id=cycle, programme_id=programme,
+            key=key, value=body.value, unit=body.unit.strip()[:30], source=body.source.strip()[:200],
+            note=body.note.strip()[:500], updated_by=user.name, updated_at=now_iso(),
+        )
+        db.add(row)
+    else:
+        row.value = body.value
+        row.unit = body.unit.strip()[:30] or row.unit
+        row.source = body.source.strip()[:200] or row.source
+        row.note = body.note.strip()[:500] or row.note
+        row.updated_by = user.name
+        row.updated_at = now_iso()
+    log_audit(db, user, "Scoring input recorded", "Scoring input", f"{fw.id} · {cycle} · {programme} · {key}",
+              f"Value set to {body.value:g} {body.unit}. Source: {body.source or 'not stated'}. Used by typed scoring rules for this framework/cycle/programme only.", None)
+    db.commit()
+    score = compute_scores(db, kind="readiness", persist=True, created_by=user.name)
+    db.commit()
+    return {"ok": True, "input": {
+        "id": row.id, "frameworkId": row.framework_id, "cycleId": row.cycle_id, "programmeId": row.programme_id,
+        "key": row.key, "value": row.value, "unit": row.unit, "source": row.source, "note": row.note,
+        "updatedBy": row.updated_by, "updatedAt": row.updated_at,
+    }, "scoring": score}
+
+
+@router.get("/scoring/qualitative")
+def list_qualitative(frameworkId: str = "", cycleId: str = "",
+                     user: User = Depends(require_roles("coordinator", "admin")), db: Session = Depends(get_db)):
+    fw_id = frameworkId or str(get_setting(db, "activeFrameworkId", "") or "")
+    cycle = cycleId or str(get_setting(db, "selectedAcademicYear", "2025-26"))
+    rows = db.query(QualitativeAssessment).filter(
+        QualitativeAssessment.framework_id == fw_id, QualitativeAssessment.cycle_id == cycle
+    ).order_by(QualitativeAssessment.created_at.desc()).all()
+    return {"items": [{
+        "id": q.id, "frameworkId": q.framework_id, "cycleId": q.cycle_id, "programmeId": q.programme_id,
+        "criterionId": q.criterion_id, "subCode": q.sub_code, "reviewerId": q.reviewer_id,
+        "reviewerName": q.reviewer_name, "reviewerRole": q.reviewer_role, "score": q.score,
+        "maxScore": q.max_score, "rationale": q.rationale, "createdAt": q.created_at,
+    } for q in rows]}
+
+
+@router.post("/scoring/qualitative")
+def record_qualitative(body: QualitativeAssessmentIn, user: User = Depends(require_roles("coordinator", "admin")), db: Session = Depends(get_db)):
+    fw_id = body.frameworkId or str(get_setting(db, "activeFrameworkId", "") or "")
+    fw = db.get(FrameworkVersion, fw_id) if fw_id else None
+    if not fw:
+        raise HTTPException(status_code=404, detail="Framework not found.")
+    crit = next((c for c in fw.criteria if c.code == body.criterionId), None)
+    if not crit:
+        raise HTTPException(status_code=422, detail="Criterion not found in framework.")
+    sub = (body.subCode or "").strip().upper()
+    matching = [r for r in (crit.rules or []) if r.get("type") == "qualitative"
+                and (r.get("target") == (sub or crit.code))]
+    if not matching:
+        raise HTTPException(status_code=422, detail="No qualitative rule matches this criterion/subcriterion.")
+    allowed = set()
+    for r in matching:
+        allowed.update(r.get("reviewers") or ["coordinator", "admin"])
+    if user.role not in allowed:
+        raise HTTPException(status_code=403, detail=f"Your role ({user.role}) is not authorized to record this qualitative assessment.")
+    if body.maxScore <= 0:
+        raise HTTPException(status_code=422, detail="maxScore must be greater than 0.")
+    if not (0 <= body.score <= body.maxScore):
+        raise HTTPException(status_code=422, detail="Score must be between 0 and maxScore.")
+    if len((body.rationale or "").strip()) < 5:
+        raise HTTPException(status_code=422, detail="Add a short rationale for the qualitative assessment.")
+    cycle = (body.cycleId or str(get_setting(db, "selectedAcademicYear", "2025-26"))).strip()
+    programme = (body.programmeId or "ALL").strip()
+    row = QualitativeAssessment(
+        id=f"QA-{uuid.uuid4().hex[:10]}", framework_id=fw.id, cycle_id=cycle, programme_id=programme,
+        criterion_id=crit.code, sub_code=sub, reviewer_id=user.id, reviewer_name=user.name,
+        reviewer_role=user.role, score=body.score, max_score=body.maxScore,
+        rationale=body.rationale.strip()[:2000], created_at=now_iso(),
+    )
+    db.add(row)
+    log_audit(db, user, "Qualitative assessment recorded", "Scoring rule", f"{fw.id} · {crit.code}",
+              f"Qualitative evaluation by {user.name} ({user.role}): {body.score:g}/{body.maxScore:g}. Rationale: {body.rationale.strip()[:200]}", None)
+    db.commit()
+    score = compute_scores(db, kind="readiness", persist=True, created_by=user.name)
+    db.commit()
+    return {"ok": True, "assessment": {
+        "id": row.id, "frameworkId": row.framework_id, "cycleId": row.cycle_id, "programmeId": row.programme_id,
+        "criterionId": row.criterion_id, "subCode": row.sub_code, "reviewerName": row.reviewer_name,
+        "reviewerRole": row.reviewer_role, "score": row.score, "maxScore": row.max_score,
+        "rationale": row.rationale, "createdAt": row.created_at,
+    }, "scoring": score}
+
+
+# ===========================================================================
+# Classification model evaluation and governed feedback
+# ===========================================================================
+
+@router.get("/classification/model")
+def classification_model(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from ..services.classifier import evaluate_model
+    from ..services.documents import framework_criteria
+    rows = framework_criteria(db)
+    criteria = [{
+        "code": c.code, "name": c.name, "short_name": c.short_name, "description": c.description,
+        "reference": c.reference, "kind": c.kind, "subcriteria": c.subcriteria or [],
+    } for c in rows]
+    result = evaluate_model(criteria)
+    result["feedbackCount"] = db.query(ClassificationFeedback).count()
+    result["modelPolicy"] = (
+        "The model runs locally on extracted text. Human verification is mandatory before evidence is approved. "
+        "Corrections are stored as feedback and are not used for automatic retraining."
+    )
+    return result
+
+
+@router.get("/classification/feedback")
+def classification_feedback(limit: int = Query(50, ge=1, le=200),
+                            user: User = Depends(require_roles("coordinator", "admin")), db: Session = Depends(get_db)):
+    rows = db.query(ClassificationFeedback).order_by(ClassificationFeedback.created_at.desc()).limit(limit).all()
+    return {
+        "items": [{
+            "id": f.id, "documentId": f.document_id, "predictedCriterion": f.predicted_criterion,
+            "predictedSub": f.predicted_sub, "predictedCategory": f.predicted_category,
+            "correctedCriterion": f.corrected_criterion, "correctedSub": f.corrected_sub,
+            "correctedCategory": f.corrected_category, "reviewerName": f.reviewer_name,
+            "note": f.note, "createdAt": f.created_at,
+        } for f in rows],
+        "total": db.query(ClassificationFeedback).count(),
+        "note": "Human corrections are retained for governed review. They are not applied to the model automatically.",
+    }
+
+
+# ===========================================================================
+# ERP REST synchronisation (read-only, preview only, administrator)
+# ===========================================================================
+
+@router.get("/erp/syncs")
+def list_erp_syncs(connectionId: str = "", limit: int = Query(50, ge=1, le=200),
+                   user: User = Depends(require_roles("admin", "coordinator")), db: Session = Depends(get_db)):
+    q = db.query(ErpSyncLog)
+    if connectionId:
+        q = q.filter(ErpSyncLog.connection_id == connectionId)
+    rows = q.order_by(ErpSyncLog.started_at.desc()).limit(limit).all()
+    return {"items": [erp_sync_out(r) for r in rows]}
+
+
+@router.post("/erp/connections/{connection_id}/sync")
+def sync_erp_connection(connection_id: str, body: ErpSyncIn, user: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+    conn = db.get(ErpConnection, connection_id)
+    if not conn:
+        raise HTTPException(status_code=404, detail="ERP connection not found.")
+    if conn.kind != "rest_api":
+        raise HTTPException(status_code=422, detail="This connection is a file connector. Use Import preview for CSV/XLSX files.")
+    if body.entity not in ERP_ENTITIES:
+        raise HTTPException(status_code=422, detail="Unknown data entity.")
+    if body.mapping:
+        try:
+            validate_erp_mapping(body.mapping, body.entity, None)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+    log = ErpSyncLog(
+        id=f"SYNC-{uuid.uuid4().hex[:8]}", connection_id=conn.id, entity=body.entity,
+        status="running", mode=body.mode, params={"mapping": body.mapping} if body.mapping else {},
+        created_by=user.name, started_at=now_iso(),
+    )
+    db.add(log)
+    db.commit()
+    result = run_erp_sync(db, log.id, user)
+    return {"ok": result["status"] == "success", "sync": result}
+
+
+@router.get("/erp/syncs/{sync_id}")
+def get_erp_sync(sync_id: str, user: User = Depends(require_roles("admin", "coordinator")), db: Session = Depends(get_db)):
+    log = db.get(ErpSyncLog, sync_id)
+    if not log:
+        raise HTTPException(status_code=404, detail="ERP sync log not found.")
+    return {"sync": erp_sync_out(log)}
+
+
+@router.post("/erp/syncs/{sync_id}/retry")
+def retry_erp_sync(sync_id: str, user: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+    old = db.get(ErpSyncLog, sync_id)
+    if not old:
+        raise HTTPException(status_code=404, detail="ERP sync log not found.")
+    if old.status not in ("failed", "cancelled", "success"):
+        raise HTTPException(status_code=409, detail="Sync is still running and cannot be retried.")
+    new = ErpSyncLog(
+        id=f"SYNC-{uuid.uuid4().hex[:8]}", connection_id=old.connection_id, entity=old.entity,
+        status="running", mode=old.mode, params=old.params or {}, created_by=user.name, started_at=now_iso(),
+    )
+    db.add(new)
+    log_audit(db, user, "ERP sync retried", "ERP sync", new.id, f"Retry of {old.id} ({old.entity}, {old.mode}).", None)
+    db.commit()
+    result = run_erp_sync(db, new.id, user)
+    return {"ok": result["status"] == "success", "sync": result, "retriedFrom": old.id}
+
+
+@router.post("/erp/syncs/{sync_id}/cancel")
+def cancel_erp_sync(sync_id: str, user: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+    log = db.get(ErpSyncLog, sync_id)
+    if not log:
+        raise HTTPException(status_code=404, detail="ERP sync log not found.")
+    if log.status != "running":
+        raise HTTPException(status_code=409, detail=f"Sync is already {log.status} and cannot be cancelled.")
+    log.status = "cancelled"
+    log.error = "Cancellation requested by administrator."
+    log.finished_at = now_iso()
+    log_audit(db, user, "ERP sync cancellation requested", "ERP sync", log.id, f"Cancellation requested for {log.entity} sync.", None)
+    db.commit()
+    return {"ok": True, "sync": erp_sync_out(log)}

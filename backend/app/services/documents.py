@@ -1,22 +1,25 @@
-"""Real document pipeline: validation, protected storage, extraction, OCR, quality checks and rule-based classification."""
+"""Real document pipeline: validation, protected storage, extraction, OCR, quality checks and AI classification."""
 from __future__ import annotations
 
 import csv
 import hashlib
 import io
-import json
+import math
 import re
 import shutil
 import subprocess
 import threading
+import time
 import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import Document, DocumentVersion, FrameworkCriterion, FrameworkVersion, Gap, Job, now_iso
+from .classifier import (
+    CATEGORY_CUES, STOPWORDS, baseline_scores, classify_with_model, tokenize,
+)
 
 ALLOWED_EXTENSIONS = {
     ".pdf": "pdf",
@@ -96,38 +99,203 @@ def sniff_type(file_name: str, data: bytes) -> tuple[str | None, str]:
 
 
 # ---------------------------------------------------------------------------
-# OCR adapter
+# OCR adapter (Tesseract, language aware, real confidence only when available)
 # ---------------------------------------------------------------------------
 
-def tesseract_available() -> bool:
+def _tesseract_cmd() -> str | None:
     settings = get_settings()
     if settings.tesseract_cmd and Path(settings.tesseract_cmd).exists():
-        return True
-    return shutil.which("tesseract") is not None
+        return settings.tesseract_cmd
+    return shutil.which("tesseract")
 
 
 def _configure_tesseract():
     import pytesseract
-    settings = get_settings()
-    if settings.tesseract_cmd and Path(settings.tesseract_cmd).exists():
-        pytesseract.pytesseract.tesseract_cmd = settings.tesseract_cmd
+    cmd = _tesseract_cmd()
+    if cmd:
+        pytesseract.pytesseract.tesseract_cmd = cmd
     return pytesseract
 
 
-def ocr_image(image) -> tuple[str, str]:
-    """OCR a PIL image. Returns (text, note). Empty text when OCR is not available."""
-    if not tesseract_available():
-        return "", "OCR engine (Tesseract) is not installed on the server; scanned content was not transcribed."
+def ocr_available_info(languages: str | None = None) -> dict:
+    """Report real OCR engine and installed language capabilities. No guessed values."""
+    requested = [x.strip() for x in (languages or get_settings().ocr_languages).split("+") if x.strip()]
+    cmd = _tesseract_cmd()
+    if not cmd:
+        return {
+            "available": False, "engine": "tesseract", "engineVersion": None,
+            "languagesRequested": requested, "languagesAvailable": [], "languagesMissing": requested,
+            "note": "Tesseract is not installed or EVIDENT_TESSERACT_CMD is not set. Scanned content cannot be transcribed.",
+        }
+    version = None
+    installed: list[str] = []
+    try:
+        v = subprocess.run([cmd, "--version"], capture_output=True, text=True, timeout=10)
+        first = (v.stdout or v.stderr or "").splitlines()[0] if (v.stdout or v.stderr) else ""
+        m = re.search(r"tesseract\s+v?([\d.]+)", first, re.I)
+        version = m.group(1) if m else first.strip()[:60] or None
+        l = subprocess.run([cmd, "--list-langs"], capture_output=True, text=True, timeout=10)
+        for line in (l.stdout or "").splitlines():
+            line = line.strip()
+            if line and not line.lower().startswith("list of available"):
+                installed.append(line)
+    except Exception as exc:
+        return {
+            "available": False, "engine": "tesseract", "engineVersion": None,
+            "languagesRequested": requested, "languagesAvailable": [], "languagesMissing": requested,
+            "note": f"Tesseract check failed: {exc.__class__.__name__}.",
+        }
+    available = [r for r in requested if r in installed]
+    missing = [r for r in requested if r not in installed]
+    return {
+        "available": True, "engine": "tesseract", "engineVersion": version,
+        "languagesRequested": requested, "languagesAvailable": available, "languagesMissing": missing,
+        "installedLanguages": sorted(installed),
+        "note": (
+            "All requested OCR languages are installed." if not missing
+            else f"Missing Tesseract language data: {', '.join(missing)}. Those languages will not be transcribed."
+        ),
+    }
+
+
+def tesseract_available() -> bool:
+    return _tesseract_cmd() is not None
+
+
+def _deskew_image(gray):
+    """Estimate small skew from horizontal projection variance and rotate back. Bounded and non-destructive."""
+    try:
+        import numpy as np
+        from PIL import Image
+        small = gray.copy()
+        small.thumbnail((900, 900))
+        arr = np.asarray(small, dtype=np.float32)
+        # Downsample for speed: use dark-pixel ink density.
+        ink = (arr < 200).astype(np.float32)
+        if ink.mean() < 0.002:
+            return gray, 0.0
+        best_angle, best_score = 0.0, -1.0
+        for angle in [a * 0.5 for a in range(-10, 11)]:
+            rotated = small.rotate(angle, resample=Image.BILINEAR, expand=False, fillcolor=255)
+            r = np.asarray(rotated, dtype=np.float32)
+            score = float(((r < 200).astype(np.float32).sum(axis=1) ** 2).sum())
+            if score > best_score:
+                best_score, best_angle = score, angle
+        if abs(best_angle) >= 0.5:
+            return gray.rotate(best_angle, resample=Image.BICUBIC, expand=True, fillcolor=255), best_angle
+        return gray, 0.0
+    except Exception:
+        return gray, 0.0
+
+
+def preprocess_image(image):
+    """Non-destructive preprocessing on a copy: orientation, grayscale, contrast, mild noise filter, deskew."""
+    from PIL import ImageOps, ImageFilter
+    notes: list[str] = []
+    img = image.copy()
+    try:
+        img = ImageOps.exif_transpose(img)
+        if img.mode not in ("L", "RGB"):
+            img = img.convert("RGB")
+        if img.mode != "L":
+            img = img.convert("L")
+            notes.append("grayscale")
+        img = ImageOps.autocontrast(img, cutoff=1)
+        notes.append("contrast")
+        # Mild median filter reduces scanner speckle without destroying strokes.
+        if max(img.size) >= 1000:
+            img = img.filter(ImageFilter.MedianFilter(3))
+            notes.append("noise_reduction")
+        img, angle = _deskew_image(img)
+        if abs(angle) >= 0.5:
+            notes.append(f"deskew({angle:+.1f}°)")
+        else:
+            notes.append("deskew(0°)")
+    except Exception:
+        return image.copy(), ["preprocessing_skipped"]
+    return img, notes
+
+
+def _ocr_orientation(image):
+    """Ask Tesseract OSD for rotation when available. Returns rotated image or original."""
+    try:
+        import pytesseract
+        osd = pytesseract.image_to_osd(image, timeout=5)
+        m = re.search(r"Rotate:\s*(\d+)", osd)
+        if m:
+            deg = int(m.group(1)) % 360
+            if deg in (90, 180, 270):
+                return image.rotate(-deg, expand=True, fillcolor=255), deg
+    except Exception:
+        pass
+    return image, 0
+
+
+def ocr_image_advanced(image, *, requested_languages: str | None = None, timeout: int = 30,
+                       preprocess: bool = True) -> tuple[str, str, dict]:
+    """OCR a PIL image. Returns (text, note, meta). Never invents confidence values."""
+    requested = [x.strip() for x in (requested_languages or get_settings().ocr_languages).split("+") if x.strip()]
+    meta: dict = {
+        "engine": "tesseract", "engine_version": None, "languages_requested": requested,
+        "languages_used": [], "languages_missing": [], "ocr_confidence": None,
+        "preprocessing": [], "failed": False, "error": "",
+    }
+    cmd = _tesseract_cmd()
+    if not cmd:
+        meta.update({"languages_missing": requested, "failed": True, "error": "ocr_engine_missing"})
+        return "", "OCR engine (Tesseract) is not installed on the server; scanned content was not transcribed.", meta
     try:
         pt = _configure_tesseract()
-        langs = get_settings().ocr_languages
+        info = ocr_available_info(requested_languages)
+        meta["engine_version"] = info.get("engineVersion")
+        used = info.get("languagesAvailable") or []
+        meta["languages_used"] = used
+        meta["languages_missing"] = info.get("languagesMissing") or []
+        if not used:
+            meta.update({"failed": True, "error": "no_ocr_language_data"})
+            return "", f"OCR language data missing for: {', '.join(requested)}. Install Tesseract language packs.", meta
+        img = image
+        if preprocess:
+            img, notes = preprocess_image(img)
+            img, rotated = _ocr_orientation(img)
+            if rotated:
+                notes.append(f"orientation_corrected({rotated}°)")
+            meta["preprocessing"] = notes
+        lang = "+".join(used)
         try:
-            text = pt.image_to_string(image, lang=langs)
+            text = pt.image_to_string(img, lang=lang, config="--psm 3", timeout=timeout) or ""
+        except Exception as exc:
+            meta.update({"failed": True, "error": f"ocr_failed:{exc.__class__.__name__}"})
+            return "", f"OCR failed: {exc.__class__.__name__}", meta
+        # Real confidence only when Tesseract returns it; no synthetic value.
+        try:
+            data = pt.image_to_data(img, lang=lang, config="--psm 3", output_type=pt.Output.DICT, timeout=timeout)
+            confs = []
+            for i, word in enumerate(data.get("text", [])):
+                if str(word).strip():
+                    try:
+                        c = float(data["conf"][i])
+                        if c >= 0:
+                            confs.append(c)
+                    except (TypeError, ValueError):
+                        continue
+            if confs:
+                meta["ocr_confidence"] = round(sum(confs) / len(confs), 1)
         except Exception:
-            text = pt.image_to_string(image, lang="eng")
-        return (text or "").strip(), ""
-    except Exception as exc:  # pragma: no cover - environment dependent
-        return "", f"OCR failed: {exc.__class__.__name__}"
+            meta["ocr_confidence"] = None
+        note = ""
+        if meta["languages_missing"]:
+            note = f"OCR used {lang}; missing language data: {', '.join(meta['languages_missing'])}."
+        return text.strip(), note, meta
+    except Exception as exc:  # environment dependent
+        meta.update({"failed": True, "error": f"ocr_error:{exc.__class__.__name__}"})
+        return "", f"OCR failed: {exc.__class__.__name__}", meta
+
+
+def ocr_image(image) -> tuple[str, str]:
+    """Backward-compatible wrapper returning (text, note)."""
+    text, note, _ = ocr_image_advanced(image)
+    return text, note
 
 
 def _blur_score(image) -> float:
@@ -148,6 +316,20 @@ def _blur_score(image) -> float:
 # Text extraction
 # ---------------------------------------------------------------------------
 
+def _ocr_page_setting(key: str, default: int) -> int:
+    try:
+        from . import get_setting
+        from ..database import SessionLocal
+        db = SessionLocal()
+        try:
+            val = get_setting(db, key, default)
+        finally:
+            db.close()
+        return int(val)
+    except Exception:
+        return default
+
+
 def extract_document(file_type: str, file_name: str, data: bytes) -> dict:
     """Extract text and technical signals. Never raises; returns an 'error' field on failure."""
     result = {
@@ -158,6 +340,7 @@ def extract_document(file_type: str, file_name: str, data: bytes) -> dict:
         "encrypted": False,
         "ocr_used": False,
         "ocr_note": "",
+        "ocr_meta": {},
         "images": [],
         "error": "",
         "tables": 0,
@@ -191,31 +374,81 @@ def _extract_pdf(data: bytes, result: dict) -> None:
         result["pages"] = doc.page_count
         texts: list[str] = []
         blank = 0
+        ocr_pages = 0
+        failed_pages: list[int] = []
+        skipped_pages: list[int] = []
+        confidences: list[float] = []
+        ocr_meta: dict = {}
         ocr_enabled = bool(get_setting_bool("ocrEnabled", True))
+        max_ocr_pages = max(1, min(500, _ocr_page_setting("ocrMaxPages", 100)))
         for index in range(doc.page_count):
             page = doc.load_page(index)
             text = (page.get_text("text") or "").strip()
             texts.append(text)
             result["page_text_lengths"].append(len(text))
             if len(re.sub(r"\s+", "", text)) < 5:
-                blank += 1
-                if ocr_enabled and doc.page_count <= 12:
+                page_has_ocr = False
+                if ocr_enabled and ocr_pages < max_ocr_pages:
+                    ocr_pages += 1
                     try:
                         pix = page.get_pixmap(dpi=200)
                         from PIL import Image
                         img = Image.open(io.BytesIO(pix.tobytes("png")))
-                        ocr_text, note = ocr_image(img)
+                        ocr_text, note, meta = ocr_image_advanced(img, timeout=_ocr_page_setting("ocrPageTimeoutSeconds", 45))
+                        if meta.get("engine_version"):
+                            ocr_meta["engine_version"] = meta["engine_version"]
+                        ocr_meta.setdefault("languages_requested", meta.get("languages_requested", []))
+                        if meta.get("languages_used"):
+                            ocr_meta["languages_used"] = meta["languages_used"]
+                        if meta.get("languages_missing"):
+                            ocr_meta["languages_missing"] = meta["languages_missing"]
+                        if meta.get("preprocessing"):
+                            ocr_meta["preprocessing"] = meta["preprocessing"]
+                        if meta.get("ocr_confidence") is not None:
+                            confidences.append(meta["ocr_confidence"])
+                        if meta.get("failed"):
+                            failed_pages.append(index + 1)
+                            if not result["ocr_meta"].get("error"):
+                                result["ocr_meta"]["error"] = meta.get("error", "ocr_failed")
                         if note:
                             result["ocr_note"] = note
                         if ocr_text:
                             texts[-1] = ocr_text
                             result["ocr_used"] = True
                             result["page_text_lengths"][-1] = len(ocr_text)
-                        result["images"].append({"page": index + 1, "width": img.width, "height": img.height, "blur": round(_blur_score(img), 1)})
-                    except Exception:
-                        pass
+                            page_has_ocr = True
+                        result["images"].append({
+                            "page": index + 1, "width": img.width, "height": img.height,
+                            "blur": round(_blur_score(img), 1), "ocr": bool(ocr_text),
+                        })
+                    except Exception as exc:
+                        failed_pages.append(index + 1)
+                        ocr_meta.setdefault("error", f"ocr_error:{exc.__class__.__name__}")
+                elif ocr_enabled:
+                    skipped_pages.append(index + 1)
+                if not page_has_ocr and len(re.sub(r"\s+", "", texts[-1])) < 5:
+                    blank += 1
+            else:
+                # Digital text page: record image dimensions only when an embedded image is large.
+                pass
         result["blank_pages"] = blank
         result["text"] = "\n\n".join(t for t in texts if t)
+        raw_meta = result.get("ocr_meta") or {}
+        ocr_meta.setdefault("engine", "tesseract")
+        ocr_meta["pages_ocr"] = ocr_pages
+        ocr_meta["failed_pages"] = failed_pages
+        ocr_meta["skipped_pages"] = skipped_pages
+        ocr_meta["pages_skipped_limit"] = len(skipped_pages)
+        ocr_meta["ocr_confidence"] = round(sum(confidences) / len(confidences), 1) if confidences else None
+        if skipped_pages:
+            ocr_meta["limit_note"] = (
+                f"OCR was limited to {max_ocr_pages} page(s); {len(skipped_pages)} page(s) were not OCR-processed. "
+                "Increase ocrMaxPages or split the document."
+            )
+            result["ocr_note"] = (result["ocr_note"] + " " if result["ocr_note"] else "") + ocr_meta["limit_note"]
+        if raw_meta.get("error"):
+            ocr_meta["error"] = raw_meta["error"]
+        result["ocr_meta"] = ocr_meta
     finally:
         doc.close()
 
@@ -232,11 +465,16 @@ def _extract_image(data: bytes, result: dict) -> None:
     result["pages"] = getattr(img, "n_frames", 1)
     result["images"].append({"page": 1, "width": img.width, "height": img.height, "blur": round(_blur_score(img), 1)})
     if get_setting_bool("ocrEnabled", True):
-        text, note = ocr_image(img)
+        text, note, meta = ocr_image_advanced(img, timeout=_ocr_page_setting("ocrPageTimeoutSeconds", 45))
         result["text"] = text
         result["ocr_used"] = bool(text)
         if note:
             result["ocr_note"] = note
+        meta["engine"] = "tesseract"
+        meta["pages_ocr"] = 1
+        meta["failed_pages"] = [1] if meta.get("failed") else []
+        meta["skipped_pages"] = []
+        result["ocr_meta"] = meta
     else:
         result["ocr_note"] = "OCR is disabled in application settings."
 
@@ -315,7 +553,7 @@ def get_setting_bool(key: str, default: bool) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Metadata extraction and classification (rule-based baseline, no trained model)
+# Metadata extraction
 # ---------------------------------------------------------------------------
 
 ACADEMIC_YEAR_RE = re.compile(r"\b(20\d{2})\s*[-–/]\s*(20)?(\d{2})\b")
@@ -324,33 +562,6 @@ DATE_PATTERNS = [
     (re.compile(r"\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b", re.I), "dMy"),
     (re.compile(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b", re.I), "My"),
 ]
-
-CATEGORY_CUES: dict[str, list[str]] = {
-    "Attainment sheet": ["co po", "attainment", "co po pso", "co attainment"],
-    "Course file": ["lesson plan", "course file", "syllabus", "teaching plan", "course plan"],
-    "Faculty record": ["faculty", "cv", "qualification", "appointment", "resume", "fdp", "publication"],
-    "Student record": ["student", "attendance", "result", "marksheet", "enrolment", "placement", "internship"],
-    "Laboratory record": ["lab", "laboratory", "inventory", "equipment", "calibration", "experiment"],
-    "Policy document": ["policy", "vision", "mission", "minutes", "committee", "feedback", "report"],
-}
-
-STOPWORDS = {
-    "the", "and", "for", "with", "from", "that", "this", "are", "was", "were", "have", "has", "not", "all", "any",
-    "into", "per", "of", "in", "to", "on", "a", "an", "by", "as", "is", "at", "or", "be", "it", "its", "their",
-    "record", "records", "document", "documents", "file", "copy", "uploaded", "upload", "pdf", "docx", "xlsx",
-}
-
-
-def tokenize(text: str) -> list[str]:
-    raw = re.findall(r"[a-zA-Z\u0900-\u097F][a-zA-Z\u0900-\u097F0-9]{1,}", (text or "").lower())
-    out: list[str] = []
-    for t in raw:
-        if t in STOPWORDS or len(t) < 3:
-            continue
-        out.append(t)
-        if t.endswith("s") and len(t) > 4:
-            out.append(t[:-1])
-    return out
 
 
 def extract_metadata(text: str, file_name: str, evidence_date: str) -> dict:
@@ -409,188 +620,332 @@ def framework_criteria(db: Session, framework_id: str | None = None) -> list[Fra
 
 
 def classify_document(db: Session, file_name: str, category: str, title: str, text: str, framework_id: str | None = None) -> dict:
-    """Transparent rule + keyword/semantic-overlap baseline. NOT a trained or validated ML model.
-
-    The returned score is a *match score* (0-100) from term overlap, not a calibrated probability.
-    """
-    criteria = framework_criteria(db, framework_id)
-    if not criteria:
-        return {
-            "criterion_id": "C1", "sub_item": "C1.1", "match_score": 0,
-            "method": "rule_based_baseline_v1", "model_trained": False,
-            "rationale": "No active framework criteria were found. A reviewer must classify this document.",
-            "candidates": [], "matched_terms": [], "human_review_required": True,
+    """Model-based classification with the keyword baseline preserved as comparison and fallback."""
+    criteria_rows = framework_criteria(db, framework_id)
+    criteria = [
+        {
+            "code": c.code, "name": c.name, "short_name": c.short_name, "description": c.description,
+            "reference": c.reference, "kind": c.kind, "subcriteria": c.subcriteria or [],
         }
-    text_tokens = tokenize(f"{file_name} {title} {text[:40_000]}")
-    text_counts: dict[str, int] = {}
-    for t in text_tokens:
-        text_counts[t] = text_counts.get(t, 0) + 1
-    cat_hits = CATEGORY_CUES.get(category, [])
-    cat_tokens = set(tokenize(" ".join(cat_hits)))
+        for c in criteria_rows
+    ]
+    threshold = 0.50
+    try:
+        from . import get_setting
+        # lowConfidenceThreshold is a 0-100 percentage; convert to probability threshold.
+        threshold = float(get_setting(db, "lowConfidenceThreshold", 70) or 70) / 100.0
+    except Exception:
+        pass
+    return classify_with_model(f"{title} {text}", file_name, category, criteria, threshold=threshold)
 
-    scored = []
-    for crit in criteria:
-        sub_blocks = crit.subcriteria or [{"code": f"{crit.code}.1", "label": crit.name, "hint": "", "requiredEvidence": True}]
-        chunks = [(f"{crit.code} {crit.name} {crit.short_name} {crit.description} {crit.reference}", 1.0)]
-        for sub in sub_blocks:
-            chunks.append((f"{sub.get('code','')} {sub.get('label','')} {sub.get('hint','')}", 2.0))
-        # Build a weighted keyword corpus for the criterion
-        corpus: dict[str, float] = {}
-        for chunk, weight in chunks:
-            for tok in tokenize(chunk):
-                corpus[tok] = max(corpus.get(tok, 0.0), weight)
-        if crit.kind == "institution":
-            corpus_extra = []
-        else:
-            corpus_extra = []
-        matched: list[str] = []
+
+# ---------------------------------------------------------------------------
+# Quality checks (readability, image quality, OCR quality, content completeness)
+# ---------------------------------------------------------------------------
+
+DEFAULT_QUALITY_TEMPLATES: dict[str, dict] = {
+    "faculty_record": {
+        "label": "Faculty qualification/appointment record",
+        "match": {"categories": ["Faculty record"], "keywords": ["faculty", "qualification", "appointment", "designation", "fdp", "resume", "service record"]},
+        "required_fields": [
+            {"key": "person_identifier", "label": "Faculty name or identifier",
+             "patterns": [r"\b(?:dr|prof|mr|ms|mrs|shri|smt)\.?\s+[A-Z][a-z]+", r"faculty\s*(?:name|id|code)", r"employee\s*(?:id|no|code)", r"\bname\s*[:\-]"],
+             "recommendation": "Include the faculty member's name or employee identifier."},
+            {"key": "qualification", "label": "Qualification information",
+             "patterns": [r"qualification", r"\bph\.?\s?d\b", r"\bm\.?\s?tech\b", r"\bm\.?\s?e\.?\b", r"\bm\.?\s?sc\b", r"\bmca\b", r"\bmba\b", r"master|bachelor|degree|diploma"],
+             "recommendation": "Add the qualification details (for example M.Tech, M.E., Ph.D.) with awarding details."},
+            {"key": "department", "label": "Relevant institution or department",
+             "patterns": [r"department|dept\.?", r"institute|polytechnic|college", r"computer|mechanical|civil|electrical|electronics"],
+             "recommendation": "State the department or institution the faculty record belongs to."},
+            {"key": "academic_period", "label": "Applicable academic period",
+             "patterns": [r"20\d{2}\s*[-–/]\s*(?:20)?\d{2}", r"academic\s*year", r"semester", r"20\d{2}"],
+             "recommendation": "Add the applicable academic year or period."},
+        ],
+    },
+    "student_result": {
+        "label": "Student result record",
+        "match": {"categories": ["Student record"], "keywords": ["result", "marks", "examination", "grade", "performance", "progression", "marksheet"]},
+        "required_fields": [
+            {"key": "student_identifier", "label": "Student identifier or approved aggregated records",
+             "patterns": [r"student\s*(?:id|name|no|code)", r"\b(?:roll|enrol(?:l)?ment|prn)\s*(?:no|number)?", r"\bS\d{3,}\b", r"register\s*(?:no|number)", r"aggregat"],
+             "recommendation": "Add student identifiers, or clearly mark the record as an approved aggregate."},
+            {"key": "assessment_data", "label": "Relevant assessment data",
+             "patterns": [r"result|marks|grade|score|percentage|pass|fail|examination|gpa|cgpa"],
+             "recommendation": "Include the result values (marks, grades or pass percentage)."},
+            {"key": "course_info", "label": "Subject or course information",
+             "patterns": [r"course|subject|semester|programme|branch|paper"],
+             "recommendation": "State the course, subject or semester the result belongs to."},
+            {"key": "academic_period", "label": "Applicable academic period",
+             "patterns": [r"20\d{2}\s*[-–/]\s*(?:20)?\d{2}", r"academic\s*year", r"20\d{2}"],
+             "recommendation": "Add the applicable academic year or examination session."},
+        ],
+    },
+    "attendance_record": {
+        "label": "Attendance record",
+        "match": {"categories": ["Student record"], "keywords": ["attendance", "present", "absent"]},
+        "required_fields": [
+            {"key": "student_identifier", "label": "Student identifying information",
+             "patterns": [r"student\s*(?:id|name|no|code)", r"\b(?:roll|enrol(?:l)?ment|prn)\s*(?:no|number)?", r"\bS\d{3,}\b", r"\bname\s*[:\-]"],
+             "recommendation": "Add student identifiers or approved aggregate identifiers."},
+            {"key": "period", "label": "Attendance period",
+             "patterns": [r"20\d{2}\s*[-–/]\s*(?:20)?\d{2}", r"month|semester|week|day|academic\s*year|20\d{2}"],
+             "recommendation": "State the period covered by the attendance record."},
+            {"key": "attendance_data", "label": "Attendance information",
+             "patterns": [r"attendance|present|absent|percentage|%"],
+             "recommendation": "Include attendance values or percentages."},
+        ],
+    },
+    "policy_record": {
+        "label": "Policy, governance or committee record",
+        "match": {"categories": ["Policy document"], "keywords": ["policy", "committee", "minutes", "vision", "mission", "governance", "budget", "feedback", "report"]},
+        "required_fields": [
+            {"key": "subject", "label": "Policy or governance subject",
+             "patterns": [r"policy|committee|minutes|vision|mission|governance|budget|feedback|grievance|quality|improvement|report"],
+             "recommendation": "State the policy, committee or governance subject."},
+            {"key": "period", "label": "Applicable period or date",
+             "patterns": [r"20\d{2}\s*[-–/]\s*(?:20)?\d{2}", r"20\d{2}", r"date|meeting|academic\s*year"],
+             "recommendation": "Add the date, meeting or academic period of the record."},
+        ],
+    },
+    "attainment_record": {
+        "label": "CO–PO–PSO attainment record",
+        "match": {"categories": ["Attainment sheet"], "keywords": ["attainment", "co po", "co-po", "mapping matrix", "pso"]},
+        "required_fields": [
+            {"key": "outcome_reference", "label": "CO/PO/PSO reference",
+             "patterns": [r"\bco\s*[-–/ ]?\s*po\b", r"attainment", r"\bpo\s*[-–/ ]?\s*pso\b", r"course outcome|program outcome|pso"],
+             "recommendation": "Reference the course outcomes, programme outcomes or PSOs covered."},
+            {"key": "assessment_data", "label": "Attainment data or mapping",
+             "patterns": [r"attainment|mapping|matrix|target|%|percent|score|marks"],
+             "recommendation": "Include the mapping or attainment values and the target used."},
+            {"key": "period", "label": "Academic period and course",
+             "patterns": [r"20\d{2}\s*[-–/]\s*(?:20)?\d{2}", r"semester|course|subject|20\d{2}"],
+             "recommendation": "Add the course and academic period for the attainment calculation."},
+        ],
+    },
+    "course_file": {
+        "label": "Course file / teaching plan",
+        "match": {"categories": ["Course file"], "keywords": ["lesson plan", "syllabus", "course file", "teaching plan", "curriculum"]},
+        "required_fields": [
+            {"key": "course_info", "label": "Course or subject identification",
+             "patterns": [r"course|subject|syllabus|curriculum|code"],
+             "recommendation": "Identify the course or subject."},
+            {"key": "plan_content", "label": "Teaching or content plan",
+             "patterns": [r"lesson plan|teaching|unit|module|lab|experiment|schedule|plan"],
+             "recommendation": "Include the teaching plan, units or laboratory schedule."},
+            {"key": "period", "label": "Academic period or semester",
+             "patterns": [r"20\d{2}\s*[-–/]\s*(?:20)?\d{2}", r"semester|20\d{2}"],
+             "recommendation": "Add the academic year or semester."},
+        ],
+    },
+    "laboratory_record": {
+        "label": "Laboratory / facilities record",
+        "match": {"categories": ["Laboratory record"], "keywords": ["laboratory", "lab", "equipment", "inventory", "calibration", "maintenance"]},
+        "required_fields": [
+            {"key": "lab_identity", "label": "Laboratory or facility identification",
+             "patterns": [r"lab|laboratory|equipment|facility|inventory|machine"],
+             "recommendation": "Identify the laboratory or facility."},
+            {"key": "record_data", "label": "Inventory, maintenance or utilisation data",
+             "patterns": [r"inventory|equipment|calibration|maintenance|utilisation|utilization|quantity|register|audit|log"],
+             "recommendation": "Include the inventory, maintenance or utilisation details."},
+            {"key": "period", "label": "Academic period or date",
+             "patterns": [r"20\d{2}\s*[-–/]\s*(?:20)?\d{2}", r"20\d{2}", r"date"],
+             "recommendation": "Add the applicable date or academic year."},
+        ],
+    },
+    "general": {
+        "label": "General document",
+        "match": {"categories": [], "keywords": []},
+        "required_fields": [
+            {"key": "academic_period", "label": "Academic period or date",
+             "patterns": [r"20\d{2}\s*[-–/]\s*(?:20)?\d{2}", r"20\d{2}", r"date"],
+             "recommendation": "State the applicable academic year or date so reviewers can judge relevance."},
+        ],
+    },
+}
+
+
+def get_quality_templates(db: Session) -> dict:
+    from . import get_setting
+    custom = get_setting(db, "qualityTemplates", None)
+    templates = {k: {**v} for k, v in DEFAULT_QUALITY_TEMPLATES.items()}
+    if isinstance(custom, dict):
+        for k, v in custom.items():
+            if k in templates and isinstance(v, dict):
+                merged = dict(templates[k])
+                merged.update({kk: vv for kk, vv in v.items() if kk in ("label", "match", "required_fields")})
+                templates[k] = merged
+            elif k not in templates and isinstance(v, dict) and "required_fields" in v:
+                templates[k] = v
+    return templates
+
+
+def detect_document_template(doc: Document, text: str, templates: dict) -> str:
+    hay = f"{doc.category}\n{doc.title}\n{text[:20_000]}".lower()
+    cat = (doc.category or "").strip().lower()
+    best, best_score = "general", 0.0
+    for key, tpl in templates.items():
+        if key == "general":
+            continue
+        match = tpl.get("match") or {}
         score = 0.0
-        max_score = 0.0
-        for tok, weight in corpus.items():
-            max_score += weight
-            if tok in text_counts:
-                tf = 1 + min(text_counts[tok] - 1, 3) * 0.15
-                score += weight * tf
-                matched.append(tok)
-        # category cue boost when the criterion text contains category cue terms
-        cat_boost = sum(1.0 for ct in cat_tokens if ct in " ".join(corpus.keys()).lower() or any(ct in m for m in matched))
-        if cat_boost:
-            score += cat_boost * 0.5
-        normalized = 0.0 if max_score == 0 else min(100.0, round((score / max_score) * 260.0, 1))
-        # subcriterion selection
-        best_sub = sub_blocks[0]
-        best_sub_score = -1.0
-        norm_text = f"{file_name} {title} {text[:20_000]}".lower()
-        for sub in sub_blocks:
-            terms = tokenize(f"{sub.get('code','')} {sub.get('label','')} {sub.get('hint','')}")
-            s = sum(1 for t in set(terms) if t in norm_text or t in norm_text.replace("_", " ").replace("-", " "))
-            if s > best_sub_score:
-                best_sub_score = s
-                best_sub = sub
-        scored.append({
-            "criterion_id": crit.code,
-            "criterion_name": crit.name,
-            "score": normalized,
-            "raw_matched": len(matched),
-            "matched_terms": sorted(set(matched))[:12],
-            "sub_item": f"{best_sub.get('code', crit.code + '.1')} · {best_sub.get('label', crit.name)}",
-            "sub_code": best_sub.get("code", crit.code + ".1"),
-        })
-    scored.sort(key=lambda x: (-x["score"], x["criterion_id"]))
-    top = scored[0]
-    tie = len(scored) > 1 and scored[1]["score"] == top["score"]
-    candidates = [{"criterion_id": s["criterion_id"], "score": s["score"], "sub_item": s["sub_item"]} for s in scored[:4]]
-    matched_terms = top["matched_terms"]
-    if top["raw_matched"] == 0:
-        rationale = (
-            "No meaningful term overlap was found between the extracted content and any criterion or subcriterion. "
-            "The default leading criterion is shown only to open a review; a reviewer must classify this document."
-        )
-        confidence = 0.0
-    else:
-        rationale = (
-            f"Match score {int(top['score'])}% from term overlap between extracted content "
-            f"({len(text_tokens)} content tokens) and the {top['criterion_id']} description and subcriteria. "
-            f"Matched terms: {', '.join(matched_terms[:8])}. "
-            + ("Top two criteria have equal scores; reviewer must choose. " if tie else "")
-            + "This is a transparent keyword baseline, not a trained model and not a probability."
-        )
-        confidence = top["score"]
-    return {
-        "criterion_id": top["criterion_id"],
-        "criterion_name": top["criterion_name"],
-        "sub_item": top["sub_item"],
-        "sub_code": top["sub_code"],
-        "match_score": confidence,
-        "method": "rule_based_keyword_baseline_v1",
-        "model_trained": False,
-        "rationale": rationale,
-        "candidates": candidates,
-        "matched_terms": matched_terms,
-        "human_review_required": True,
-        "tie": tie,
-    }
+        if cat and cat in [c.lower() for c in match.get("categories", [])]:
+            score += 2.0
+        for kw in match.get("keywords", []):
+            if kw.lower() in hay:
+                score += 1.0
+        if score > best_score:
+            best, best_score = key, score
+    # Attendance is more specific than generic student result.
+    if best == "student_result" and "attendance" in hay and "result" not in hay and "marks" not in hay:
+        return "attendance_record"
+    return best if best_score > 0 else "general"
 
 
-# ---------------------------------------------------------------------------
-# Quality checks (rule-based on real inspection results)
-# ---------------------------------------------------------------------------
-
-def assess_quality(doc: Document, extraction: dict, existing_hashes: dict[str, str] | None = None) -> dict:
+def assess_quality(doc: Document, extraction: dict, existing_hashes: dict[str, str] | None = None,
+                    templates: dict | None = None) -> dict:
     issues: list[dict] = []
+    templates = templates or DEFAULT_QUALITY_TEMPLATES
 
-    def add(code: str, severity: str, message: str, recommendation: str):
-        issues.append({"code": code, "severity": severity, "message": message, "recommendation": recommendation})
+    def add(code: str, severity: str, message: str, recommendation: str, category: str = "readability"):
+        issues.append({"code": code, "severity": severity, "message": message, "recommendation": recommendation, "category": category})
 
     if extraction.get("error"):
         code = "encrypted" if extraction.get("encrypted") else "corrupted_or_unreadable"
-        add(
-            code,
-            "critical",
-            extraction["error"],
+        add(code, "critical", extraction["error"],
             "Upload a readable, unprotected copy of the document. Password-protected or damaged files cannot be used as evidence.",
-        )
+            "readability")
     if doc.size_kb == 0:
-        add("empty_file", "critical", "The file contains no data.", "Replace it with a non-empty copy of the document.")
+        add("empty_file", "critical", "The file contains no data.", "Replace it with a non-empty copy of the document.", "readability")
 
     pages = max(1, int(extraction.get("pages") or 1))
     blank_pages = int(extraction.get("blank_pages") or 0)
+    ocr_meta = extraction.get("ocr_meta") or {}
+    text = (extraction.get("text") or "").strip()
+    readable = len(re.sub(r"\s+", "", text))
+    template_key = "general"
+    missing_fields: list[dict] = []
+
     if not extraction.get("error"):
         if blank_pages >= pages and pages > 1:
-            add("blank_pages", "high", f"All {pages} pages appear blank.", "Upload a copy that contains the actual evidence content.")
+            add("blank_pages", "high", f"All {pages} pages appear blank or unreadable.",
+                "Upload a copy that contains the actual evidence content.", "readability")
         elif blank_pages > 0:
-            add("blank_pages", "low", f"{blank_pages} of {pages} pages appear blank.", "Check the original file and remove or explain blank pages.")
+            add("blank_pages", "low", f"{blank_pages} of {pages} pages contain no readable text.",
+                "Check the original file and remove or explain blank pages.", "readability")
 
-        text = (extraction.get("text") or "").strip()
-        readable = len(re.sub(r"\s+", "", text))
         if readable == 0:
+            ocr_err = ocr_meta.get("error") or ""
             if extraction.get("ocr_note"):
-                add("ocr_unavailable_or_failed", "high", f"No text could be extracted: {extraction['ocr_note']}", "Provide a text-based copy or a clearer scan, then request reprocessing.")
+                add("ocr_unavailable_or_failed", "high", f"No text could be extracted: {extraction['ocr_note']}",
+                    "Provide a text-based copy or a clearer scan, then request reprocessing.", "ocr_quality")
             else:
-                add("no_text", "high", "No readable text was found in the document.", "Upload a text-based copy or a clear scan. A reviewer cannot verify content that cannot be read.")
-        elif readable < 120 and doc.file_type != "image":
-            add("insufficient_text", "medium", f"Only {readable} readable characters were extracted.", "Check that the full document was uploaded, not a cover page or partial export.")
+                add("no_text", "high", "No readable text was found in the document.",
+                    "Upload a text-based copy or a clear scan. A reviewer cannot verify content that cannot be read.", "readability")
+            if ocr_err:
+                add("ocr_error", "high", f"OCR processing error: {ocr_err}",
+                    "Try reprocessing. If it fails again, upload a clearer scan or the original digital file.", "ocr_quality")
+        elif readable < 120:
+            # A short, readable document is NOT poor quality by itself. We only note limited text for human review.
+            add("limited_text", "low",
+                f"The document contains limited text ({readable} readable characters). It is readable, but completeness cannot be assessed automatically.",
+                "Confirm manually that the full record was uploaded, not only a cover page or partial extract.", "content_completeness")
 
         for img in extraction.get("images", []):
             long_edge = max(img.get("width", 0), img.get("height", 0))
             if long_edge and long_edge < 1000:
-                add("low_resolution", "high", f"Page {img.get('page', 1)} image is {img['width']}×{img['height']} pixels.", "Scan again at 150 DPI or higher for a clearer copy.")
+                add("low_resolution", "high", f"Page {img.get('page', 1)} image is {img['width']}×{img['height']} pixels.",
+                    "Scan again at 150 DPI or higher for a clearer copy.", "image_quality")
             if img.get("blur", 999) < 25 and doc.file_type == "image":
-                add("blurry_image", "medium", "The image has low edge detail and may be blurred or out of focus.", "Retake or rescan the document with the page flat and well lit.")
+                add("blurry_image", "medium", "The image has low edge detail and may be blurred or out of focus.",
+                    "Retake or rescan the document with the page flat and well lit.", "image_quality")
 
         if extraction.get("ocr_used"):
-            words = len(re.findall(r"[A-Za-z\u0900-\u097F]+", text))
-            if words < 25:
-                add("poor_ocr", "medium", f"OCR transcribed only {words} words; extraction quality may be low.", "Upload a clearer scan or the original digital file and compare the extracted text.")
+            conf = ocr_meta.get("ocr_confidence")
+            ocr_words = len(re.findall(r"[A-Za-z\u0900-\u097F]+", text))
+            if conf is not None and conf < 55:
+                add("low_ocr_confidence", "medium", f"OCR word confidence is low ({conf}% mean).",
+                    "Upload a sharper, flatter scan or the original digital file and compare the extracted text.", "ocr_quality")
+            if ocr_words < 3:
+                add("poor_ocr", "medium", f"OCR transcribed only {ocr_words} word(s).",
+                    "Upload a clearer scan or the original digital file and compare the extracted text.", "ocr_quality")
+            # A short but confidently transcribed document is not flagged as poor OCR.
+            failed_pages = ocr_meta.get("failed_pages") or []
+            if failed_pages:
+                sev = "high" if len(failed_pages) >= pages else "medium"
+                add("ocr_failed_pages", sev, f"OCR failed on page(s): {', '.join(map(str, failed_pages))}.",
+                    "Reprocess the document or replace the failed pages with clearer scans.", "ocr_quality")
+            skipped = ocr_meta.get("pages_skipped_limit") or 0
+            if skipped:
+                add("ocr_page_limit", "low", ocr_meta.get("limit_note") or f"{skipped} page(s) were not OCR-processed.",
+                    "Increase the OCR page limit or split the document if evidence is on later pages.", "ocr_quality")
+        elif not extraction.get("ocr_used") and extraction.get("ocr_note"):
+            add("ocr_unavailable_or_failed", "high", f"Scanned content was not transcribed: {extraction['ocr_note']}",
+                "Provide a text-based copy or a clearer scan, then request reprocessing.", "ocr_quality")
+
+        # Context-aware content completeness templates (configurable)
+        templates = templates or DEFAULT_QUALITY_TEMPLATES
+        template_key = detect_document_template(doc, text, templates)
+        tpl = templates.get(template_key) or templates.get("general")
+        if tpl and readable > 0:
+            for field in tpl.get("required_fields", []):
+                patterns = field.get("patterns") or []
+                found = any(re.search(p, f"{text}\n{doc.file_name}", re.I) for p in patterns)
+                if not found:
+                    missing_fields.append({"key": field.get("key"), "label": field.get("label")})
+                    add("content_missing", "medium",
+                        f"Required content not detected for {tpl.get('label', template_key)}: {field.get('label')}.",
+                        field.get("recommendation") or "Add the missing information or confirm it manually during review.",
+                        "content_completeness")
+        else:
+            missing_fields = []
 
     # Metadata completeness
     meta = extraction.get("meta") or {}
     if not doc.academic_year:
-        add("missing_academic_year", "medium", "Academic year is not set in the document metadata.", "Edit the document metadata and add the applicable academic year.")
+        add("missing_academic_year", "medium", "Academic year is not set in the document metadata.",
+            "Edit the document metadata and add the applicable academic year.", "metadata")
     elif meta and not meta.get("academic_years"):
-        add("year_not_identified", "low", "The academic year could not be identified from the document content.", "Confirm the academic year in metadata; content does not state it.")
-    if doc.evidence_date and not (extraction.get("text") or "").strip() and not extraction.get("ocr_used") and not extraction.get("error"):
-        add("unverifiable_content", "medium", "Document content could not be read, so dates and completeness cannot be verified automatically.", "A human reviewer must inspect the file before it is accepted as evidence.")
+        add("year_not_identified", "low", "The academic year could not be identified from the document content.",
+            "Confirm the academic year in metadata; content does not state it.", "metadata")
 
     # Duplicate content
     if existing_hashes and doc.sha256 and doc.sha256 in existing_hashes:
         other = existing_hashes[doc.sha256]
         if other != doc.id:
-            add("duplicate_content", "medium", f"The file is byte-for-byte identical to existing evidence {other}.", "Remove the duplicate or justify it as a new version. Duplicate evidence must not count twice.")
+            add("duplicate_content", "medium", f"The file is byte-for-byte identical to existing evidence {other}.",
+                "Remove the duplicate or justify it as a new version. Duplicate evidence must not count twice.", "duplicate")
 
     critical = any(i["severity"] == "critical" for i in issues)
     high = any(i["severity"] == "high" for i in issues)
     medium = any(i["severity"] == "medium" for i in issues)
     status = "failed" if critical else ("needs_attention" if (high or medium) else "passed")
+    tpl_label = (templates.get(template_key) or {}).get("label", template_key)
     return {
         "status": status,
         "issues": issues,
+        "readability": "readable" if readable > 0 else "unreadable",
+        "image_quality": "checked" if extraction.get("images") else "not_applicable",
+        "ocr_quality": (
+            "not_used" if not extraction.get("ocr_used")
+            else ("low" if any(i["code"] in ("low_ocr_confidence", "poor_ocr", "ocr_failed_pages", "ocr_error") for i in issues) else "transcribed")
+        ),
+        "metadata_completeness": "complete" if doc.academic_year and meta.get("academic_years") else "partial",
+        "content_completeness": "not_assessable" if readable == 0 else ("partial" if missing_fields else "fields_detected"),
+        "accreditation_relevance": "requires_human_review",
+        "human_verification": "pending",
+        "authenticity": "not_verified",
+        "document_template": template_key,
+        "template_label": tpl_label,
+        "missing_fields": missing_fields,
         "checks_run": [
-            "file_signature", "size", "encrypted", "blank_pages", "text_length", "ocr_signals",
-            "image_resolution", "image_sharpness", "metadata", "duplicate_hash",
+            "file_signature", "size", "encrypted", "blank_pages", "text_readability", "ocr_quality",
+            "image_resolution", "image_sharpness", "content_template", "metadata", "duplicate_hash",
         ],
         "assessed_at": now_iso(),
-        "note": "Automated checks only. A readable document is not automatically valid NBA evidence; human verification is always required.",
+        "note": (
+            "Automated checks assess readability, image/OCR quality and content fields. They do not verify authenticity "
+            "or academic relevance. A readable document is not automatically valid NBA evidence; human verification is always required."
+        ),
     }
 
 
@@ -605,22 +960,32 @@ def enqueue(db: Session, kind: str, payload: dict) -> Job:
 
 
 def process_document(db: Session, doc_id: str) -> None:
-    """Run the full extraction -> OCR -> quality -> metadata -> classification pipeline for one document."""
-    from . import get_setting
-    from ..models import ConflictGroup, Notification
-
+    """Run extraction -> OCR -> quality -> metadata -> classification for one document."""
+    from . import get_setting, log_audit, notify
     doc = db.get(Document, doc_id)
     if not doc or doc.is_demo_seed:
         return
     if not doc.storage_key:
         return
+    started = time.time()
+    history = list(doc.processing_history or [])
+    attempt = len(history) + 1
+
+    def finish_history(status: str, error: str = ""):
+        history.append({
+            "attempt": attempt, "at": now_iso(), "status": status, "error": error[:300],
+            "durationMs": int((time.time() - started) * 1000),
+        })
+        doc.processing_history = history[-20:]
+
     data = read_bytes(doc.storage_key)
     if data is None:
         doc.status = "failed"
         doc.processing_status = "failed"
         doc.processing_error = "Stored file is missing."
         doc.quality_status = "failed"
-        doc.quality_issues = [{"code": "missing_storage", "severity": "critical", "message": "Stored file is missing.", "recommendation": "Upload the document again."}]
+        doc.quality_issues = [{"code": "missing_storage", "severity": "critical", "message": "Stored file is missing.", "recommendation": "Upload the document again.", "category": "storage"}]
+        finish_history("failed", "stored_file_missing")
         db.commit()
         return
 
@@ -642,29 +1007,20 @@ def process_document(db: Session, doc_id: str) -> None:
         }
         meta = extract_metadata(extraction.get("text") or "", doc.file_name, doc.evidence_date or "")
         extraction["meta"] = meta
-        quality = assess_quality(doc, extraction, {k: v for k, v in existing.items()})
-
-        # Dynamic post-processing checks after metadata extraction
-        if quality["status"] == "passed" and not meta.get("academic_years"):
-            quality["issues"].append({
-                "code": "year_not_identified", "severity": "low",
-                "message": "The academic year could not be identified in the document text.",
-                "recommendation": "Confirm the academic year in metadata.",
-            })
+        templates = get_quality_templates(db)
+        quality = assess_quality(doc, extraction, {k: v for k, v in existing.items()}, templates=templates)
 
         doc.quality_status = quality["status"]
         doc.quality_issues = quality["issues"]
-        ocr_enabled = bool(get_setting(db, "ocrEnabled", True))
-        if not ocr_enabled and extraction.get("ocr_used"):
-            # Re-run without OCR is unnecessary; record the setting in the note.
-            extraction["ocr_note"] = "OCR is disabled in settings; OCR output may not be present."
+        doc.ocr_meta = extraction.get("ocr_meta") or {}
         excerpt = re.sub(r"[ \t]+", " ", (extraction.get("text") or "")).strip()
         doc.excerpt = excerpt[:1200] if excerpt else ""
         doc.pages = max(1, int(extraction.get("pages") or 1))
+        ocr_meta = extraction.get("ocr_meta") or {}
         doc.extraction_note = " | ".join(
             x for x in [
                 f"Extracted {len(excerpt)} characters from {doc.pages} page(s) using {doc.file_type.upper()} parser",
-                "OCR used for scanned content" if extraction.get("ocr_used") else "",
+                f"OCR used ({', '.join(ocr_meta.get('languages_used', [])) or 'no languages'})" if extraction.get("ocr_used") else "",
                 extraction.get("ocr_note") or "",
             ] if x
         )
@@ -673,11 +1029,16 @@ def process_document(db: Session, doc_id: str) -> None:
         classification = classify_document(db, doc.file_name, doc.category, doc.title, excerpt or f"{doc.title} {doc.file_name}")
         doc.classification = classification
         doc.confidence = float(classification.get("match_score") or 0)
-        doc.confidence_kind = "rule_match_score"
+        doc.confidence_kind = "model_probability_uncalibrated" if classification.get("model_trained") else "rule_match_score"
         if classification.get("criterion_id"):
             doc.criterion_id = classification["criterion_id"]
         if classification.get("sub_item"):
             doc.sub_item = classification["sub_item"]
+        if classification.get("sub_code"):
+            doc.sub_code = classification["sub_code"]
+        elif classification.get("sub_item"):
+            m = re.search(r"\bC\d+\.\d+\b", classification["sub_item"])
+            doc.sub_code = m.group(0).upper() if m else ""
         doc.extracted_text = excerpt[:100_000]
         doc.extracted_meta = {
             "academic_years": meta.get("academic_years", []),
@@ -685,6 +1046,7 @@ def process_document(db: Session, doc_id: str) -> None:
             "keywords": meta.get("keywords", []),
             "categories": meta.get("categories", []),
             "ocr_used": bool(extraction.get("ocr_used")),
+            "ocr": ocr_meta,
             "tables": extraction.get("tables", 0),
             "encrypted": bool(extraction.get("encrypted")),
             "pages": extraction.get("pages", 1),
@@ -706,6 +1068,7 @@ def process_document(db: Session, doc_id: str) -> None:
         db.rollback()
         doc = db.get(Document, doc_id)
         if doc:
+            history = list(doc.processing_history or [])
             doc.status = "failed"
             doc.processing_status = "failed"
             doc.processing_error = f"Processing failed: {exc.__class__.__name__}: {str(exc)[:200]}"
@@ -713,29 +1076,35 @@ def process_document(db: Session, doc_id: str) -> None:
             doc.quality_issues = [{
                 "code": "processing_error", "severity": "critical",
                 "message": "The document could not be processed.",
-                "recommendation": "Use Retry processing. If the problem continues, upload a different copy.",
+                "recommendation": "Use Retry processing. If the problem continues, upload a different copy.", "category": "processing",
             }]
+            history.append({"attempt": attempt, "at": now_iso(), "status": "failed", "error": str(exc)[:300], "durationMs": int((time.time() - started) * 1000)})
+            doc.processing_history = history[-20:]
         db.commit()
         return
 
     # Human review is always required; never auto-verify.
     doc.status = "review"
     doc.processing_status = "needs_review"
-    low = doc.confidence < float(get_setting(db, "lowConfidenceThreshold", 70) or 70)
-    doc.flagged = "low_confidence" if low else None
     threshold = float(get_setting(db, "lowConfidenceThreshold", 70) or 70)
-    log_action = "Classification suggested"
-    from . import log_audit, notify
+    low = doc.confidence < threshold
+    doc.flagged = "low_confidence" if low else None
+    if classification.get("uncertain"):
+        doc.review_flag = "uncertain_classification"
+    finish_history("needs_review")
+    method_label = classification.get("method")
     log_audit(
-        db, None, log_action, "Evidence", doc.file_name,
-        f"Rule-based match score {int(doc.confidence)}% for {doc.criterion_id} ({doc.sub_item}). "
-        f"Quality status: {doc.quality_status}. Method: {classification.get('method')} (not a trained model). Routed to human review.",
+        db, None, "Classification suggested", "Evidence", doc.file_name,
+        f"Classifier {method_label} suggested {doc.criterion_id} ({doc.sub_item}) with "
+        f"{'uncalibrated model probability' if classification.get('model_trained') else 'keyword match score'} "
+        f"{int(doc.confidence)}%. Uncertainty flag: {'yes' if classification.get('uncertain') else 'no'}. "
+        f"Quality status: {doc.quality_status}. Routed to human review.",
         doc.department_id,
     )
     notify(
         db,
-        "Low match score: manual classification required" if low else "New document ready for classification review",
-        f"{doc.file_name} was suggested for {doc.criterion_id} with a {int(doc.confidence)}% rule-based match score. "
+        "Low-confidence classification: manual review required" if low else "New document ready for classification review",
+        f"{doc.file_name} was suggested for {doc.criterion_id} with score {int(doc.confidence)}% ({method_label}). "
         f"Quality: {doc.quality_status.replace('_', ' ')}. Human verification is required.",
         "evidence",
         f"/classification?doc={doc.id}",
@@ -769,6 +1138,9 @@ def process_next_job(db: Session) -> bool:
             elif job.kind == "scheduled_backup":
                 from .engine import create_backup
                 create_backup(db, None, "scheduled", "Scheduled automatic backup")
+            elif job.kind == "erp_sync":
+                from .erp_connector import run_erp_sync
+                run_erp_sync(db, str(job.payload.get("sync_id")))
             job.status = "done"
             job.error = None
         except Exception as exc:
@@ -779,29 +1151,6 @@ def process_next_job(db: Session) -> bool:
         return True
     finally:
         _job_lock.release()
-
-
-def _unused_process_next_job(db: Session) -> bool:
-    job = None
-    if not job:
-        return False
-    try:
-        if job.kind == "process_document":
-            process_document(db, str(job.payload.get("doc_id")))
-        elif job.kind == "generate_reminders":
-            from .engine import generate_reminders
-            generate_reminders(db)
-        elif job.kind == "scheduled_backup":
-            from .engine import create_backup
-            create_backup(db, None, "scheduled", "Scheduled automatic backup")
-        job.status = "done"
-        job.error = None
-    except Exception as exc:
-        job.status = "failed"
-        job.error = f"{exc.__class__.__name__}: {str(exc)[:300]}"
-    job.updated_at = now_iso()
-    db.commit()
-    return True
 
 
 def run_all_jobs(db: Session) -> int:
