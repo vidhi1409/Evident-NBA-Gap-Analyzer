@@ -107,6 +107,7 @@ export function DocStatusBadge({ status, small = false }: { status: EvidenceStat
     processing: { tone: 'olive', label: 'Processing', Icon: Loader2 },
     rejected: { tone: 'danger', label: 'Rejected', Icon: XCircle },
     archived: { tone: 'neutral', label: 'Archived', Icon: Archive },
+    failed: { tone: 'danger', label: 'Failed', Icon: AlertTriangle },
   };
   const { tone, label, Icon } = map[status];
   return (

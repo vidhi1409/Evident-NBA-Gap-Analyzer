@@ -1,342 +1,668 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
+  Archive,
   CheckCircle2,
   Clock,
+  FileText,
+  GitCompareArrows,
   History,
-  Info,
-  Layers,
   Plus,
+  Rocket,
+  Save,
+  Send,
   ShieldCheck,
-  SlidersHorizontal,
+  Trash2,
+  Upload,
+  X,
 } from 'lucide-react';
-import {
-  Badge,
-  Btn,
-  Callout,
-  ConfirmDialog,
-  Field,
-  Modal,
-  PageHead,
-  SelectInput,
-  TextArea,
-  TextInput,
-} from '../components/ui';
+import { Badge, Btn, Callout, EmptyState, PageHead, Segmented } from '../components/ui';
+import { api, downloadFile, errorMessage, uploadForm } from '../lib/api';
 import { useStore } from '../lib/store';
-import { cn, fmtDate } from '../lib/utils';
-import type { FrameworkVersion } from '../types';
+import { cn, fmtDate, fmtDateTime } from '../lib/utils';
 
-const STATUS_TONE: Record<FrameworkVersion['status'], 'gold' | 'olive' | 'neutral'> = { provisional: 'gold', draft: 'neutral', approved: 'olive' };
-const STATUS_LABEL: Record<FrameworkVersion['status'], string> = { provisional: 'Provisional', draft: 'Draft', approved: 'Approved' };
+interface Subcriterion { code: string; label: string; hint: string; requiredEvidence: boolean }
+interface CriterionDetail { code: string; name: string; shortName: string; maxMarks: number; kind: 'program' | 'institution'; description: string; reference: string; subcriteria: Subcriterion[]; sortOrder?: number }
+interface FrameworkDetail {
+  id: string; label: string; sarVersion: string; effectiveCycle: string; effectiveDate: string | null;
+  status: 'provisional' | 'approved' | 'draft' | 'archived' | 'pending_approval'; rawStatus: string;
+  createdAt: string; createdBy: string; approvedBy: string | null; approvedAt: string | null; notes: string;
+  totalMarks: number; isDemoConfiguration: boolean; sourceReference: string; publicationInfo: string;
+  documentName: string | null; criteria: CriterionDetail[]; criteriaCount: number; subcriteriaCount: number;
+  isActive: boolean; linkedCycles: { id: string; label: string; status: string }[];
+}
+
+interface FrameworkList {
+  items: FrameworkDetail[];
+  activeFrameworkId: string;
+  canManage: boolean;
+  cycles: { id: string; label: string; frameworkId: string; status: string }[];
+}
+
+interface Impact {
+  baseFrameworkId: string | null; baseLabel: string | null; totalMarksBase: number | null; totalMarksTarget: number;
+  added: { code: string; name: string; maxMarks: number }[];
+  removed: { code: string; name: string; maxMarks: number }[];
+  changed: { code: string; name: string; changes: { field: string; from?: unknown; to?: unknown; items?: unknown }[] }[];
+  affectedEvidence: { count: number; verified: number; items: { id: string; title: string; criterionId: string; status: string; departmentId: string }[] };
+  affectedGaps: { count: number; items: { id: string; title: string; criterionId: string; departmentId: string; status: string }[] };
+  currentEstimate: { readiness: number; marks: number; maxMarks: number; provisional: boolean } | null;
+  proposedEstimate: { readiness: number; marks: number; maxMarks: number; unmappedCriteria: string[]; provisional: boolean };
+  linkedCycles: { id: string; label: string; status: string }[];
+  targetLabel?: string; targetStatus?: string; note: string;
+}
+
+interface ScoreHistoryRow {
+  id: string; frameworkId: string; cycleLabel: string; createdAt: string; createdBy: string; kind: string;
+  readiness: number; marks: number; maxMarks: number; provisional: boolean;
+  breakdown: unknown;
+}
+
+const STATUS_TONE: Record<string, 'sage' | 'olive' | 'gold' | 'neutral'> = {
+  approved: 'sage', provisional: 'olive', draft: 'gold', pending_approval: 'gold', archived: 'neutral',
+};
+const STATUS_LABEL: Record<string, string> = {
+  approved: 'Approved', provisional: 'Published (demo configuration · provisional)', draft: 'Draft', pending_approval: 'Pending approval', archived: 'Archived',
+};
+
+function emptyCriterion(): CriterionDetail {
+  return { code: '', name: '', shortName: '', maxMarks: 100, kind: 'program', description: '', reference: '', subcriteria: [] };
+}
 
 export default function Framework() {
-  const { state, currentUser, activateFramework, toast } = useStore();
-  const user = currentUser!;
+  const { refresh, toast } = useStore();
+  const [list, setList] = useState<FrameworkList | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'overview' | 'criteria' | 'impact' | 'timeline'>('overview');
+  const [busy, setBusy] = useState('');
+  const [impact, setImpact] = useState<Impact | null>(null);
+  const [history, setHistory] = useState<ScoreHistoryRow[]>([]);
+
+  // Draft metadata + criteria editor
+  const [meta, setMeta] = useState({ label: '', sarVersion: '', effectiveCycle: '', effectiveDate: '', sourceReference: '', publicationInfo: '', notes: '', isDemoConfiguration: true });
+  const [criteria, setCriteria] = useState<CriterionDetail[]>([]);
+  const [criteriaDirty, setCriteriaDirty] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  // Create draft modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [activateTarget, setActivateTarget] = useState<FrameworkVersion | null>(null);
+  const [createForm, setCreateForm] = useState({ label: '', sarVersion: 'SAR 2.4', effectiveCycle: '2026-27', sourceReference: '', publicationInfo: '', notes: '', isDemoConfiguration: true, cloneFromId: '' });
+  const [createError, setCreateError] = useState('');
+  const [docFile, setDocFile] = useState<File | null>(null);
 
-  const active = state.frameworkVersions.find((f) => f.id === state.activeFrameworkId) ?? state.frameworkVersions[0] ?? null;
-  const sorted = useMemo(() => [...state.frameworkVersions].sort((a, b) => (a.id === state.activeFrameworkId ? -1 : b.id === state.activeFrameworkId ? 1 : b.createdAt.localeCompare(a.createdAt))), [state.frameworkVersions, state.activeFrameworkId]);
-  const totalMarks = state.criteria.reduce((a, c) => a + c.maxMarks, 0);
+  const load = useCallback(async (keepSelection = true) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api<FrameworkList>('/api/frameworks');
+      setList(res);
+      setSelectedId((prev) => (keepSelection && prev && res.items.some((f) => f.id === prev) ? prev : res.activeFrameworkId || res.items[0]?.id || null));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  function confirmActivate() {
-    if (!activateTarget) return;
-    const target = activateTarget;
-    activateFramework(target.id);
-    toast(`${target.label} is now the working framework. Criterion weights were not changed.`);
-    setActivateTarget(null);
+  useEffect(() => { void load(); }, [load]);
+
+  const selected = useMemo(() => list?.items.find((f) => f.id === selectedId) ?? null, [list, selectedId]);
+
+  // Sync editor when selection or server data changes (unless user has unsaved criteria edits)
+  useEffect(() => {
+    if (!selected) return;
+    setMeta({
+      label: selected.label, sarVersion: selected.sarVersion, effectiveCycle: selected.effectiveCycle,
+      effectiveDate: selected.effectiveDate ?? '', sourceReference: selected.sourceReference ?? '',
+      publicationInfo: selected.publicationInfo ?? '', notes: selected.notes ?? '', isDemoConfiguration: Boolean(selected.isDemoConfiguration),
+    });
+    if (!criteriaDirty) setCriteria(selected.criteria.map((c) => ({ ...c, subcriteria: c.subcriteria.map((s) => ({ ...s })) })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id, selected?.rawStatus, selected?.documentName]);
+
+  useEffect(() => {
+    setImpact(null);
+    setCriteriaDirty(false);
+    setSaveError('');
+    if (tab === 'timeline') {
+      void api<{ items: ScoreHistoryRow[] }>('/api/scoring/history?limit=30')
+        .then((r) => setHistory(r.items))
+        .catch((err) => toast(errorMessage(err), 'error'));
+    }
+  }, [selectedId, tab, toast]);
+
+  const totalMarks = criteria.reduce((a, c) => a + (Number(c.maxMarks) || 0), 0);
+  const isDraft = selected?.rawStatus === 'draft';
+  const canManage = Boolean(list?.canManage);
+
+  async function act(key: string, fn: () => Promise<unknown>, success: string) {
+    setBusy(key);
+    try {
+      await fn();
+      toast(success);
+      await refresh();
+      await load();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
   }
 
-  const confirmationItems = [
-    { label: 'Confirm the currently applicable NBA framework and SAR version for diploma engineering', done: false },
-    { label: 'Map official criterion titles, sub-criteria and maximum marks to this workspace', done: false },
-    { label: 'Configure mandatory eligibility conditions and approved evaluation rules', done: false },
-    { label: 'Review and approve attainment calculation rules with the examination cell', done: false },
-    { label: 'Set framework status to “Approved” after institutional sign-off', done: false },
-  ];
+  async function saveDraft(includeCriteria: boolean) {
+    if (!selected) return;
+    setSaveError('');
+    if (includeCriteria) {
+      if (!criteria.length) { setSaveError('A framework needs at least one criterion.'); return; }
+      for (const c of criteria) {
+        if (!c.code.trim() || !c.name.trim()) { setSaveError('Every criterion needs a code and a name.'); return; }
+        if (!(Number(c.maxMarks) > 0)) { setSaveError(`Criterion ${c.code || '(new)'} needs maximum marks greater than 0.`); return; }
+        for (const s of c.subcriteria) {
+          if (!s.code.trim() || !s.label.trim()) { setSaveError(`Sub-criteria of ${c.code} need a code and a label.`); return; }
+        }
+      }
+    }
+    setBusy(includeCriteria ? 'save-criteria' : 'save-meta');
+    try {
+      const body: Record<string, unknown> = {
+        label: meta.label.trim(), sarVersion: meta.sarVersion.trim(), effectiveCycle: meta.effectiveCycle.trim(),
+        effectiveDate: meta.effectiveDate || null, sourceReference: meta.sourceReference.trim(),
+        publicationInfo: meta.publicationInfo.trim(), notes: meta.notes.trim(), isDemoConfiguration: meta.isDemoConfiguration,
+      };
+      if (includeCriteria) {
+        body.criteria = criteria.map((c) => ({
+          code: c.code.trim().toUpperCase(), name: c.name.trim(), shortName: c.shortName.trim() || c.name.trim(),
+          maxMarks: Number(c.maxMarks), kind: c.kind, description: c.description.trim(), reference: c.reference.trim(),
+          subcriteria: c.subcriteria.map((s) => ({ code: s.code.trim().toUpperCase(), label: s.label.trim(), hint: s.hint?.trim() ?? '', requiredEvidence: s.requiredEvidence })),
+        }));
+      }
+      await api(`/api/frameworks/${selected.id}`, { method: 'PUT', body });
+      toast(includeCriteria ? 'Draft criteria and metadata saved.' : 'Draft details saved.');
+      if (includeCriteria) setCriteriaDirty(false);
+      await load();
+    } catch (err) {
+      setSaveError(errorMessage(err));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function loadImpact() {
+    if (!selected) return;
+    setBusy('impact');
+    try {
+      const res = await api<Impact>(`/api/frameworks/${selected.id}/impact`);
+      setImpact(res);
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function uploadDocument() {
+    if (!selected || !docFile) return;
+    setBusy('doc');
+    const fd = new FormData();
+    fd.append('file', docFile, docFile.name);
+    try {
+      await uploadForm(`/api/frameworks/${selected.id}/document`, fd);
+      toast('Supporting framework document attached.');
+      setDocFile(null);
+      await load();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function createDraft() {
+    if (!createForm.label.trim()) { setCreateError('Enter a framework label.'); return; }
+    setBusy('create');
+    setCreateError('');
+    try {
+      const res = await api<{ framework: FrameworkDetail }>('/api/frameworks', {
+        method: 'POST',
+        body: {
+          label: createForm.label.trim(), sarVersion: createForm.sarVersion.trim(), effectiveCycle: createForm.effectiveCycle.trim(),
+          sourceReference: createForm.sourceReference.trim(), publicationInfo: createForm.publicationInfo.trim(),
+          notes: createForm.notes.trim(), isDemoConfiguration: createForm.isDemoConfiguration,
+          cloneFromId: createForm.cloneFromId || list?.activeFrameworkId || null,
+        },
+      });
+      toast('Draft framework created by cloning the selected version. The active framework is unchanged.');
+      setCreateOpen(false);
+      await load(false);
+      setSelectedId(res.framework.id);
+      setTab('criteria');
+      setCriteriaDirty(false);
+    } catch (err) {
+      setCreateError(errorMessage(err));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  function updateCriterion(idx: number, patch: Partial<CriterionDetail>) {
+    setCriteriaDirty(true);
+    setCriteria((prev) => prev.map((c, i) => (i === idx ? { ...c, ...patch } : c)));
+  }
+
+  function removeCriterion(idx: number) {
+    setCriteriaDirty(true);
+    setCriteria((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  function addSub(idx: number) {
+    setCriteriaDirty(true);
+    setCriteria((prev) => prev.map((c, i) => (i === idx ? { ...c, subcriteria: [...c.subcriteria, { code: '', label: '', hint: '', requiredEvidence: true }] } : c)));
+  }
+
+  function updateSub(ci: number, si: number, patch: Partial<Subcriterion>) {
+    setCriteriaDirty(true);
+    setCriteria((prev) => prev.map((c, i) => (i === ci ? { ...c, subcriteria: c.subcriteria.map((s, j) => (j === si ? { ...s, ...patch } : s)) } : c)));
+  }
+
+  function removeSub(ci: number, si: number) {
+    setCriteriaDirty(true);
+    setCriteria((prev) => prev.map((c, i) => (i === ci ? { ...c, subcriteria: c.subcriteria.filter((_, j) => j !== si) } : c)));
+  }
 
   return (
     <div className="space-y-5">
       <PageHead
         eyebrow="Administration"
         title="Accreditation framework"
-        description="Inspect the working reference framework, its version history and criterion weights. Framework configuration is provisional and explicitly not confirmed as the currently applicable official framework."
-        actions={<Btn variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>New framework configuration</Btn>}
+        description="Manage versioned NBA framework configurations: clone into a draft, edit criteria and sub-criteria, attach the official document, preview impact, approve, publish, activate per cycle and archive."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Badge tone="gold" className="bg-ivory/80">Demo configuration · official NBA framework not supplied</Badge>
+            {canManage && <Btn variant="primary" size="sm" icon={Plus} onClick={() => { setCreateError(''); setCreateForm({ label: '', sarVersion: 'SAR 2.4', effectiveCycle: '2026-27', sourceReference: '', publicationInfo: '', notes: '', isDemoConfiguration: true, cloneFromId: list?.activeFrameworkId ?? '' }); setCreateOpen(true); }}>New draft version</Btn>}
+          </div>
+        }
       />
 
-      <Callout tone="warning" title="Framework not confirmed — provisional configuration">
-        The nine-criterion, {totalMarks}-mark structure below is a historical diploma engineering reference configuration used for this demonstration. It is <strong className="font-semibold">not confirmed</strong> as the currently applicable official SAR or evaluation framework. Eligibility is not confirmed and is not evaluated. Do not use this configuration for an official submission.
+      <Callout tone="warning" title="No historical assessment is overwritten">
+        The official NBA framework and SAR rules have not been supplied, so the default framework is a transparent demonstration configuration and is labelled provisional everywhere. Draft changes never alter existing cycles or history. A published version becomes active for a cycle only when an administrator explicitly activates it. Previous score calculations are kept unchanged in history.
       </Callout>
 
-      {/* Working framework hero */}
-      {active ? (
-        <section className="card relative overflow-hidden" aria-labelledby="fw-active-title">
-          <div className="olive-mesh relative px-5 py-6 text-ivory sm:px-7 sm:py-7">
-            <span className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border border-ivory/10" aria-hidden="true" />
-            <span className="pointer-events-none absolute -bottom-24 right-28 h-52 w-52 rounded-full border border-gold/15" aria-hidden="true" />
-            <div className="relative flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="eyebrow !text-gold-light">Working framework</p>
-                <h2 id="fw-active-title" className="mt-1.5 max-w-2xl font-display text-[24px] font-extrabold leading-tight tracking-[-0.035em] text-ivory sm:text-[29px]">{active.label}</h2>
-                <p className="mt-2 text-[12px] text-ivory/70">{active.sarVersion} · Effective cycle {active.effectiveCycle} · Created {fmtDate(active.createdAt)}</p>
-              </div>
-              <div className="flex flex-col items-start gap-2 sm:items-end">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-olive-950/25 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.11em] text-gold-light">
-                  <AlertTriangle size={12} aria-hidden="true" /> {STATUS_LABEL[active.status]} · not confirmed
-                </span>
-                <span className="rounded-full bg-ivory/10 px-3 py-1.5 text-[10.5px] font-semibold text-ivory/75">Active for demonstration</span>
-              </div>
-            </div>
+      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
-            <div className="relative mt-6 grid max-w-2xl grid-cols-3 gap-2.5">
-              {[
-                ['Criteria configured', String(state.criteria.length)],
-                ['Total reference marks', String(totalMarks)],
-                ['Eligibility status', 'Not confirmed'],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-[12px] border border-ivory/12 bg-ivory/[0.07] px-3.5 py-3">
-                  <p className="font-display text-[19px] font-extrabold leading-none tracking-[-0.03em] text-ivory tabular">{value}</p>
-                  <p className="mt-1.5 text-[9.5px] font-medium uppercase tracking-[0.08em] text-ivory/60">{label}</p>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(270px,0.68fr)_minmax(0,1.32fr)]">
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-[13px] font-extrabold text-charcoal">Framework versions ({list?.items.length ?? 0})</h2>
+            <button type="button" className="link text-[11.5px]" onClick={() => void load()}>Refresh</button>
+          </div>
+          {loading && !list ? (
+            Array.from({ length: 3 }).map((_, i) => <div key={i} className="card h-24 animate-pulse" />)
+          ) : (
+            list?.items.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setSelectedId(f.id)}
+                className={cn('card w-full p-3.5 text-left transition-shadow hover:shadow-[var(--shadow-float)]', selectedId === f.id && 'ring-2 ring-olive-500/50')}
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge tone={STATUS_TONE[f.rawStatus] ?? 'neutral'}>{STATUS_LABEL[f.rawStatus] ?? f.status}</Badge>
+                  {f.isActive && <Badge tone="sage">Active · {f.effectiveCycle || 'current cycle'}</Badge>}
                 </div>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-7">
-            <p className="max-w-3xl text-[12px] leading-relaxed text-charcoal/80">{active.notes}</p>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-cream px-2.5 py-1 text-[10.5px] font-semibold text-muted"><Clock size={12} aria-hidden="true" /> {fmtDate(active.createdAt)}</span>
-          </div>
+                <p className="mt-1.5 font-display text-[12.5px] font-extrabold text-charcoal">{f.label}</p>
+                <p className="mt-0.5 text-[10.5px] text-muted">{f.criteriaCount} criteria · {f.subcriteriaCount} sub-criteria · {f.totalMarks} marks</p>
+                <p className="mt-0.5 text-[10.5px] text-muted">Created {fmtDate(f.createdAt)} by {f.createdBy}{f.effectiveCycle ? ` · applies to ${f.effectiveCycle}` : ''}</p>
+              </button>
+            ))
+          )}
         </section>
-      ) : (
-        <Callout tone="danger" title="No framework configured">Add a framework configuration before generating reports.</Callout>
-      )}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
-        {/* Version history */}
-        <section className="card overflow-hidden" aria-labelledby="fw-versions-title">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone/60 bg-cream/45 px-5 py-4">
+        <section className="card p-5">
+          {!selected ? (
+            <EmptyState icon={FileText} title="Select a framework version" description="Choose a version on the left to inspect, edit (drafts only) or compare it." />
+          ) : (
             <div>
-              <p className="eyebrow">Configuration history</p>
-              <h2 id="fw-versions-title" className="section-title mt-0.5">Framework versions</h2>
-              <p className="mt-1 text-[11.5px] text-muted">Activating a version changes the working reference shown in reports and SAR drafts. It does not change criterion weights or make the framework official.</p>
-            </div>
-            <History size={18} className="mt-1 shrink-0 text-olive-600" aria-hidden="true" />
-          </div>
-          <ul className="divide-y divide-stone/60">
-            {sorted.map((fw) => {
-              const isActive = fw.id === state.activeFrameworkId;
-              return (
-                <li key={fw.id} className={cn('px-5 py-4', isActive && 'bg-olive-50/40')}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="font-display text-[14px] font-extrabold leading-snug text-charcoal">{fw.label}</h3>
-                        {isActive && <Badge tone="olive" dot>Working framework</Badge>}
-                        <Badge tone={STATUS_TONE[fw.status]}>{STATUS_LABEL[fw.status]}</Badge>
-                      </div>
-                      <p className="mt-1 text-[11.5px] text-muted">{fw.sarVersion} · Cycle {fw.effectiveCycle} · {fw.totalMarks} marks · Created {fmtDate(fw.createdAt)}</p>
-                      <p className="mt-2 max-w-2xl text-[12px] leading-relaxed text-charcoal/80">{fw.notes}</p>
-                    </div>
-                    <div className="shrink-0">
-                      {isActive ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-cream px-2.5 py-1.5 text-[10.5px] font-semibold text-muted"><CheckCircle2 size={12} className="text-forest" aria-hidden="true" /> In use</span>
-                      ) : (
-                        <Btn variant="secondary" size="sm" onClick={() => setActivateTarget(fw)}>Use as working framework</Btn>
-                      )}
-                    </div>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={STATUS_TONE[selected.rawStatus] ?? 'neutral'}>{STATUS_LABEL[selected.rawStatus] ?? selected.status}</Badge>
+                    {selected.isActive && <Badge tone="sage">Active</Badge>}
+                    {selected.isDemoConfiguration && <Badge tone="gold">Demonstration configuration</Badge>}
                   </div>
-                  {fw.status === 'provisional' && (
-                    <p className="mt-2.5 flex items-start gap-1.5 text-[10.5px] leading-snug text-[#6d5324]"><AlertTriangle size={12} className="mt-[1px] shrink-0" aria-hidden="true" /> Provisional status: not confirmed as an official framework and not approved for official submission.</p>
+                  <h2 className="mt-1.5 font-display text-[17px] font-extrabold text-charcoal">{selected.label}</h2>
+                  <p className="mt-0.5 text-[11px] text-muted">{selected.id} · SAR {selected.sarVersion || '—'} · {selected.criteriaCount} criteria · {selected.subcriteriaCount} sub-criteria · {selected.totalMarks} marks</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {canManage && selected.rawStatus === 'draft' && (
+                    <Btn variant="secondary" size="sm" icon={Send} onClick={() => void act('submit', () => api(`/api/frameworks/${selected.id}/submit`, { method: 'POST' }), 'Draft submitted for administrative approval.')} disabled={busy === 'submit'}>Submit for approval</Btn>
                   )}
-                  {fw.status === 'draft' && (
-                    <p className="mt-2.5 flex items-start gap-1.5 text-[10.5px] leading-snug text-muted"><Info size={12} className="mt-[1px] shrink-0" aria-hidden="true" /> Draft configuration. Using it as the working framework keeps draft status; it is not an approval.</p>
+                  {canManage && selected.rawStatus === 'pending_approval' && (
+                    <Btn variant="primary" size="sm" icon={CheckCircle2} onClick={() => void act('publish', () => api(`/api/frameworks/${selected.id}/publish`, { method: 'POST' }), 'Framework approved and published. It is not active for any cycle until activated.')} disabled={busy === 'publish'}>Approve & publish</Btn>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="border-t border-stone/60 bg-cream/35 px-5 py-3 text-[11px] leading-relaxed text-muted">
-            Version records are retained so that reports can state which configuration was used. Older versions are never deleted from this list.
-          </div>
-        </section>
-
-        <div className="space-y-5">
-          {/* Confirmation checklist */}
-          <section className="card p-5" aria-labelledby="fw-confirm-title">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="eyebrow">Official confirmation</p>
-                <h2 id="fw-confirm-title" className="section-title mt-0.5">What is still pending</h2>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-muted">The following steps require authorised institutional input outside this prototype. They cannot be completed by a toggle.</p>
+                  {canManage && selected.rawStatus === 'published' && !selected.isActive && (
+                    <Btn variant="primary" size="sm" icon={Rocket} onClick={() => void act('activate', () => api(`/api/frameworks/${selected.id}/activate`, { method: 'POST', body: {} }), 'Framework activated for the current cycle. Previous score calculations remain in history.')} disabled={busy === 'activate'}>Activate for current cycle</Btn>
+                  )}
+                  {canManage && selected.rawStatus !== 'archived' && !selected.isActive && (
+                    <Btn variant="ghost" size="sm" icon={Archive} onClick={() => void act('archive', () => api(`/api/frameworks/${selected.id}/archive`, { method: 'POST' }), 'Framework archived. Linked cycles and history are preserved.')} disabled={busy === 'archive'}>Archive</Btn>
+                  )}
+                </div>
               </div>
-              <ShieldCheck size={18} className="mt-1 shrink-0 text-gold-dark" aria-hidden="true" />
-            </div>
-            <ul className="mt-4 space-y-2">
-              {confirmationItems.map((item) => (
-                <li key={item.label} className="flex items-start gap-2.5 rounded-[12px] border border-stone/65 bg-cream/35 px-3 py-2.5">
-                  <span className="mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold-light/40 text-gold-dark"><Clock size={11} aria-hidden="true" /></span>
-                  <span className="text-[11.5px] leading-snug text-charcoal/80">{item.label}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 rounded-[13px] border border-gold/30 bg-gold-light/25 px-3.5 py-3">
-              <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[#6d5324]">
-                <AlertTriangle size={13} className="mt-[2px] shrink-0" aria-hidden="true" />
-                <span><strong className="font-bold">Eligibility is not confirmed.</strong> Mandatory eligibility conditions and approved evaluation rules are not configured, so eligibility is not evaluated anywhere in this prototype.</span>
-              </p>
-            </div>
-          </section>
 
-          <div className="flex items-start gap-2.5 rounded-[14px] border border-stone/65 bg-ivory/70 px-4 py-3 text-[11px] leading-relaxed text-muted">
-            <Info size={14} className="mt-[2px] shrink-0 text-olive-600" aria-hidden="true" />
-            <span>Signed in as <strong className="font-semibold text-charcoal">{user.name}</strong>. Creating a configuration or activating a version is recorded in the audit trail with your name and timestamp.</span>
-          </div>
-        </div>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Segmented
+                  label="Framework section"
+                  value={tab}
+                  onChange={(v) => setTab(v)}
+                  options={[
+                    { value: 'overview', label: 'Overview' },
+                    { value: 'criteria', label: `Criteria (${selected.criteriaCount})` },
+                    { value: 'impact', label: 'Impact preview' },
+                    { value: 'timeline', label: 'Timeline & history' },
+                  ]}
+                />
+              </div>
+
+              {tab === 'overview' && (
+                <div className="mt-4 space-y-4">
+                  <dl className="grid gap-2 sm:grid-cols-2">
+                    {[
+                      ['Status', selected.rawStatus.replace('_', ' ')],
+                      ['Active for cycle', selected.isActive ? (selected.effectiveCycle || 'Current cycle') : 'No (inactive)'],
+                      ['SAR version', selected.sarVersion || '—'],
+                      ['Effective cycle', selected.effectiveCycle || '—'],
+                      ['Effective date', selected.effectiveDate || '—'],
+                      ['Created', `${fmtDateTime(selected.createdAt)} by ${selected.createdBy}`],
+                      ['Approved', selected.approvedBy && selected.approvedAt ? `${fmtDateTime(selected.approvedAt)} by ${selected.approvedBy}` : 'Not approved'],
+                      ['Configuration type', selected.isDemoConfiguration ? 'Demonstration / provisional (official NBA framework not supplied)' : 'Official configuration'],
+                      ['Source reference', selected.sourceReference || '—'],
+                      ['Publication info', selected.publicationInfo || '—'],
+                    ].map(([l, v]) => (
+                      <div key={l} className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">{l}</dt>
+                        <dd className="mt-0.5 text-[11.5px] font-semibold text-charcoal">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {selected.notes && <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted"><strong className="text-charcoal">Notes:</strong> {selected.notes}</div>}
+                  {selected.linkedCycles.length > 0 && (
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Linked cycles</p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">{selected.linkedCycles.map((c) => <Badge key={c.id} tone="olive">{c.label} · {c.status}</Badge>)}</div>
+                    </div>
+                  )}
+
+                  {isDraft && canManage && (
+                    <div className="rounded-[12px] border border-stone/70 bg-cream/30 p-3.5">
+                      <h3 className="font-display text-[12px] font-bold text-charcoal">Draft details</h3>
+                      <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                        <label className="block sm:col-span-2"><span className="field-label">Label</span><input className="input h-9 text-[12px]" value={meta.label} onChange={(e) => setMeta({ ...meta, label: e.target.value })} /></label>
+                        <label className="block"><span className="field-label">SAR version</span><input className="input h-9 text-[12px]" value={meta.sarVersion} onChange={(e) => setMeta({ ...meta, sarVersion: e.target.value })} /></label>
+                        <label className="block"><span className="field-label">Effective cycle</span><input className="input h-9 text-[12px]" value={meta.effectiveCycle} onChange={(e) => setMeta({ ...meta, effectiveCycle: e.target.value })} placeholder="e.g. 2026-27" /></label>
+                        <label className="block"><span className="field-label">Effective date</span><input type="date" className="input h-9 text-[12px]" value={meta.effectiveDate} onChange={(e) => setMeta({ ...meta, effectiveDate: e.target.value })} /></label>
+                        <label className="block"><span className="field-label">Source reference {meta.isDemoConfiguration ? '(optional for demo)' : '(required for official)'}</span><input className="input h-9 text-[12px]" value={meta.sourceReference} onChange={(e) => setMeta({ ...meta, sourceReference: e.target.value })} placeholder="NBA circular / document reference" /></label>
+                        <label className="block sm:col-span-2"><span className="field-label">Publication info</span><input className="input h-9 text-[12px]" value={meta.publicationInfo} onChange={(e) => setMeta({ ...meta, publicationInfo: e.target.value })} /></label>
+                        <label className="block sm:col-span-2"><span className="field-label">Notes</span><textarea className="input min-h-[60px] text-[12px]" value={meta.notes} onChange={(e) => setMeta({ ...meta, notes: e.target.value })} /></label>
+                      </div>
+                      <label className="mt-2.5 flex items-start gap-2 text-[11.5px] text-charcoal">
+                        <input type="checkbox" className="mt-0.5" checked={meta.isDemoConfiguration} onChange={(e) => setMeta({ ...meta, isDemoConfiguration: e.target.checked })} />
+                        <span>Mark as demonstration configuration. Uncheck only if you have the official NBA framework document and enter its source reference; otherwise publishing is blocked.</span>
+                      </label>
+                      <div className="mt-3"><Btn variant="primary" size="sm" icon={Save} onClick={() => void saveDraft(false)} disabled={busy === 'save-meta'}>{busy === 'save-meta' ? 'Saving…' : 'Save draft details'}</Btn></div>
+                    </div>
+                  )}
+
+                  <div className="rounded-[12px] border border-stone/70 bg-cream/30 p-3.5">
+                    <h3 className="font-display text-[12px] font-bold text-charcoal">Official framework document</h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted">Attach the official framework PDF or spreadsheet for this version. It is stored in protected storage and only used as a reference; it is not parsed automatically.</p>
+                    {selected.documentName && (
+                      <p className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px]">
+                        <Badge tone="sage">Attached</Badge>
+                        <span className="font-semibold text-charcoal">{selected.documentName}</span>
+                        <button type="button" className="link" onClick={() => downloadFile(`/api/frameworks/${selected.id}/document`, selected.documentName ?? 'framework').catch((err) => toast(errorMessage(err), 'error'))}>Download</button>
+                      </p>
+                    )}
+                    {canManage && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <input type="file" accept=".pdf,.docx,.xlsx,.csv,.png,.jpg,.jpeg" aria-label="Framework supporting document" onChange={(e) => setDocFile(e.target.files?.[0] ?? null)} className="text-[11.5px]" />
+                        <Btn variant="secondary" size="sm" icon={Upload} onClick={() => void uploadDocument()} disabled={!docFile || busy === 'doc'}>{busy === 'doc' ? 'Uploading…' : 'Upload document'}</Btn>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'criteria' && (
+                <div className="mt-4 space-y-3">
+                  {!isDraft && (
+                    <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">
+                      This version is {selected.rawStatus.replace('_', ' ')} and is read-only. Create a new draft (clone) to change criteria, sub-criteria or marks. Existing cycles stay linked to this version.
+                    </div>
+                  )}
+                  {selected.rawStatus === 'draft' ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11.5px] text-muted">{criteria.length} criteria · {criteria.reduce((a, c) => a + c.subcriteria.length, 0)} sub-criteria · total <strong className="text-charcoal">{totalMarks}</strong> marks {criteriaDirty && <span className="font-semibold text-[#8a6420]">· unsaved changes</span>}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Btn variant="ghost" size="sm" icon={Plus} onClick={() => { setCriteriaDirty(true); setCriteria((p) => [...p, emptyCriterion()]); }}>Add criterion</Btn>
+                          <Btn variant="primary" size="sm" icon={Save} onClick={() => void saveDraft(true)} disabled={busy === 'save-criteria'}>{busy === 'save-criteria' ? 'Saving…' : 'Save criteria'}</Btn>
+                        </div>
+                      </div>
+                      {saveError && <p role="alert" className="rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{saveError}</p>}
+                      {criteria.map((c, ci) => (
+                        <div key={ci} className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-display text-[11px] font-bold uppercase tracking-wide text-muted">Criterion {ci + 1}</span>
+                            <button type="button" aria-label={`Remove criterion ${c.code || ci + 1}`} className="icon-btn h-7 w-7 text-burgundy" onClick={() => removeCriterion(ci)}><Trash2 size={13} /></button>
+                          </div>
+                          <div className="mt-1.5 grid gap-2 sm:grid-cols-[80px_1fr_95px_130px]">
+                            <label className="block"><span className="field-label">Code</span><input className="input h-8 text-[12px]" value={c.code} onChange={(e) => updateCriterion(ci, { code: e.target.value })} placeholder="C1" /></label>
+                            <label className="block"><span className="field-label">Name</span><input className="input h-8 text-[12px]" value={c.name} onChange={(e) => updateCriterion(ci, { name: e.target.value })} /></label>
+                            <label className="block"><span className="field-label">Max marks</span><input type="number" min={1} className="input h-8 text-[12px]" value={c.maxMarks} onChange={(e) => updateCriterion(ci, { maxMarks: Number(e.target.value) })} /></label>
+                            <label className="block"><span className="field-label">Kind</span>
+                              <select className="input h-8 text-[12px]" value={c.kind} onChange={(e) => updateCriterion(ci, { kind: e.target.value as 'program' | 'institution' })}>
+                                <option value="program">Program</option><option value="institution">Institution</option>
+                              </select>
+                            </label>
+                          </div>
+                          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                            <label className="block"><span className="field-label">Short name</span><input className="input h-8 text-[12px]" value={c.shortName} onChange={(e) => updateCriterion(ci, { shortName: e.target.value })} /></label>
+                            <label className="block"><span className="field-label">Reference</span><input className="input h-8 text-[12px]" value={c.reference} onChange={(e) => updateCriterion(ci, { reference: e.target.value })} /></label>
+                          </div>
+                          <div className="mt-2">
+                            <div className="flex items-center justify-between">
+                              <span className="field-label mb-0">Sub-criteria ({c.subcriteria.length})</span>
+                              <button type="button" className="link inline-flex items-center gap-1 text-[11px]" onClick={() => addSub(ci)}><Plus size={11} /> Add sub-criterion</button>
+                            </div>
+                            {c.subcriteria.length === 0 ? <p className="mt-1 text-[10.5px] text-muted">No sub-criteria. Optional.</p> : (
+                              <ul className="mt-1.5 space-y-1.5">
+                                {c.subcriteria.map((s, si) => (
+                                  <li key={si} className="grid gap-1.5 sm:grid-cols-[74px_1fr_1fr_auto_auto] sm:items-center">
+                                    <input aria-label="Sub-criterion code" className="input h-8 text-[11.5px]" value={s.code} onChange={(e) => updateSub(ci, si, { code: e.target.value })} placeholder="Code" />
+                                    <input aria-label="Sub-criterion label" className="input h-8 text-[11.5px]" value={s.label} onChange={(e) => updateSub(ci, si, { label: e.target.value })} placeholder="Label" />
+                                    <input aria-label="Sub-criterion hint" className="input h-8 text-[11.5px]" value={s.hint} onChange={(e) => updateSub(ci, si, { hint: e.target.value })} placeholder="Hint (optional)" />
+                                    <label className="flex items-center gap-1 text-[10.5px] text-charcoal"><input type="checkbox" checked={s.requiredEvidence} onChange={(e) => updateSub(ci, si, { requiredEvidence: e.target.checked })} /> Evidence required</label>
+                                    <button type="button" aria-label="Remove sub-criterion" className="icon-btn h-7 w-7 text-burgundy" onClick={() => removeSub(ci, si)}><Trash2 size={12} /></button>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <ul className="space-y-2">
+                      {selected.criteria.map((c) => (
+                        <li key={c.code} className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-display text-[12.5px] font-extrabold text-charcoal"><span className="chip chip-olive mr-2">{c.code}</span>{c.name}</p>
+                            <span className="text-[11.5px] font-bold text-charcoal">{c.maxMarks} marks · {c.kind}</span>
+                          </div>
+                          {c.description && <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{c.description}</p>}
+                          {c.subcriteria.length > 0 && (
+                            <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                              {c.subcriteria.map((s) => (
+                                <li key={s.code} className="rounded-[9px] border border-stone/50 bg-ivory px-2.5 py-1.5 text-[11px]">
+                                  <span className="font-mono font-bold text-charcoal">{s.code}</span> · {s.label} {s.requiredEvidence && <span className="text-[10px] text-olive-700">(evidence required)</span>}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {tab === 'impact' && (
+                <div className="mt-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11.5px] text-muted">Compare this version against the currently active framework. The preview is advisory and read-only.</p>
+                    <Btn variant="secondary" size="sm" icon={GitCompareArrows} onClick={() => void loadImpact()} disabled={busy === 'impact'}>{busy === 'impact' ? 'Calculating…' : 'Preview impact'}</Btn>
+                  </div>
+                  {!impact ? (
+                    <EmptyState icon={GitCompareArrows} title="No impact preview yet" description="Press Preview impact to compare against the active framework, see affected evidence and gaps and view a provisional score estimate." />
+                  ) : impact.baseFrameworkId === selected.id ? (
+                    <p className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">This is the active framework. Select another version to compare it against the active framework.</p>
+                  ) : (
+                    <>
+                      <div className="rounded-[12px] border border-stone/70 bg-cream/30 p-3">
+                        <p className="text-[12px] font-bold text-charcoal">Compared with: {impact.baseLabel ?? 'none'} ({impact.totalMarksBase ?? 0} marks) → {impact.targetLabel ?? selected.label} ({impact.totalMarksTarget} marks)</p>
+                        <p className="mt-1 text-[11px] leading-relaxed text-muted">{impact.note}</p>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Criteria differences</p>
+                          {impact.added.length === 0 && impact.removed.length === 0 && impact.changed.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No criteria differences.</p> : (
+                            <ul className="mt-1.5 space-y-1 text-[11.5px]">
+                              {impact.added.map((a) => <li key={`a-${a.code}`} className="text-olive-800">＋ Added {a.code} — {a.name} ({a.maxMarks} marks)</li>)}
+                              {impact.removed.map((r) => <li key={`r-${r.code}`} className="text-wine">－ Removed {r.code} — {r.name} ({r.maxMarks} marks)</li>)}
+                              {impact.changed.map((c) => (
+                                <li key={`c-${c.code}`} className="text-charcoal">
+                                  ✎ <strong>{c.code}</strong>: {c.changes.map((ch) => ch.field === 'maxMarks' ? `marks ${ch.from} → ${ch.to}` : ch.field === 'name' ? `name “${ch.from}” → “${ch.to}”` : ch.field === 'kind' ? `kind ${ch.from} → ${ch.to}` : ch.field === 'subcriteriaAdded' ? `sub-criteria added: ${(ch.items as string[]).join(', ')}` : ch.field === 'subcriteriaRemoved' ? `sub-criteria removed: ${(ch.items as string[]).join(', ')}` : ch.field === 'requiredEvidenceChanged' ? 'required-evidence rules changed' : ch.field).join('; ')}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Provisional estimate (advisory only)</p>
+                          <div className="mt-1.5 grid grid-cols-2 gap-2 text-[11.5px]">
+                            <div><p className="text-muted">Current readiness</p><p className="font-display text-[16px] font-extrabold text-charcoal">{impact.currentEstimate ? `${impact.currentEstimate.readiness}%` : '—'}</p></div>
+                            <div><p className="text-muted">Proposed readiness</p><p className="font-display text-[16px] font-extrabold text-charcoal">{impact.proposedEstimate.readiness}%</p></div>
+                            <div><p className="text-muted">Current marks</p><p className="font-display text-[16px] font-extrabold text-charcoal">{impact.currentEstimate ? `${impact.currentEstimate.marks} / ${impact.currentEstimate.maxMarks}` : '—'}</p></div>
+                            <div><p className="text-muted">Proposed marks</p><p className="font-display text-[16px] font-extrabold text-charcoal">{impact.proposedEstimate.marks} / {impact.proposedEstimate.maxMarks}</p></div>
+                          </div>
+                          {impact.proposedEstimate.unmappedCriteria.length > 0 && <p className="mt-1.5 text-[10.5px] text-[#8a6420]">Unmapped in new framework (estimated as 0 until data exists): {impact.proposedEstimate.unmappedCriteria.join(', ')}</p>}
+                          <p className="mt-1.5 text-[10.5px] text-muted">Estimate only. Stored assessment history and previous cycles are not changed by a framework change.</p>
+                        </div>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Affected evidence ({impact.affectedEvidence.count}, {impact.affectedEvidence.verified} verified)</p>
+                          {impact.affectedEvidence.items.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No evidence records reference changed or removed criteria.</p> : (
+                            <ul className="mt-1.5 space-y-1 text-[11px]">
+                              {impact.affectedEvidence.items.slice(0, 8).map((d) => <li key={d.id} className="truncate text-charcoal">{d.criterionId} · {d.title} <span className="text-muted">({d.departmentId}, {d.status})</span></li>)}
+                            </ul>
+                          )}
+                        </div>
+                        <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Affected open gaps ({impact.affectedGaps.count})</p>
+                          {impact.affectedGaps.items.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No open gaps reference changed or removed criteria.</p> : (
+                            <ul className="mt-1.5 space-y-1 text-[11px]">
+                              {impact.affectedGaps.items.slice(0, 8).map((g) => <li key={g.id} className="truncate text-charcoal">{g.id} · {g.criterionId} · {g.title} <span className="text-muted">({g.departmentId})</span></li>)}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {tab === 'timeline' && (
+                <div className="mt-4 space-y-4">
+                  <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Version timeline</p>
+                    <ol className="mt-2 space-y-1.5">
+                      {[...(list?.items ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((f) => (
+                        <li key={f.id} className="flex flex-wrap items-center gap-2 text-[11.5px]">
+                          <span className={cn('h-2 w-2 shrink-0 rounded-full', f.isActive ? 'bg-olive-600' : f.rawStatus === 'archived' ? 'bg-stone' : 'bg-gold')} aria-hidden="true" />
+                          <span className="font-semibold text-charcoal">{f.label}</span>
+                          <Badge tone={STATUS_TONE[f.rawStatus] ?? 'neutral'}>{f.rawStatus.replace('_', ' ')}</Badge>
+                          {f.isActive && <Badge tone="sage">active</Badge>}
+                          <span className="text-muted">created {fmtDate(f.createdAt)} · effective {f.effectiveDate || '—'}{f.approvedBy ? ` · approved by ${f.approvedBy}` : ''}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                  <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                    <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted"><History size={12} /> Recorded score calculations (history preserved, never overwritten)</p>
+                    {history.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No score calculations recorded yet.</p> : (
+                      <div className="mt-2 overflow-x-auto">
+                        <table className="min-w-full text-left text-[11px]">
+                          <thead className="text-[10px] uppercase tracking-wide text-muted"><tr><th className="py-1 pr-3 font-semibold">When</th><th className="py-1 pr-3 font-semibold">Kind</th><th className="py-1 pr-3 font-semibold">Framework</th><th className="py-1 pr-3 font-semibold">Readiness</th><th className="py-1 pr-3 font-semibold">Marks</th><th className="py-1 pr-3 font-semibold">By</th></tr></thead>
+                          <tbody className="divide-y divide-stone/50">
+                            {history.map((h) => (
+                              <tr key={h.id}>
+                                <td className="py-1.5 pr-3 text-muted">{fmtDateTime(h.createdAt)}</td>
+                                <td className="py-1.5 pr-3"><Badge tone={h.kind === 'what_if' ? 'gold' : 'olive'}>{h.kind.replace('_', ' ')}{h.provisional ? ' · provisional' : ''}</Badge></td>
+                                <td className="py-1.5 pr-3 font-mono text-charcoal">{list?.items.find((f) => f.id === h.frameworkId)?.label ?? h.frameworkId}</td>
+                                <td className="py-1.5 pr-3 font-semibold text-charcoal">{h.readiness}%</td>
+                                <td className="py-1.5 pr-3 font-semibold text-charcoal">{h.marks} / {h.maxMarks}</td>
+                                <td className="py-1.5 pr-3 text-muted">{h.createdBy}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                  <p className="flex items-start gap-1.5 text-[10.5px] leading-snug text-muted"><ShieldCheck size={12} className="mt-[1px] shrink-0" /> Activating a framework records a new score calculation and leaves all earlier calculations intact.</p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* Criterion weights read-only */}
-      <section className="card overflow-hidden" aria-labelledby="fw-weights-title">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone/60 bg-cream/45 px-5 py-4">
-          <div>
-            <p className="eyebrow">Reference structure</p>
-            <h2 id="fw-weights-title" className="section-title mt-0.5">Criterion weights</h2>
-            <p className="mt-1 text-[11.5px] text-muted">Read-only in this prototype. Criterion weights are taken from the provisional reference structure and are not editable.</p>
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-charcoal/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="New framework draft">
+          <div className="mt-8 w-full max-w-[580px] rounded-[20px] border border-stone/70 bg-ivory p-5 shadow-[var(--shadow-float)]">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="font-display text-[16px] font-extrabold text-charcoal">New framework draft</h2>
+                <p className="mt-0.5 text-[11.5px] text-muted">The selected version is cloned into a draft. The active framework and all assessments stay unchanged.</p>
+              </div>
+              <button type="button" className="icon-btn h-8 w-8" aria-label="Close" onClick={() => setCreateOpen(false)}><X size={16} /></button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="block sm:col-span-2"><span className="field-label">Label</span><input className="input" value={createForm.label} onChange={(e) => setCreateForm({ ...createForm, label: e.target.value })} placeholder="e.g. NBA Framework 2026 — draft" /></label>
+              <label className="block"><span className="field-label">SAR version</span><input className="input" value={createForm.sarVersion} onChange={(e) => setCreateForm({ ...createForm, sarVersion: e.target.value })} /></label>
+              <label className="block"><span className="field-label">Effective cycle</span><input className="input" value={createForm.effectiveCycle} onChange={(e) => setCreateForm({ ...createForm, effectiveCycle: e.target.value })} placeholder="e.g. 2026-27" /></label>
+              <label className="block sm:col-span-2"><span className="field-label">Clone criteria from</span>
+                <select className="input" value={createForm.cloneFromId || list?.activeFrameworkId || ''} onChange={(e) => setCreateForm({ ...createForm, cloneFromId: e.target.value })}>
+                  {(list?.items ?? []).map((f) => <option key={f.id} value={f.id}>{f.label} ({f.rawStatus})</option>)}
+                </select>
+              </label>
+              <label className="block sm:col-span-2"><span className="field-label">Source reference {createForm.isDemoConfiguration ? '(optional for demo)' : '(required for official)'}</span><input className="input" value={createForm.sourceReference} onChange={(e) => setCreateForm({ ...createForm, sourceReference: e.target.value })} placeholder="NBA circular or framework document reference" /></label>
+              <label className="block sm:col-span-2"><span className="field-label">Publication info</span><input className="input" value={createForm.publicationInfo} onChange={(e) => setCreateForm({ ...createForm, publicationInfo: e.target.value })} /></label>
+              <label className="block sm:col-span-2"><span className="field-label">Notes</span><textarea className="input min-h-[60px]" value={createForm.notes} onChange={(e) => setCreateForm({ ...createForm, notes: e.target.value })} /></label>
+            </div>
+            <label className="mt-3 flex items-start gap-2 text-[11.5px] text-charcoal">
+              <input type="checkbox" className="mt-0.5" checked={createForm.isDemoConfiguration} onChange={(e) => setCreateForm({ ...createForm, isDemoConfiguration: e.target.checked })} />
+              <span>Demonstration configuration (official NBA framework not supplied). Keep this checked unless you are entering the official published framework and its source reference.</span>
+            </label>
+            {createError && <p role="alert" className="mt-2 rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{createError}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <Btn variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Btn>
+              <Btn variant="primary" icon={Plus} onClick={() => void createDraft()} disabled={busy === 'create'}>{busy === 'create' ? 'Creating…' : 'Create draft'}</Btn>
+            </div>
           </div>
-          <Badge tone="neutral">Read-only</Badge>
         </div>
-        <div className="overflow-x-auto">
-          <table className="data-table min-w-[720px]">
-            <thead>
-              <tr>
-                <th scope="col">Criterion</th>
-                <th scope="col">Level</th>
-                <th scope="col" className="text-right">Maximum marks</th>
-                <th scope="col" className="text-right">Share of total</th>
-                <th scope="col">Reference note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.criteria.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <span className="flex items-center gap-2">
-                      <span className="flex h-7 w-8 items-center justify-center rounded-[8px] bg-olive-50 font-display text-[11px] font-extrabold text-olive-800">{c.id}</span>
-                      <span className="font-semibold text-charcoal">{c.name}</span>
-                    </span>
-                  </td>
-                  <td><Badge tone={c.kind === 'institution' ? 'sage' : 'neutral'}>{c.kind === 'institution' ? 'Institution' : 'Program'}</Badge></td>
-                  <td className="text-right font-display font-extrabold tabular">{c.maxMarks}</td>
-                  <td className="text-right tabular text-charcoal/80">{Math.round((c.maxMarks / totalMarks) * 100)}%</td>
-                  <td className="text-[11.5px] text-muted">{c.reference}</td>
-                </tr>
-              ))}
-              <tr className="bg-cream/50 font-semibold">
-                <td>Total</td>
-                <td className="text-[11.5px] text-muted">9 criteria</td>
-                <td className="text-right font-display font-extrabold tabular">{totalMarks}</td>
-                <td className="text-right tabular">100%</td>
-                <td className="text-[11.5px] text-muted">Provisional reference structure — not an official score</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div className="flex items-start gap-2 border-t border-stone/60 bg-cream/35 px-5 py-3 text-[11px] leading-relaxed text-muted">
-          <Layers size={13} className="mt-[2px] shrink-0" aria-hidden="true" />
-          <span>Editing criterion weights, importing an official SAR framework, configuring eligibility rules and approving attainment methods are pending. Only framework metadata and the working version can be changed here.</span>
-        </div>
-      </section>
-
-      <CreateFrameworkModal open={createOpen} onClose={() => setCreateOpen(false)} />
-      <ConfirmDialog
-        open={Boolean(activateTarget)}
-        onClose={() => setActivateTarget(null)}
-        onConfirm={confirmActivate}
-        title="Use this version as the working framework?"
-        description={activateTarget ? `“${activateTarget.label}” will become the working reference shown in reports and SAR drafts. Its status stays “${STATUS_LABEL[activateTarget.status]}”, criterion weights do not change, and the framework remains not confirmed as official.` : ''}
-        confirmLabel="Use as working framework"
-      />
+      )}
     </div>
-  );
-}
-
-function CreateFrameworkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { state, addFrameworkVersion, toast } = useStore();
-  const [label, setLabel] = useState('');
-  const [sarVersion, setSarVersion] = useState('');
-  const [effectiveCycle, setEffectiveCycle] = useState('2026–27');
-  const [notes, setNotes] = useState('');
-  const [activate, setActivate] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const totalMarks = state.criteria.reduce((a, c) => a + c.maxMarks, 0);
-
-  function reset() {
-    setLabel('');
-    setSarVersion('');
-    setEffectiveCycle('2026–27');
-    setNotes('');
-    setActivate(false);
-    setErrors({});
-  }
-
-  function close() {
-    reset();
-    onClose();
-  }
-
-  function submit() {
-    const next: Record<string, string> = {};
-    if (label.trim().length < 4) next.label = 'Enter a configuration name (at least 4 characters).';
-    else if (state.frameworkVersions.some((f) => f.label.toLowerCase() === label.trim().toLowerCase())) next.label = 'A configuration with this name already exists.';
-    if (sarVersion.trim().length < 2) next.sarVersion = 'Enter the SAR reference version, e.g. “SAR 2023 — reference extract”.';
-    if (effectiveCycle.trim().length < 4) next.effectiveCycle = 'Enter the effective academic cycle, e.g. 2026–27.';
-    if (notes.trim().length < 10) next.notes = 'Add a short note explaining the source and intended use of this configuration.';
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
-    addFrameworkVersion({ label: label.trim(), sarVersion: sarVersion.trim(), effectiveCycle: effectiveCycle.trim(), notes: notes.trim(), activate });
-    toast(`${label.trim()} was created as a ${activate ? 'provisional working' : 'draft'} configuration. It is not an approved framework.`);
-    reset();
-    onClose();
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={close}
-      title="New framework configuration"
-      description="Add a named reference configuration for demonstration. Criterion weights stay fixed at the current reference structure; this does not approve the framework or confirm eligibility."
-      size="lg"
-      footer={
-        <>
-          <Btn variant="ghost" onClick={close}>Cancel</Btn>
-          <Btn variant="primary" icon={Plus} onClick={submit}>Create configuration</Btn>
-        </>
-      }
-    >
-      <div className="space-y-3.5">
-        <Field label="Configuration name" htmlFor="fw-label" required error={errors.label}>
-          <TextInput id="fw-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Reference Framework v2.5 (review draft)" autoComplete="off" />
-        </Field>
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          <Field label="SAR reference version" htmlFor="fw-sar" required error={errors.sarVersion}>
-            <TextInput id="fw-sar" value={sarVersion} onChange={(e) => setSarVersion(e.target.value)} placeholder="e.g. SAR 2023 — reference extract" autoComplete="off" />
-          </Field>
-          <Field label="Effective cycle" htmlFor="fw-cycle" required error={errors.effectiveCycle}>
-            <TextInput id="fw-cycle" value={effectiveCycle} onChange={(e) => setEffectiveCycle(e.target.value)} placeholder="e.g. 2026–27" autoComplete="off" />
-          </Field>
-        </div>
-        <Field label="Source and intended use" htmlFor="fw-notes" required error={errors.notes}>
-          <TextArea id="fw-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="State where this configuration comes from and why it is provisional, draft or approved." className="min-h-[84px] text-[12.5px]" />
-        </Field>
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-[13px] border border-stone/65 bg-cream/40 px-3.5 py-3">
-          <input type="checkbox" checked={activate} onChange={(e) => setActivate(e.target.checked)} className="mt-[2px] h-4 w-4" style={{ accentColor: '#556B2F' }} />
-          <span>
-            <span className="block text-[12.5px] font-semibold text-charcoal">Use this configuration as the working framework now</span>
-            <span className="mt-0.5 block text-[11px] leading-snug text-muted">If checked, the new configuration is created with provisional status and becomes active immediately. If unchecked, it is saved as a draft. Either way, it remains not confirmed as an official framework.</span>
-          </span>
-        </label>
-        <Callout tone="info" title="What is fixed in this prototype">
-          Criterion weights ({totalMarks} marks across {state.criteria.length} criteria), sub-item checklists and attainment rule wording are not editable here. To change those, an institutional framework configuration feature must be implemented in a later version.
-        </Callout>
-      </div>
-    </Modal>
   );
 }

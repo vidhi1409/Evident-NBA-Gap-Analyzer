@@ -807,13 +807,45 @@ def parse_import_file(file_name: str, data: bytes) -> tuple[list[str], list[dict
     raise ValueError("Erp import supports CSV and XLSX files.")
 
 
+ERP_HEADER_ALIASES: dict[str, list[str]] = {
+    "student_id": ["student_id", "roll_no", "rollno", "roll_number", "enrollment_no", "enrolment_no", "enrollment_number", "prn", "student_code"],
+    "faculty_id": ["faculty_id", "employee_id", "emp_id", "staff_id", "teacher_id"],
+    "name": ["name", "student_name", "faculty_name", "full_name", "employee_name", "teacher_name"],
+    "department_code": ["department_code", "dept_code", "department", "dept", "branch_code"],
+    "programme": ["programme", "program", "course", "branch"],
+    "academic_year": ["academic_year", "year"],
+    "admission_year": ["admission_year", "admission_batch", "batch", "year_of_admission"],
+    "joining_date": ["joining_date", "date_of_joining", "doj"],
+    "designation": ["designation", "position", "job_title"],
+    "qualification": ["qualification", "highest_degree", "degree"],
+    "code": ["code", "department_code", "dept_code"],
+    "hod": ["hod", "hod_name", "head_of_department", "head"],
+    "intake": ["intake", "sanctioned_intake", "seats"],
+    "course_code": ["course_code", "subject_code", "course_id", "subject_id"],
+    "course_name": ["course_name", "subject_name", "course_title", "subject"],
+    "semester": ["semester", "sem"],
+    "marks": ["marks", "score", "total_marks", "obtained_marks"],
+    "grade": ["grade", "letter_grade", "result"],
+    "attendance_percent": ["attendance_percent", "attendance_percentage", "attendance_pct", "attendance"],
+    "status": ["status", "record_status"],
+}
+
+
 def auto_map(headers: list[str], entity: str) -> dict[str, str]:
+    """Match ERP export columns to Evident fields using exact names and common header aliases."""
     fields = ERP_ENTITIES[entity]["fields"]
-    mapping: dict[str, str] = {}
     normalized = {_norm_header(h): h for h in headers}
+    mapping: dict[str, str] = {}
+    used: set[str] = set()
     for f in fields:
-        if f in normalized:
-            mapping[f] = normalized[f]
+        candidates = [f, *ERP_HEADER_ALIASES.get(f, [])]
+        for cand in candidates:
+            key = _norm_header(cand)
+            header = normalized.get(key)
+            if header and header not in used:
+                mapping[f] = header
+                used.add(header)
+                break
     return mapping
 
 

@@ -14,6 +14,7 @@ import {
   Command,
   FileText,
   Flag,
+  Globe2,
   Info,
   Landmark,
   Loader2,
@@ -30,6 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { NAV_GROUPS, pageTitle } from '../lib/navigation';
+import { LANGUAGES, useI18n, type Language } from '../lib/i18n';
 import { useStore, visibleDeptIds } from '../lib/store';
 import { cn, fmtRelative, roleLabel } from '../lib/utils';
 import { BrandLockup, BrandMark } from './Brand';
@@ -46,6 +48,7 @@ const NOTIF_ICON: Record<Notification['type'], typeof Bell> = {
 
 export default function Shell() {
   const { state, metrics, currentUser, toasts, dismissToast, setAcademicYear, setProgram, toggleSidebar, logout, loginAs, markNotificationRead, markAllNotificationsRead } = useStore();
+  const { t, lang, setLang } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -165,7 +168,7 @@ export default function Shell() {
             return (
               <div key={group.label} className="mb-4 last:mb-1">
                 {!collapsed ? (
-                  <p className="mb-1.5 px-3 font-display text-[9.5px] font-bold uppercase tracking-[0.19em] text-ivory/35">{group.label}</p>
+                  <p className="mb-1.5 px-3 font-display text-[9.5px] font-bold uppercase tracking-[0.19em] text-ivory/35">{t(group.label)}</p>
                 ) : (
                   <div className="mx-auto mb-2 h-px w-6 bg-ivory/15" aria-hidden="true" />
                 )}
@@ -177,7 +180,7 @@ export default function Shell() {
                         <NavLink
                           to={item.to}
                           end={item.end}
-                          title={collapsed ? item.label : undefined}
+                          title={collapsed ? t(item.label) : undefined}
                           className={({ isActive }) =>
                             cn(
                               'nav-item group',
@@ -194,7 +197,7 @@ export default function Shell() {
                                   <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-olive-900 lg:block" aria-hidden="true" />
                                 )}
                               </span>
-                              <span className={cn('min-w-0 flex-1 truncate', collapsed && 'lg:hidden')}>{item.label}</span>
+                              <span className={cn('min-w-0 flex-1 truncate', collapsed && 'lg:hidden')}>{t(item.label)}</span>
                               {count > 0 && (
                                 <span
                                   className={cn(
@@ -300,6 +303,22 @@ export default function Shell() {
             </button>
 
             <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+              {/* Language selector */}
+              <label className="relative flex items-center" title={t('Choose language')}>
+                <span className="sr-only">{t('Language')}</span>
+                <Globe2 size={14} className="pointer-events-none absolute left-2.5 text-muted" aria-hidden="true" />
+                <select
+                  value={lang}
+                  onChange={(e) => setLang(e.target.value as Language)}
+                  aria-label={t('Language')}
+                  className="h-9 appearance-none rounded-xl border border-stone/70 bg-ivory/70 pl-8 pr-2 font-display text-[12px] font-bold text-charcoal shadow-[var(--shadow-inset)] transition-colors hover:border-olive-300 focus:border-olive-500 focus:outline-none"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>{l.native}</option>
+                  ))}
+                </select>
+              </label>
+
               {/* Academic year */}
               <label className="relative hidden items-center sm:flex" title="Selected academic year">
                 <span className="sr-only">Academic year</span>
@@ -387,7 +406,7 @@ export default function Shell() {
                             navigate('/settings');
                           }}
                         >
-                          <Settings size={15} className="text-muted" /> Application settings
+                          <Settings size={15} className="text-muted" /> {t('Application settings')}
                         </button>
                         <button
                           type="button"
@@ -398,7 +417,7 @@ export default function Shell() {
                             navigate('/design-system');
                           }}
                         >
-                          <CircleHelp size={15} className="text-muted" /> Design system
+                          <CircleHelp size={15} className="text-muted" /> {t('Design system')}
                         </button>
                       </div>
                       <div className="border-t border-stone/60 p-1.5">
@@ -438,7 +457,7 @@ export default function Shell() {
                           }}
                           className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-[12.5px] font-semibold text-burgundy hover:bg-burgundy/[0.06]"
                         >
-                          <LogOut size={15} /> Sign out
+                          <LogOut size={15} /> {t('Sign out')}
                         </button>
                       </div>
                     </div>

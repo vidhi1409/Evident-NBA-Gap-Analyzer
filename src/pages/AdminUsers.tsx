@@ -29,10 +29,11 @@ import type { Role, User } from '../types';
 const ROLE_OPTIONS: { value: Role; label: string; hint: string }[] = [
   { value: 'coordinator', label: 'Accreditation Coordinator', hint: 'Full operational workflow: upload, review, conflicts, gaps, simulator, SAR, reports and audit.' },
   { value: 'hod', label: 'Department Head', hint: 'Department-scoped workspace: upload and monitor own-department evidence, gaps and progress.' },
-  { value: 'admin', label: 'Administrator', hint: 'Users, departments, framework configuration, reports and audit. No review, conflict or gap-resolution actions.' },
+  { value: 'admin', label: 'Administrator', hint: 'Users, departments, framework configuration, backup, ERP, reports and audit. No review, conflict or gap-resolution actions.' },
+  { value: 'faculty', label: 'Faculty', hint: 'Department-scoped read access and own assigned tasks: view evidence, upload task evidence, comment and submit tasks.' },
 ];
 
-const ROLE_TONE: Record<Role, 'olive' | 'gold' | 'sage'> = { coordinator: 'olive', hod: 'gold', admin: 'sage' };
+const ROLE_TONE: Record<Role, 'olive' | 'gold' | 'sage'> = { coordinator: 'olive', hod: 'gold', admin: 'sage', faculty: 'sage' };
 
 export default function AdminUsers() {
   const { state, currentUser, addUser, updateUserRole, toggleUserStatus, toast } = useStore();
@@ -46,7 +47,7 @@ export default function AdminUsers() {
   const users = useMemo(
     () =>
       [...state.users].sort((a, b) => {
-        const rank: Record<Role, number> = { coordinator: 0, hod: 1, admin: 2 };
+        const rank: Record<Role, number> = { coordinator: 0, hod: 1, admin: 2, faculty: 3 };
         return rank[a.role] - rank[b.role] || a.name.localeCompare(b.name);
       }),
     [state.users],

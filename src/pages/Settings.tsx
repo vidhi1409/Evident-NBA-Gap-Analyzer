@@ -30,7 +30,8 @@ const ACADEMIC_YEARS = ['2025-26', '2024-25', '2023-24'];
 const ROLE_SCOPE: Record<Role, string> = {
   coordinator: 'Full operational access: upload, classification review, gaps, conflicts, simulator, SAR drafts, reports, mock visit, progress and audit.',
   hod: 'Department-scoped access: upload evidence, monitor own-department gaps and attainment, review progress and milestones. Classification review, conflicts, simulator, SAR, reports, mock visit and admin pages are not available.',
-  admin: 'Administrative access: users, departments, framework configuration, reports, audit trail, evidence library, gaps and progress. Operational review and gap-resolution actions are reserved for the coordinator.',
+  admin: 'Administrative access: users, departments, framework versions, backup & recovery, ERP integration, reports, audit trail, evidence library, gaps and progress. Operational review and gap-resolution actions are reserved for the coordinator.',
+  faculty: 'Department-scoped access: view own-department evidence, work on tasks assigned to you, upload or link evidence for those tasks, track reminders and use Help & support. Classification review, conflicts, simulator and admin pages are not available.',
 };
 
 function ToggleRow({
@@ -87,7 +88,7 @@ export default function Settings() {
   function setPref<K extends keyof AppSettings>(key: K, value: AppSettings[K], label: string) {
     if (key === 'preserveSnapshots' && value === false) return;
     updateSettings({ [key]: value } as Partial<AppSettings>);
-    toast(`${label} updated. The change is saved locally and recorded in the audit trail.`);
+    toast(`${label} updated. The change is saved on the server and recorded in the audit trail.`);
   }
 
   function commitThreshold() {
@@ -96,9 +97,9 @@ export default function Settings() {
     toast(`Review threshold set to ${threshold}%. Suggestions below it now need manual classification.`);
   }
 
-  function confirmReset() {
+  async function confirmReset() {
     setResetOpen(false);
-    resetDemo();
+    await resetDemo();
     toast('Demonstration data restored to seed values. You have been signed out.', 'info');
     navigate('/login');
   }
@@ -108,12 +109,12 @@ export default function Settings() {
       <PageHead
         eyebrow="Administration"
         title="Application settings"
-        description="Manage your demonstration preferences, workspace context, review threshold and preparation deadline. Settings apply to this browser only."
-        actions={<Badge tone="neutral" className="bg-ivory/80">Stored locally · no server sync</Badge>}
+        description="Manage workspace context, review threshold and preparation deadline. Preferences are saved on the Evident server and recorded in the audit trail."
+        actions={<Badge tone="olive" className="bg-ivory/80">Server-backed · audit logged</Badge>}
       />
 
-      <Callout tone="info" title="Prototype preferences">
-        All preferences below are saved in this browser’s demonstration state and records in the audit trail where relevant. They are not organisation-wide policies. Server-side configuration, per-institution deadlines and true OCR engines are pending. Eligibility remains not confirmed.
+      <Callout tone="info" title="Server-backed preferences">
+        Preferences below are saved in the Evident database and recorded in the audit trail where relevant. Language can also be changed from the top bar. Some preferences such as the review threshold are workspace-wide; deadline and eligibility remain demonstration values until the official NBA framework is supplied.
       </Callout>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.75fr)]">
@@ -167,7 +168,7 @@ export default function Settings() {
               />
               <ToggleRow
                 label="Simulate OCR text extraction during processing"
-                description="When on, uploaded images pass through a simulated OCR stage and receive a synthetic extraction preview. When off, new uploads are still classified from file name and category cues, and the processing audit notes that OCR simulation was skipped. No real OCR engine runs."
+                description="When on, image-only uploads are sent to the server OCR adapter (Tesseract) when it is installed. When off, image files are flagged for manual review instead of OCR. If Tesseract is not installed, the pipeline reports a real processing error instead of a fake result."
                 checked={state.settings.ocrEnabled}
                 onChange={(v) => setPref('ocrEnabled', v, 'OCR simulation')}
               />

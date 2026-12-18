@@ -32,8 +32,13 @@ import Audit from './pages/Audit';
 import Framework from './pages/Framework';
 import Settings from './pages/Settings';
 import DesignSystem from './pages/DesignSystem';
+import Tasks from './pages/Tasks';
+import Reminders from './pages/Reminders';
+import Help from './pages/Help';
+import Backup from './pages/Backup';
+import Erp from './pages/Erp';
 
-const ALL: Role[] = ['coordinator', 'hod', 'admin'];
+const ALL: Role[] = ['coordinator', 'hod', 'admin', 'faculty'];
 const COORD: Role[] = ['coordinator'];
 const COORD_HOD: Role[] = ['coordinator', 'hod'];
 const COORD_ADMIN: Role[] = ['coordinator', 'admin'];
@@ -49,7 +54,11 @@ const ACCESS_COPY: Record<string, string> = {
   '/sar': 'The SAR draft assistant is a coordinator-only workspace.',
   '/mock-visit': 'The mock expert visit practice session is available to the Accreditation Coordinator only.',
   '/audit': 'The audit trail is available to the Accreditation Coordinator and Administrator roles.',
-  '/admin': 'Administration pages are available to the Administrator role only.',
+  '/admin/users': 'Administration pages are available to the Administrator role only.',
+  '/admin/departments': 'Administration pages are available to the Administrator role only.',
+  '/admin/framework': 'Framework configuration is available to the Administrator role only.',
+  '/admin/backup': 'Backup and recovery are restricted to the Administrator role.',
+  '/admin/erp': 'ERP integration settings are restricted to the Administrator role.',
 };
 
 function loginRedirect(location: { pathname: string; search: string }) {
@@ -57,8 +66,19 @@ function loginRedirect(location: { pathname: string; search: string }) {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { currentUser } = useStore();
+  const { currentUser, authReady } = useStore();
   const location = useLocation();
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-cream" role="status" aria-live="polite">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="h-8 w-8 animate-spin-slow rounded-full border-2 border-olive-200 border-t-olive-600" aria-hidden="true" />
+          <p className="font-display text-[13px] font-bold text-charcoal">Restoring your workspace…</p>
+          <p className="text-[11.5px] text-muted">Connecting to the Evident API.</p>
+        </div>
+      </div>
+    );
+  }
   if (!currentUser) return loginRedirect(location);
   return <>{children}</>;
 }
@@ -144,6 +164,9 @@ export default function App() {
         <Route index element={<Allow roles={ALL}><Dashboard /></Allow>} />
         <Route path="departments" element={<Allow roles={ALL}><Departments /></Allow>} />
         <Route path="notifications" element={<Allow roles={ALL}><Notifications /></Allow>} />
+        <Route path="tasks" element={<Allow roles={ALL}><Tasks /></Allow>} />
+        <Route path="reminders" element={<Allow roles={ALL}><Reminders /></Allow>} />
+        <Route path="help" element={<Allow roles={ALL}><Help /></Allow>} />
         <Route path="evidence" element={<Allow roles={ALL}><EvidenceLibrary /></Allow>} />
         <Route path="upload" element={<Allow roles={COORD_HOD}><Upload /></Allow>} />
         <Route path="queue" element={<Allow roles={COORD_HOD}><Queue /></Allow>} />
@@ -163,6 +186,8 @@ export default function App() {
         <Route path="admin/departments" element={<Allow roles={ADMIN}><AdminDepartments /></Allow>} />
         <Route path="audit" element={<Allow roles={COORD_ADMIN}><Audit /></Allow>} />
         <Route path="admin/framework" element={<Allow roles={ADMIN}><Framework /></Allow>} />
+        <Route path="admin/backup" element={<Allow roles={ADMIN}><Backup /></Allow>} />
+        <Route path="admin/erp" element={<Allow roles={ADMIN}><Erp /></Allow>} />
         <Route path="settings" element={<Allow roles={ALL}><Settings /></Allow>} />
         <Route path="design-system" element={<Allow roles={ALL}><DesignSystem /></Allow>} />
         <Route path="*" element={<NotFound />} />

@@ -29,6 +29,9 @@ def all_settings(db: Session) -> dict:
 
 
 def next_audit_id(db: Session) -> str:
+    # Audit rows are written by API requests and background workers at the same time.
+    # A plain max+1 collides under concurrency, so add a short random suffix.
+    import uuid
     try:
         db.flush()  # make pending audit rows visible to the query (sessions do not autoflush)
     except Exception:
@@ -39,7 +42,7 @@ def next_audit_id(db: Session) -> str:
         m = re.search(r"(\d+)", i or "")
         if m and i.startswith("A-"):
             mx = max(mx, int(m.group(1)))
-    return f"A-{mx + 1}"
+    return f"A-{mx + 1}-{uuid.uuid4().hex[:4].upper()}"
 
 
 def log_audit(

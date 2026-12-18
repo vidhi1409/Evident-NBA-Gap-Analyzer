@@ -1,4 +1,4 @@
-export type Role = 'coordinator' | 'hod' | 'admin';
+export type Role = 'coordinator' | 'hod' | 'admin' | 'faculty';
 
 export type CriterionId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'C9';
 export type ProgramCriterionId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7';
@@ -8,7 +8,28 @@ export type EvidenceStatus =
   | 'review'
   | 'processing'
   | 'rejected'
-  | 'archived';
+  | 'archived'
+  | 'failed';
+
+export type QualityStatus = 'pending' | 'passed' | 'needs_attention' | 'failed';
+
+export type ProcessingStatus =
+  | 'uploading'
+  | 'queued'
+  | 'extracting'
+  | 'ocr'
+  | 'quality_check'
+  | 'classifying'
+  | 'needs_review'
+  | 'processed'
+  | 'failed';
+
+export interface QualityIssue {
+  code: string;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  message: string;
+  recommendation: string;
+}
 
 export type EvidenceFileType = 'pdf' | 'xlsx' | 'docx' | 'image' | 'csv';
 export type Priority = 'critical' | 'high' | 'medium' | 'low';
@@ -94,6 +115,18 @@ export interface EvidenceDoc {
   uploadSource?: 'web' | 'camera';
   extractionNote?: string;
   isDemoSeed?: boolean;
+  confidenceKind?: string;
+  processingStatus?: ProcessingStatus | string;
+  processingError?: string | null;
+  qualityStatus?: QualityStatus | string;
+  qualityIssues?: QualityIssue[];
+  classification?: Record<string, unknown>;
+  extractedMeta?: Record<string, unknown>;
+  hasFile?: boolean;
+  expiryDate?: string | null;
+  replacesDocId?: string | null;
+  storageKey?: string | null;
+  sha256?: string | null;
 }
 
 export interface GapHistoryEntry {
@@ -192,8 +225,17 @@ export interface FrameworkVersion {
   label: string;
   sarVersion: string;
   effectiveCycle: string;
-  status: 'provisional' | 'approved' | 'draft';
+  status: 'provisional' | 'approved' | 'draft' | 'archived' | 'pending_approval';
+  rawStatus?: string;
   createdAt: string;
+  createdBy?: string;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  effectiveDate?: string | null;
+  sourceReference?: string;
+  publicationInfo?: string;
+  documentName?: string | null;
+  isDemoConfiguration?: boolean;
   notes: string;
   totalMarks: number;
 }
@@ -212,6 +254,14 @@ export interface AppSettings {
   ocrEnabled: boolean;
   notifyOnGap: boolean;
   preserveSnapshots: boolean;
+  reminderScheduleMinutes?: number;
+  reminderLeadDays?: number;
+  emailReminders?: boolean;
+  backupRetentionDays?: number;
+  backupIntervalHours?: number;
+  backupAutoEnabled?: boolean;
+  activeFrameworkId?: string;
+  language?: string;
 }
 
 export interface AppState {

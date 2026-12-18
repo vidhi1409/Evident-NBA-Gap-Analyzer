@@ -86,10 +86,10 @@ This synthetic supporting extract contains the table structure and section headi
 
 File: ${doc.fileName}
 Detected structure: ${doc.pages} page(s) · ${doc.fileType === 'xlsx' ? '3 worksheets' : doc.fileType === 'image' ? 'scanned image' : 'headings and tables'}
-Extraction mode: ${doc.extractionNote ?? 'Text extraction simulated for prototype'}
+Extraction mode: ${doc.extractionNote ?? (doc.isDemoSeed ? 'Seed demonstration record — no file was processed' : 'Pending extraction')}
 Suggested sub-item: ${doc.subItem}
-Demonstration similarity: ${doc.confidence}% (not a calibrated probability)
-Policy: AI suggestions never count as verified evidence until a coordinator acts.`;
+Rule-based match score: ${doc.confidence}% (keyword baseline; not a calibrated model probability)
+Policy: Automatic suggestions never count as verified evidence until a coordinator acts.`;
   return [
     { label: doc.fileType === 'xlsx' ? 'Summary sheet' : 'Extracted text', text: doc.excerpt, highlight: true },
     { label: doc.fileType === 'xlsx' ? 'CO_Attainment worksheet' : 'Supporting page', text: second, highlight: false },
@@ -218,7 +218,7 @@ export default function Classification() {
       <PageHead
         eyebrow="Evidence management"
         title="Classification review"
-        description="Compare the extracted document context with the simulated criterion suggestion. Nothing counts as verified until you decide."
+        description="Compare the extracted document context with the rule-based criterion suggestion. Nothing counts as verified until you decide."
         actions={<Badge tone="gold" dot className="bg-ivory/80">Human decision required</Badge>}
       />
 
@@ -302,12 +302,12 @@ export default function Classification() {
                   <div className="flex min-w-0 items-start gap-3">
                     <FileTypeIcon type={selected.fileType} size="md" />
                     <div className="min-w-0">
-                      <p className="eyebrow">Source document · simulated preview</p>
+                      <p className="eyebrow">Source document · extracted context</p>
                       <h2 id="class-preview-title" className="mt-1 font-display text-[16px] font-extrabold leading-snug tracking-[-0.02em] text-charcoal sm:text-[18px]">{selected.title}</h2>
                       <p className="mt-1 break-all text-[11px] text-muted">{selected.fileName} · {selected.pages} pages · uploaded by {selected.uploadedBy} on {fmtDateTime(selected.uploadedAt).split(',')[0]}</p>
                     </div>
                   </div>
-                  <Badge tone="neutral">Demonstration preview</Badge>
+                  <Badge tone="neutral">Reviewer context</Badge>
                 </div>
 
                 <div className="border-b border-stone/60 px-4 py-3 sm:px-5">
@@ -404,7 +404,7 @@ export default function Classification() {
                   <div className="rounded-[16px] border border-olive-100 bg-olive-50/65 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="eyebrow text-olive-700">Suggested classification (simulated)</p>
+                        <p className="eyebrow text-olive-700">Suggested classification (rule-based baseline)</p>
                         <div className="mt-2 flex items-center gap-2.5">
                           <span className="flex h-10 w-11 shrink-0 items-center justify-center rounded-[12px] bg-olive-600 font-display text-[15px] font-extrabold text-ivory">{selected.criterionId}</span>
                           <div className="min-w-0">
@@ -415,14 +415,14 @@ export default function Classification() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em] text-olive-800 tabular">{selected.confidence}%</p>
-                        <p className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">similarity</p>
+                        <p className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">match score</p>
                       </div>
                     </div>
                     <div className="mt-3">
-                      <ProgressBar value={selected.confidence} tone={low ? 'terra' : 'olive'} label={`Demonstration similarity ${selected.confidence} percent`} />
+                      <ProgressBar value={selected.confidence} tone={low ? 'terra' : 'olive'} label={`Rule-based match score ${selected.confidence} percent`} />
                       <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted">
                         <span>Threshold {threshold}%</span>
-                        <span className="font-semibold">Demonstration score · not a calibrated probability</span>
+                        <span className="font-semibold">Keyword baseline · not a calibrated AI probability</span>
                       </div>
                     </div>
                     <div className="mt-3 rounded-[12px] bg-ivory/80 px-3 py-2.5">

@@ -1,399 +1,287 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
-  Check,
+  CheckCircle2,
   Clock,
-  FileCheck2,
   FileText,
-  Link2,
   Loader2,
+  RotateCcw,
   ScanSearch,
   ShieldCheck,
-  Sparkles,
-  UploadCloud,
+  XCircle,
 } from 'lucide-react';
 import { Badge, Btn, Callout, DocStatusBadge, EmptyState, FileTypeIcon, PageHead, Segmented } from '../components/ui';
-import { CRITERION_MAP } from '../data/seed';
+import { api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cn, fmtDateTime, fmtRelative } from '../lib/utils';
 import type { EvidenceDoc } from '../types';
 
-type StageState = 'done' | 'current' | 'upcoming' | 'skipped';
+const STEPS: { key: string; label: string }[] = [
+  { key: 'queued', label: 'Queued' },
+  { key: 'extracting', label: 'Extracting text' },
+  { key: 'ocr', label: 'OCR (images / scanned)' },
+  { key: 'quality_check', label: 'Quality checks' },
+  { key: 'classifying', label: 'Rule-based classification' },
+  { key: 'needs_review', label: 'Human review' },
+];
 
-function stageStates(doc: EvidenceDoc): { key: string; label: string; desc: string; state: StageState }[] {
-  const isImage = doc.fileType === 'image';
-  const verified = doc.status === 'verified';
-  const review = doc.status === 'review';
-  const processing = doc.status === 'processing';
-  const rejectedOrArchived = doc.status === 'rejected' || doc.status === 'archived';
-  const stage = doc.processingStage ?? 4;
-  const doneThrough = verified || review || rejectedOrArchived ? 5 : Math.min(5, stage + 1);
-
-  const defs = [
-    { key: 'uploaded', label: 'Uploaded', desc: 'File received and stored locally for this prototype.' },
-    { key: 'validation', label: 'File validation', desc: 'Format, size and empty-file checks completed.' },
-    { key: 'extract', label: 'Text extraction', desc: isImage ? 'Not available for a raw image; handed to the OCR stage.' : 'Simulated text extraction from the document structure.' },
-    { key: 'ocr', label: 'OCR where needed', desc: isImage ? 'Simulated OCR from the captured image. No real recognition ran.' : 'Not required — the source is a digital document.' },
-    { key: 'classify', label: 'AI classification (simulated)', desc: `Demonstration similarity ${doc.confidence}% for ${doc.criterionId} — ${doc.subItem}.` },
-    { key: 'human', label: 'Human review', desc: rejectedOrArchived ? 'Reviewer decision recorded. The record is not counted as evidence.' : verified ? `Reviewed and verified by ${doc.reviewer ?? 'a coordinator'}.` : review ? 'Waiting for a coordinator to accept, correct or reject the suggestion.' : 'Starts after classification completes. AI suggestions never auto-verify.' },
-    { key: 'verified', label: 'Verified evidence', desc: rejectedOrArchived ? 'Not applicable — this record is not verified.' : verified ? 'Counts toward evidence records and readiness; the audit trail is updated.' : 'Counts as verified only after human approval.' },
-    { key: 'gap', label: 'Gap analysis updated', desc: verified ? (doc.supportsGapId ? 'Linked gap can now be reviewed and resolved from Gap analysis.' : 'Evidence recorded. Any matching gap can now use this verified record.') : 'Runs after evidence is verified.' },
-  ];
-
-  return defs.map((d, i) => {
-    let state: StageState;
-    if (i === 3 && !isImage) {
-      state = doneThrough >= 4 ? 'skipped' : 'upcoming';
-    } else if (i < doneThrough) {
-      state = 'done';
-    } else if (i === doneThrough) {
-      state = processing || review ? 'current' : 'current';
-    } else {
-      state = 'upcoming';
-    }
-    if (i === 0 || i === 1 || i === 2 || i === 4) {
-      if (i === 2 && isImage) state = doneThrough >= 3 ? 'done' : i === doneThrough ? 'current' : 'upcoming';
-      if (i === 4) state = doneThrough >= 5 ? 'done' : i === doneThrough ? 'current' : 'upcoming';
-    }
-    if (verified) state = 'done';
-    if (rejectedOrArchived) {
-      if (i <= 5) state = 'done';
-      else state = 'upcoming';
-    }
-    return { ...d, state };
-  });
+function stepIndex(doc: EvidenceDoc): number {
+  if (doc.status === 'verified' || doc.status === 'rejected' || doc.status === 'archived') return STEPS.length;
+  const map: Record<string, number> = {
+    uploading: 0, queued: 0, extracting: 1, ocr: 2, quality_check: 3, classifying: 4, needs_review: 5, processed: 5, failed: 1,
+  };
+  return map[doc.processingStatus ?? 'queued'] ?? 0;
 }
 
-const PIPE_STAGES = ['Uploaded', 'Validation', 'Extraction', 'OCR', 'Classification', 'Human review', 'Verified'];
-
 export default function Queue() {
-  const { state, currentUser } = useStore();
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { state, currentUser, refresh, toast } = useStore();
   const user = currentUser!;
   const isHod = user.role === 'hod';
-  const [tab, setTab] = useState<'active' | 'completed' | 'all'>('active');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState<'active' | 'verified' | 'all'>('active');
+  const [busyId, setBusyId] = useState('');
+  const [detailId, setDetailId] = useState<string | null>(searchParams.get('doc'));
 
   const scopeDocs = useMemo(
     () => state.docs.filter((d) => (isHod ? d.departmentId === user.departmentId : true)),
     [state.docs, isHod, user.departmentId],
   );
 
-  const activeDocs = scopeDocs.filter((d) => d.status === 'processing' || d.status === 'review');
-  const completedDocs = scopeDocs.filter((d) => d.status === 'verified');
+  const active = scopeDocs.filter((d) => d.status === 'processing' || d.status === 'review' || d.status === 'failed');
+  const verified = scopeDocs.filter((d) => d.status === 'verified');
   const visible = useMemo(() => {
-    const list = tab === 'active' ? activeDocs : tab === 'completed' ? completedDocs : scopeDocs;
-    return [...list].sort((a, b) => {
-      const rank = (d: EvidenceDoc) => (d.status === 'processing' ? 0 : d.status === 'review' ? 1 : d.status === 'verified' ? 2 : 3);
-      return rank(a) - rank(b) || b.uploadedAt.localeCompare(a.uploadedAt);
-    });
-  }, [tab, activeDocs, completedDocs, scopeDocs]);
+    const list = tab === 'active' ? active : tab === 'verified' ? verified : scopeDocs;
+    const rank = (d: EvidenceDoc) => (d.status === 'processing' ? 0 : d.status === 'failed' ? 1 : d.status === 'review' ? 2 : d.status === 'verified' ? 3 : 4);
+    return [...list].sort((a, b) => rank(a) - rank(b) || b.uploadedAt.localeCompare(a.uploadedAt));
+  }, [tab, active, verified, scopeDocs]);
 
-  const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('doc'));
+  const selected = visible.find((d) => d.id === detailId) ?? visible.find((d) => d.id === searchParams.get('doc')) ?? visible[0] ?? null;
 
+  // Keep polling while any document is still processing
   useEffect(() => {
-    if (selectedId && visible.some((d) => d.id === selectedId)) return;
-    const fromUrl = searchParams.get('doc');
-    if (fromUrl && visible.some((d) => d.id === fromUrl)) {
-      setSelectedId(fromUrl);
-      return;
-    }
-    setSelectedId(visible[0]?.id ?? null);
-  }, [visible, selectedId, searchParams]);
+    if (!active.some((d) => d.status === 'processing')) return;
+    const t = window.setInterval(() => void refresh(), 2500);
+    return () => window.clearInterval(t);
+  }, [active, refresh]);
 
-  const selected = visible.find((d) => d.id === selectedId) ?? null;
-  const processingCount = activeDocs.filter((d) => d.status === 'processing').length;
-  const reviewCount = activeDocs.filter((d) => d.status === 'review').length;
-  const lowCount = activeDocs.filter((d) => d.confidence < state.settings.lowConfidenceThreshold).length;
-
-  function select(id: string) {
-    setSelectedId(id);
+  function openDoc(id: string | null) {
+    setDetailId(id);
     const next = new URLSearchParams(searchParams);
-    next.set('doc', id);
+    if (id) next.set('doc', id);
+    else next.delete('doc');
     setSearchParams(next, { replace: true });
   }
 
-  function switchTab(next: 'active' | 'completed' | 'all') {
-    setTab(next);
-    setSelectedId(null);
-    const params = new URLSearchParams(searchParams);
-    params.delete('doc');
-    setSearchParams(params, { replace: true });
+  async function retry(doc: EvidenceDoc) {
+    setBusyId(doc.id);
+    try {
+      await api(`/api/evidence/${doc.id}/retry`, { method: 'POST' });
+      toast('Document queued for reprocessing.');
+      await refresh();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusyId('');
+    }
   }
 
-  const stages = selected ? stageStates(selected) : [];
-  const selectedLogs = selected
-    ? state.audit.filter((a) => a.recordLabel === selected.fileName || a.details.includes(selected.fileName) || a.details.includes(selected.id)).slice(0, 5)
-    : [];
+  async function reprocess(doc: EvidenceDoc) {
+    setBusyId(doc.id);
+    try {
+      await api(`/api/evidence/${doc.id}/quality/reprocess`, { method: 'POST' });
+      toast('Extraction and quality checks re-queued.');
+      await refresh();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  const processingCount = active.filter((d) => d.status === 'processing').length;
+  const reviewCount = active.filter((d) => d.status === 'review').length;
+  const failedCount = active.filter((d) => d.status === 'failed').length;
 
   return (
     <div className="space-y-5">
       <PageHead
         eyebrow="Evidence management"
         title="Processing queue"
-        description="Watch each uploaded document move from receipt to verified evidence. Processing is a deterministic demonstration simulation, not live OCR or AI."
-        actions={
-          user.role !== 'admin' ? (
-            <Btn variant="primary" icon={UploadCloud} onClick={() => navigate('/upload')}>Upload evidence</Btn>
-          ) : undefined
-        }
+        description="Live status of uploaded documents from the server pipeline: extraction, OCR where needed, quality checks, rule-based classification and human review."
+        actions={<Badge tone={processingCount ? 'olive' : 'neutral'} className="bg-ivory/80">{processingCount} processing · {reviewCount} awaiting review · {failedCount} failed</Badge>}
       />
 
-      <Callout tone="info" title="How this queue works in the prototype">
-        Each stage below is simulated with fixed timings. A document waits at <strong className="font-semibold">Human review</strong> until a coordinator acts. Low-similarity results remain in the manual queue and can never be accepted as-is.
+      <Callout tone="info" title="This queue is real">
+        Status values come from background jobs stored in the database. Extraction uses PyMuPDF, python-docx, openpyxl and pypdf. OCR uses Tesseract only when it is installed; if Tesseract is missing, image documents are marked with a real failure or review flag instead of a simulated result. Classification is a transparent keyword baseline and a match score — not a calibrated AI probability.
       </Callout>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: 'In processing now', value: processingCount, sub: processingCount ? 'Simulation running' : 'Queue is clear', icon: Loader2, cls: 'bg-[#EEF2E6] border-olive-100 text-olive-900', spin: processingCount > 0 },
-          { label: 'Awaiting human review', value: reviewCount, sub: `${lowCount} below similarity threshold`, icon: Clock, cls: 'bg-[#F6EEDD] border-gold-light text-[#6d5324]', spin: false },
-          { label: 'Verified in scope', value: tab === 'all' ? scopeDocs.filter((d) => d.status === 'verified').length : completedDocs.length, sub: 'Counted as verified evidence', icon: ShieldCheck, cls: 'bg-[#E8EEDD] border-olive-100 text-forest', spin: false },
-          { label: 'Rejected or archived', value: scopeDocs.filter((d) => d.status === 'rejected' || d.status === 'archived').length, sub: 'Not counted in readiness', icon: FileText, cls: 'bg-ivory border-stone/70 text-charcoal', spin: false },
-        ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
-              <s.icon size={17} strokeWidth={1.9} className={s.spin ? 'animate-spin-slow' : undefined} aria-hidden="true" />
-            </div>
-            <p className="mt-2.5 font-display text-[28px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
-            <p className="mt-1.5 text-[11px] opacity-65">{s.sub}</p>
-          </div>
-        ))}
-      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented
-          label="Queue filter"
+          label="Queue view"
           value={tab}
-          onChange={switchTab}
+          onChange={(v) => setTab(v)}
           options={[
-            { value: 'active', label: 'Active queue', count: activeDocs.length },
-            { value: 'completed', label: 'Verified', count: completedDocs.length },
-            { value: 'all', label: 'All records', count: scopeDocs.length },
+            { value: 'active', label: `Active (${active.length})` },
+            { value: 'verified', label: `Verified (${verified.length})` },
+            { value: 'all', label: `All documents (${scopeDocs.length})` },
           ]}
         />
-        <p className="text-[11.5px] text-muted">Showing {isHod ? 'your department' : 'all departments'} · newest first</p>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/upload" className="btn btn-primary btn-sm">Upload evidence</Link>
+          <Link to="/classification" className="btn btn-secondary btn-sm">Classification review</Link>
+        </div>
       </div>
 
-      {visible.length === 0 ? (
-        <div className="card">
-          <EmptyState
-            icon={tab === 'active' ? FileCheck2 : FileText}
-            title={tab === 'active' ? 'Nothing is waiting in the queue' : tab === 'completed' ? 'No verified records in this view yet' : 'No evidence records in this view'}
-            description={tab === 'active' ? 'New uploads and corrected files will appear here automatically. You can upload a synthetic evidence file to watch the pipeline run.' : 'Switch to another tab or upload a new document to begin processing.'}
-            action={
-              user.role !== 'admin' ? (
-                <Btn variant="primary" icon={UploadCloud} onClick={() => navigate('/upload')}>Upload evidence</Btn>
-              ) : undefined
-            }
-          />
-        </div>
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(300px,0.76fr)_minmax(0,1.24fr)]">
-          {/* List */}
-          <section className="card min-w-0 overflow-hidden" aria-label="Queue documents">
-            <div className="border-b border-stone/60 bg-cream/45 px-4 py-3">
-              <p className="eyebrow">Documents</p>
-              <p className="mt-0.5 text-[11.5px] text-muted">{visible.length} {visible.length === 1 ? 'record' : 'records'} in this view</p>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
+        <section className="card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-stone/60 px-4 py-3">
+            <h2 className="font-display text-[13px] font-extrabold text-charcoal">{visible.length} document{visible.length === 1 ? '' : 's'}</h2>
+            <button type="button" className="link inline-flex items-center gap-1 text-[11.5px]" onClick={() => void refresh()}>
+              <RotateCcw size={12} /> Refresh
+            </button>
+          </div>
+          {visible.length === 0 ? (
+            <div className="p-6">
+              <EmptyState icon={FileText} title="Nothing in this view" description="Upload evidence to see it move through extraction, quality checks, classification and review." />
             </div>
-            <ul className="max-h-[70vh] divide-y divide-stone/50 overflow-y-auto p-2">
-              {visible.map((d) => {
-                const active = d.id === selectedId;
+          ) : (
+            <ul className="max-h-[720px] divide-y divide-stone/55 overflow-y-auto">
+              {visible.map((doc) => {
+                const activeSel = selected?.id === doc.id;
                 return (
-                  <li key={d.id}>
+                  <li key={doc.id}>
                     <button
                       type="button"
-                      onClick={() => select(d.id)}
-                      aria-current={active ? 'true' : undefined}
-                      className={cn(
-                        'flex w-full items-start gap-3 rounded-[13px] px-2.5 py-3 text-left transition-colors',
-                        active ? 'bg-olive-50 ring-1 ring-inset ring-olive-200' : 'hover:bg-cream/70',
-                      )}
+                      onClick={() => openDoc(doc.id)}
+                      className={cn('flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-olive-50/50', activeSel && 'bg-olive-50/70')}
                     >
-                      <FileTypeIcon type={d.fileType} size="sm" />
+                      <FileTypeIcon type={doc.fileType} size="md" />
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-start justify-between gap-2">
-                          <span className="line-clamp-2 text-[12.5px] font-semibold leading-snug text-charcoal">{d.title}</span>
-                          {d.status === 'processing' ? (
-                            <Loader2 size={14} className="mt-0.5 shrink-0 animate-spin-slow text-olive-600" aria-label="Processing" />
-                          ) : d.status === 'review' ? (
-                            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-gold" aria-label="Awaiting review" />
-                          ) : null}
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate font-display text-[12.5px] font-bold text-charcoal">{doc.title}</span>
+                          <DocStatusBadge status={doc.status} small />
                         </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-muted">
-                          <span className="font-bold text-olive-700">{d.criterionId}</span>
-                          <span>·</span>
-                          <span>{d.departmentId === 'INST' ? 'Institution' : d.departmentId}</span>
-                          <span>·</span>
-                          <span>{fmtRelative(d.uploadedAt)}</span>
-                        </span>
-                        <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <DocStatusBadge status={d.status} small />
-                          {d.confidence < state.settings.lowConfidenceThreshold && d.status === 'review' && (
-                            <span className="chip chip-danger px-2 py-0.5 text-[10px]">Low similarity</span>
+                        <span className="mt-0.5 block truncate text-[11px] text-muted">{doc.fileName} · {doc.departmentId} · v{doc.version} · {fmtRelative(doc.uploadedAt)}</span>
+                        <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                          {doc.status === 'processing' && (
+                            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-olive-700">
+                              <Loader2 size={11} className="animate-spin" /> {STEPS[stepIndex(doc)]?.label ?? doc.processingStatus}
+                            </span>
                           )}
-                          {d.supportsGapId && d.status !== 'archived' && (
-                            <span className="chip chip-gold px-2 py-0.5 text-[10px]">Linked {d.supportsGapId}</span>
+                          {doc.status === 'review' && doc.qualityStatus === 'needs_attention' && (
+                            <Badge tone="gold">Quality: {doc.qualityIssues?.length ?? 0} issue{(doc.qualityIssues?.length ?? 0) === 1 ? '' : 's'}</Badge>
                           )}
+                          {doc.isDemoSeed && <Badge tone="neutral">Seed record (no stored file)</Badge>}
                         </span>
                       </span>
+                      <ArrowRight size={14} className="mt-1 shrink-0 text-muted" aria-hidden="true" />
                     </button>
                   </li>
                 );
               })}
             </ul>
-          </section>
+          )}
+        </section>
 
-          {/* Pipeline detail */}
-          {selected && (
-            <section className="card min-w-0 overflow-hidden" aria-labelledby="pipeline-title">
-              <div className="border-b border-stone/60 bg-cream/45 px-5 py-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <FileTypeIcon type={selected.fileType} size="md" />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <DocStatusBadge status={selected.status} small />
-                        <Badge tone="olive">{selected.criterionId} · {CRITERION_MAP[selected.criterionId].shortName}</Badge>
-                        {selected.confidence < state.settings.lowConfidenceThreshold && selected.status === 'review' && <Badge tone="danger" dot>Manual classification</Badge>}
-                      </div>
-                      <h2 id="pipeline-title" className="mt-1.5 font-display text-[16px] font-extrabold leading-snug tracking-[-0.02em] text-charcoal">{selected.title}</h2>
-                      <p className="mt-0.5 truncate text-[11px] text-muted">{selected.fileName} · uploaded {fmtDateTime(selected.uploadedAt)} by {selected.uploadedBy}</p>
-                    </div>
+        <section className="card p-5">
+          {!selected ? (
+            <EmptyState icon={ScanSearch} title="Select a document" description="Choose a document to see its real processing status, quality checks and errors." />
+          ) : (
+            <div>
+              <div className="flex items-start gap-3">
+                <FileTypeIcon type={selected.fileType} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-display text-[15px] font-extrabold leading-snug text-charcoal">{selected.title}</h2>
+                  <p className="mt-0.5 truncate text-[11px] text-muted">{selected.fileName}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <DocStatusBadge status={selected.status} small />
+                    <Badge tone="neutral">{selected.departmentId}</Badge>
+                    <Badge tone="neutral">v{selected.version}</Badge>
+                    {selected.hasFile ? <Badge tone="sage">Stored file</Badge> : <Badge tone="neutral">No stored file</Badge>}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {user.role === 'coordinator' && selected.status === 'review' && (
-                      <Btn variant="primary" size="sm" icon={ScanSearch} onClick={() => navigate(`/classification?doc=${selected.id}`)}>Open review</Btn>
-                    )}
-                    <Btn variant="secondary" size="sm" iconRight={ArrowRight} onClick={() => navigate(`/evidence?doc=${selected.id}`)}>Evidence record</Btn>
-                  </div>
-                </div>
-
-                {/* Compact stage strip */}
-                <div className="mt-4 flex items-center gap-1 overflow-x-auto pb-0.5" aria-label="Processing stages overview">
-                  {PIPE_STAGES.map((label, i) => {
-                    const s = stages[Math.min(i, stages.length - 1)];
-                    const stateFor = i === 3 && !s ? 'upcoming' : stages[i]?.state;
-                    const ocrSkipped = i === 3 && selected.fileType !== 'image' && stateFor === 'skipped';
-                    const done = stateFor === 'done';
-                    const current = stateFor === 'current';
-                    return (
-                      <span key={label} className="flex shrink-0 items-center gap-1">
-                        <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold', done ? 'bg-olive-600 text-ivory' : ocrSkipped ? 'bg-linen text-muted' : current ? 'bg-gold-light text-[#6d5324] ring-1 ring-gold/40' : 'bg-linen/70 text-muted/70')}>
-                          {done ? <Check size={10} strokeWidth={3} /> : current ? <span className="h-1.5 w-1.5 rounded-full bg-gold animate-soft-pulse" /> : ocrSkipped ? <span className="text-[9px]">—</span> : null}
-                          {label}
-                        </span>
-                        {i < PIPE_STAGES.length - 1 && <span className={cn('h-px w-2.5', done ? 'bg-olive-400' : 'bg-stone')} aria-hidden="true" />}
-                      </span>
-                    );
-                  })}
                 </div>
               </div>
 
-              {selected.status === 'review' && selected.confidence < state.settings.lowConfidenceThreshold && (
-                <div className="mx-5 mt-4">
-                  <Callout tone="warning" title="Low similarity — manual classification required">
-                    The demonstration similarity is {selected.confidence}%, below the {state.settings.lowConfidenceThreshold}% review threshold. This record stays in the manual queue. A coordinator must choose a criterion manually; “Accept suggestion” is disabled.
-                  </Callout>
+              <dl className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
+                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Uploaded</dt><dd className="mt-0.5 font-semibold text-charcoal">{fmtDateTime(selected.uploadedAt)}</dd></div>
+                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Uploaded by</dt><dd className="mt-0.5 truncate font-semibold text-charcoal">{selected.uploadedBy}</dd></div>
+                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Processing status</dt><dd className="mt-0.5 font-semibold text-charcoal">{selected.processingStatus ?? '—'}</dd></div>
+                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Quality status</dt><dd className="mt-0.5 font-semibold text-charcoal">{selected.qualityStatus ?? 'pending'}</dd></div>
+              </dl>
+
+              {selected.status === 'failed' && (
+                <div role="alert" className="mt-3 rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[11.5px] leading-relaxed text-wine">
+                  <p className="flex items-start gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0" /><span>{selected.processingError || 'Processing failed. Check the server logs.'}</span></p>
+                  {selected.hasFile && (
+                    <div className="mt-2">
+                      <Btn variant="secondary" size="sm" icon={RotateCcw} onClick={() => void retry(selected)} disabled={busyId === selected.id}>Retry processing</Btn>
+                    </div>
+                  )}
                 </div>
               )}
-              {selected.status === 'processing' && (
-                <div className="mx-5 mt-4">
-                  <Callout tone="info" title="Simulation in progress">
-                    The deterministic pipeline is stepping through the stages now. You can stay on this page — the queue updates automatically.
-                  </Callout>
+              {selected.status === 'review' && selected.processingError && (
+                <div className="mt-3 rounded-[12px] border border-gold/40 bg-gold-light/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-[#6d5324]">
+                  {selected.processingError}
                 </div>
               )}
 
-              <div className="grid gap-5 p-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(230px,0.7fr)]">
-                <ol className="relative">
-                  {stages.map((s, i) => {
-                    const done = s.state === 'done';
-                    const current = s.state === 'current';
-                    const skipped = s.state === 'skipped';
+              <div className="mt-4">
+                <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Pipeline</h3>
+                <ol className="mt-2 space-y-1.5">
+                  {STEPS.map((s, idx) => {
+                    const current = stepIndex(selected);
+                    const failed = selected.status === 'failed';
+                    const done = idx < current || selected.status === 'verified';
+                    const isCur = idx === current && selected.status === 'processing';
                     return (
-                      <li key={s.key} className="relative flex gap-3.5 pb-5 last:pb-0">
-                        {i < stages.length - 1 && (
-                          <span className={cn('absolute left-[13px] top-[28px] h-[calc(100%-24px)] w-px', done ? 'bg-olive-400/70' : 'bg-stone')} aria-hidden="true" />
-                        )}
-                        <span
-                          className={cn(
-                            'relative z-10 flex h-[27px] w-[27px] shrink-0 items-center justify-center rounded-[9px] text-[10px] font-extrabold',
-                            done ? 'bg-olive-600 text-ivory' : skipped ? 'bg-linen text-muted' : current ? 'bg-gold text-olive-950 shadow-[0_0_0_4px_rgba(186,150,85,0.2)]' : 'border border-stone bg-ivory text-muted',
-                          )}
-                          aria-hidden="true"
-                        >
-                          {done ? <Check size={14} strokeWidth={3} /> : skipped ? '—' : current ? (selected.status === 'processing' && i === 4 ? <Loader2 size={13} className="animate-spin-slow" /> : <span className="h-2 w-2 rounded-full bg-olive-950" />) : i + 1}
-                        </span>
-                        <div className="min-w-0 flex-1 pt-0.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className={cn('font-display text-[13px] font-extrabold', current ? 'text-charcoal' : done ? 'text-charcoal/85' : 'text-muted')}>{s.label}</p>
-                            <span className={cn('text-[9.5px] font-bold uppercase tracking-[0.1em]', done ? 'text-forest' : skipped ? 'text-muted/70' : current ? 'text-gold-dark' : 'text-muted/60')}>
-                              {done ? (s.key === 'ocr' && selected.fileType !== 'image' ? 'Not required' : 'Complete') : skipped ? 'Not required' : current ? (selected.status === 'processing' ? 'Running' : selected.status === 'review' ? 'Waiting' : 'Current') : 'Upcoming'}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{s.desc}</p>
-                        </div>
+                      <li key={s.key} className="flex items-center gap-2 text-[11.5px]">
+                        {done ? <CheckCircle2 size={14} className="shrink-0 text-olive-600" aria-hidden="true" />
+                          : isCur ? <Loader2 size={14} className="shrink-0 animate-spin text-olive-600" aria-hidden="true" />
+                          : failed && idx === current ? <XCircle size={14} className="shrink-0 text-burgundy" aria-hidden="true" />
+                          : <Clock size={14} className="shrink-0 text-muted/50" aria-hidden="true" />}
+                        <span className={cn(done || isCur ? 'font-semibold text-charcoal' : 'text-muted')}>{s.label}</span>
+                        {idx === 2 && selected.fileType !== 'image' && <span className="text-[10px] text-muted">(skipped for digital files)</span>}
                       </li>
                     );
                   })}
                 </ol>
-
-                <aside className="space-y-4">
-                  <div className="rounded-[15px] border border-stone/65 bg-cream/50 p-3.5">
-                    <p className="eyebrow">Suggestion details</p>
-                    <div className="mt-2.5 space-y-2 text-[11.5px]">
-                      <div className="flex items-center justify-between gap-2"><span className="text-muted">Suggested criterion</span><span className="font-display font-extrabold text-olive-800">{selected.criterionId}</span></div>
-                      <div className="flex items-center justify-between gap-2"><span className="text-muted">Similarity score</span><span className="font-display font-extrabold text-charcoal tabular">{selected.confidence}%</span></div>
-                      <div className="flex items-center justify-between gap-2"><span className="text-muted">Version</span><span className="font-semibold text-charcoal">v{selected.version}</span></div>
-                      <div className="flex items-center justify-between gap-2"><span className="text-muted">Source</span><span className="font-semibold text-charcoal">{selected.uploadSource === 'camera' ? 'Camera capture' : 'Web upload'}</span></div>
-                      <div className="border-t border-stone/60 pt-2">
-                        <p className="text-muted">Sub-item</p>
-                        <p className="mt-0.5 font-medium leading-snug text-charcoal">{selected.subItem}</p>
-                      </div>
-                      {selected.supportsGapId && (
-                        <div className="flex items-start gap-1.5 rounded-[10px] bg-gold-light/35 px-2.5 py-2 text-[11px] leading-snug text-[#6d5324]">
-                          <Link2 size={13} className="mt-[2px] shrink-0" /> Linked as replacement evidence for {selected.supportsGapId}. Resolve that gap after this record is verified.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="rounded-[15px] border border-stone/65 bg-cream/50 p-3.5">
-                    <p className="eyebrow">Recent activity</p>
-                    {selectedLogs.length === 0 ? (
-                      <p className="mt-2 text-[11.5px] leading-relaxed text-muted">No audit events yet. Upload and classification events appear here as the pipeline runs.</p>
-                    ) : (
-                      <ul className="mt-2.5 space-y-2.5">
-                        {selectedLogs.map((a) => (
-                          <li key={a.id} className="text-[11px] leading-snug">
-                            <p className="font-semibold text-charcoal">{a.action}</p>
-                            <p className="text-muted">{a.userName} · {fmtDateTime(a.at)}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div className="rounded-[15px] border border-olive-100 bg-olive-50/60 p-3.5">
-                    <p className="flex items-start gap-2 text-[11px] leading-relaxed text-olive-900">
-                      <Sparkles size={13} className="mt-[2px] shrink-0" aria-hidden="true" />
-                      <span>This pipeline is a labelled simulation for the prototype. No external AI provider, OCR engine or institutional document is used.</span>
-                    </p>
-                  </div>
-                </aside>
               </div>
-            </section>
-          )}
-        </div>
-      )}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-muted">
-        <span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} className="text-forest" aria-hidden="true" /> Human review is mandatory before evidence counts as verified.</span>
-        <Link to="/classification" className="link">Open classification review</Link>
-        {processingCount === 0 && reviewCount > 0 && user.role === 'coordinator' && <span>· {reviewCount} records are ready for your review.</span>}
+              {selected.qualityIssues && selected.qualityIssues.length > 0 && (
+                <div className="mt-4">
+                  <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Quality findings ({selected.qualityIssues.length})</h3>
+                  <ul className="mt-2 space-y-1.5">
+                    {selected.qualityIssues.map((q, i) => (
+                      <li key={i} className={cn('rounded-[11px] border px-3 py-2 text-[11px] leading-snug', q.severity === 'critical' || q.severity === 'high' ? 'border-burgundy/20 bg-burgundy/[0.04] text-wine' : 'border-gold/40 bg-gold-light/30 text-[#6d5324]')}>
+                        <span className="font-bold uppercase tracking-wide">{q.severity}</span> · {q.message}
+                        <span className="mt-0.5 block opacity-80">Fix: {q.recommendation}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {selected.status === 'review' && (
+                <div className="mt-4 rounded-[12px] border border-stone/70 bg-cream/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
+                  <p className="flex items-center gap-1.5 font-semibold text-charcoal"><ShieldCheck size={14} className="text-olive-600" /> Suggested: {selected.criterionId} {selected.subItem ? `· ${selected.subItem}` : ''}</p>
+                  <p className="mt-1">Rule-based match score {selected.confidence}% — transparent keyword baseline, not a trained model probability. A coordinator must accept, correct or reject it on the Classification review page.</p>
+                </div>
+              )}
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                {selected.status === 'review' && <Link to="/classification" className="btn btn-primary btn-sm">Open classification review</Link>}
+                {selected.hasFile && !selected.isDemoSeed && (selected.status === 'review' || selected.status === 'failed' || selected.status === 'verified') && (
+                  <Btn variant="secondary" size="sm" icon={RotateCcw} onClick={() => void reprocess(selected)} disabled={busyId === selected.id}>Reprocess extraction & quality</Btn>
+                )}
+                {selected.hasFile && (
+                  <Link to={`/evidence?doc=${selected.id}`} className="btn btn-ghost btn-sm">Open in evidence library</Link>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

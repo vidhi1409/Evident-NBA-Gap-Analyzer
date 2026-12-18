@@ -7,13 +7,16 @@ import '@fontsource/dm-serif-display';
 import './index.css';
 import App from './App';
 import { StoreProvider } from './lib/store';
+import { I18nProvider } from './lib/i18n';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <StoreProvider>
-        <App />
-      </StoreProvider>
+      <I18nProvider>
+        <StoreProvider>
+          <App />
+        </StoreProvider>
+      </I18nProvider>
     </BrowserRouter>
   </StrictMode>,
 );

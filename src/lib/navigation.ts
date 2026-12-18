@@ -4,11 +4,13 @@ import {
   ArchiveRestore,
   BarChart3,
   Bell,
+  BellRing,
   BookOpen,
   Building2,
   Calculator,
   CalendarRange,
   ClipboardCheck,
+  DatabaseBackup,
   FileSearch,
   FileText,
   Flag,
@@ -18,10 +20,13 @@ import {
   History,
   LayoutDashboard,
   Library,
+  LifeBuoy,
   ListChecks,
+  ListTodo,
   MessagesSquare,
   Palette,
   PenLine,
+  Plug,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -31,7 +36,7 @@ import {
 import type { ComponentType } from 'react';
 import type { Role } from '../types';
 
-export type BadgeKey = 'notifications' | 'reviews' | 'gaps' | 'conflicts' | 'queue';
+export type BadgeKey = 'notifications' | 'reviews' | 'gaps' | 'conflicts' | 'queue' | 'reminders';
 
 export interface NavItem {
   to: string;
@@ -47,7 +52,8 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const ALL: Role[] = ['coordinator', 'hod', 'admin'];
+const STAFF: Role[] = ['coordinator', 'hod', 'admin'];
+const ALL: Role[] = ['coordinator', 'hod', 'admin', 'faculty'];
 const COORD: Role[] = ['coordinator'];
 const COORD_HOD: Role[] = ['coordinator', 'hod'];
 const COORD_ADMIN: Role[] = ['coordinator', 'admin'];
@@ -58,8 +64,10 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Workspace',
     items: [
       { to: '/', label: 'Overview', icon: LayoutDashboard, roles: ALL, end: true },
-      { to: '/departments', label: 'Department overview', icon: Building2, roles: ALL },
+      { to: '/departments', label: 'Department overview', icon: Building2, roles: STAFF },
       { to: '/notifications', label: 'Notifications', icon: Bell, roles: ALL, badge: 'notifications' },
+      { to: '/reminders', label: 'Reminders & deadlines', icon: BellRing, roles: ALL, badge: 'reminders' },
+      { to: '/tasks', label: 'Tasks & assignments', icon: ListTodo, roles: ALL },
     ],
   },
   {
@@ -75,18 +83,18 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Accreditation intelligence',
     items: [
-      { to: '/gaps', label: 'Gap analysis', icon: AlertTriangle, roles: ALL, badge: 'gaps' },
-      { to: '/criteria', label: 'NBA criteria', icon: BookOpen, roles: ALL },
-      { to: '/attainment', label: 'Attainment validator', icon: Calculator, roles: ALL },
-      { to: '/recommendations', label: 'AI recommendations', icon: Sparkles, roles: ALL },
+      { to: '/gaps', label: 'Gap analysis', icon: AlertTriangle, roles: STAFF, badge: 'gaps' },
+      { to: '/criteria', label: 'NBA criteria', icon: BookOpen, roles: STAFF },
+      { to: '/attainment', label: 'Attainment validator', icon: Calculator, roles: STAFF },
+      { to: '/recommendations', label: 'AI recommendations', icon: Sparkles, roles: STAFF },
       { to: '/simulator', label: 'Score simulator', icon: Gauge, roles: COORD },
     ],
   },
   {
     label: 'Progress & reporting',
     items: [
-      { to: '/progress', label: 'Preparation progress', icon: Activity, roles: ALL },
-      { to: '/progress/milestones', label: 'Milestone comparisons', icon: CalendarRange, roles: ALL },
+      { to: '/progress', label: 'Preparation progress', icon: Activity, roles: STAFF },
+      { to: '/progress/milestones', label: 'Milestone comparisons', icon: CalendarRange, roles: STAFF },
       { to: '/reports', label: 'Reports & exports', icon: FileText, roles: COORD_ADMIN },
       { to: '/sar', label: 'SAR draft assistant', icon: PenLine, roles: COORD },
       { to: '/mock-visit', label: 'Mock expert visit', icon: MessagesSquare, roles: COORD },
@@ -99,6 +107,9 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/admin/departments', label: 'Department management', icon: FolderCog, roles: ADMIN },
       { to: '/audit', label: 'Audit trail', icon: History, roles: COORD_ADMIN },
       { to: '/admin/framework', label: 'Accreditation framework', icon: SlidersHorizontal, roles: ADMIN },
+      { to: '/admin/backup', label: 'Backup & recovery', icon: DatabaseBackup, roles: ADMIN },
+      { to: '/admin/erp', label: 'ERP integration', icon: Plug, roles: ADMIN },
+      { to: '/help', label: 'Help & support', icon: LifeBuoy, roles: ALL },
       { to: '/settings', label: 'Application settings', icon: Settings, roles: ALL },
       { to: '/design-system', label: 'Design system', icon: Palette, roles: ALL },
     ],
@@ -109,6 +120,8 @@ export const PAGE_TITLES: Record<string, string> = {
   '/': 'Overview',
   '/departments': 'Department overview',
   '/notifications': 'Notifications',
+  '/reminders': 'Reminders & deadlines',
+  '/tasks': 'Tasks & assignments',
   '/evidence': 'Evidence library',
   '/upload': 'Upload evidence',
   '/queue': 'Processing queue',
@@ -128,6 +141,9 @@ export const PAGE_TITLES: Record<string, string> = {
   '/admin/departments': 'Department management',
   '/audit': 'Audit trail',
   '/admin/framework': 'Accreditation framework',
+  '/admin/backup': 'Backup & recovery',
+  '/admin/erp': 'ERP integration',
+  '/help': 'Help & support',
   '/settings': 'Application settings',
   '/design-system': 'Design system',
 };
@@ -147,11 +163,13 @@ export const icons = {
   ArchiveRestore,
   BarChart3,
   Bell,
+  BellRing,
   BookOpen,
   Building2,
   Calculator,
   CalendarRange,
   ClipboardCheck,
+  DatabaseBackup,
   FileSearch,
   FileText,
   Flag,
@@ -161,10 +179,13 @@ export const icons = {
   History,
   LayoutDashboard,
   Library,
+  LifeBuoy,
   ListChecks,
+  ListTodo,
   MessagesSquare,
   Palette,
   PenLine,
+  Plug,
   Settings,
   SlidersHorizontal,
   Sparkles,

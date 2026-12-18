@@ -34,6 +34,12 @@ export function fmtFileSize(sizeKb: number) {
   return `${sizeKb} KB`;
 }
 
+export function fmtBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export function nowIso() {
   return new Date().toISOString();
 }
@@ -62,7 +68,7 @@ export function criterionShort(id: CriterionId) {
 }
 
 export function roleLabel(role: Role) {
-  return { coordinator: 'Accreditation Coordinator', hod: 'Department Head', admin: 'Administrator' }[role];
+  return { coordinator: 'Accreditation Coordinator', hod: 'Department Head', admin: 'Administrator', faculty: 'Faculty' }[role] ?? role;
 }
 
 export const PRIORITY_ORDER: Record<Priority, number> = { critical: 0, high: 1, medium: 2, low: 3 };

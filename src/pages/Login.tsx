@@ -15,12 +15,18 @@ import { BrandLockup, BrandMark } from '../components/Brand';
 import { ReadinessRing } from '../components/Charts';
 import { Avatar, Btn } from '../components/ui';
 import { useStore } from '../lib/store';
-import { cn, roleLabel } from '../lib/utils';
+import { useI18n } from '../lib/i18n';
+import { cn } from '../lib/utils';
 
-const DEMO_ORDER = ['u-coord', 'u-hod', 'u-admin'];
+const DEMO_ACCOUNTS = [
+  { id: 'u-coord', name: 'Ananya Rao', email: 'ananya.rao@demo-polytechnic.edu.in', password: 'evident2026', role: 'coordinator', initials: 'AR', accent: '#BA9655' },
+  { id: 'u-hod', name: 'Rohan Mehta', email: 'rohan.mehta@demo-polytechnic.edu.in', password: 'evident2026', role: 'hod', initials: 'RM', accent: '#556B2F' },
+  { id: 'u-admin', name: 'Meera Iyer', email: 'meera.iyer@demo-polytechnic.edu.in', password: 'evident2026', role: 'admin', initials: 'MI', accent: '#414F2B' },
+] as const;
 
 export default function Login() {
-  const { state, currentUser, authenticate, toast } = useStore();
+  const { currentUser, authenticate, toast } = useStore();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const [selectedId, setSelectedId] = useState('u-coord');
@@ -34,18 +40,18 @@ export default function Login() {
     if (currentUser) navigate('/', { replace: true });
   }, [currentUser, navigate]);
 
-  const demoUsers = DEMO_ORDER.map((id) => state.users.find((u) => u.id === id)).filter(Boolean) as typeof state.users;
+  const demoUsers = DEMO_ACCOUNTS;
 
   function selectDemo(userId: string) {
-    const u = state.users.find((x) => x.id === userId);
+    const u = DEMO_ACCOUNTS.find((x) => x.id === userId);
     if (!u) return;
     setSelectedId(userId);
     setEmail(u.email);
-    setPassword(u.password);
+    setPassword('evident2026');
     setError('');
   }
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setError('');
     if (!email.trim()) {
@@ -61,17 +67,15 @@ export default function Login() {
       return;
     }
     setBusy(true);
-    window.setTimeout(() => {
-      const result = authenticate(email, password);
-      setBusy(false);
-      if (!result.ok) {
-        setError(result.error ?? 'Sign-in failed. Check your details and try again.');
-        return;
-      }
-      toast('Signed in to the demonstration workspace.');
-      const from = (location.state as { from?: string } | null)?.from ?? '/';
-      navigate(from, { replace: true });
-    }, 380);
+    const result = await authenticate(email, password);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error ?? 'Sign-in failed. Check your details and try again.');
+      return;
+    }
+    toast('Signed in to the workspace.');
+    const from = (location.state as { from?: string } | null)?.from ?? '/';
+    navigate(from, { replace: true });
   }
 
   return (
@@ -182,7 +186,7 @@ export default function Login() {
             Sign in to your readiness workspace.
           </h2>
           <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
-            Use a demonstration account below. No real institutional credentials are needed.
+            Use a demonstration account below. No real institutional credentials are needed. <span className="text-charcoal">{t('Sign in')} · {t('Language')}: हिन्दी / मराठी</span>
           </p>
 
           {/* Demo accounts */}
@@ -296,7 +300,7 @@ export default function Login() {
                 </>
               ) : (
                 <>
-                  Sign in as {state.users.find((u) => u.email === email)?.name.split(' ')[0] ?? 'demo user'}
+                  Sign in as {demoUsers.find((u) => u.email === email.trim().toLowerCase())?.name.split(' ')[0] ?? 'demo user'}
                   <ArrowRight size={16} />
                 </>
               )}
