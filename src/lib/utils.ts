@@ -1,0 +1,162 @@
+import type { CriterionId, EvidenceFileType, Gap, GapStatus, Priority, Role } from '../types';
+
+export function cn(...parts: (string | false | null | undefined)[]) {
+  return parts.filter(Boolean).join(' ');
+}
+
+export function fmtDate(iso: string, opts?: Intl.DateTimeFormatOptions) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-IN', opts ?? { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export function fmtDateTime(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+export function fmtRelative(iso: string, now: Date = new Date('2026-12-15T10:30:00+05:30')) {
+  const d = new Date(iso);
+  const diff = now.getTime() - d.getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return fmtDate(iso);
+}
+
+export function fmtFileSize(sizeKb: number) {
+  if (sizeKb >= 1024) return `${(sizeKb / 1024).toFixed(sizeKb >= 10240 ? 0 : 1)} MB`;
+  return `${sizeKb} KB`;
+}
+
+export function nowIso() {
+  return new Date().toISOString();
+}
+
+let idCounter = 100;
+export function uid(prefix: string) {
+  idCounter += 1;
+  return `${prefix}-${Date.now().toString(36)}${idCounter.toString(36)}`;
+}
+
+export function fileTypeFromName(name: string): EvidenceFileType | null {
+  const ext = name.split('.').pop()?.toLowerCase() ?? '';
+  if (ext === 'pdf') return 'pdf';
+  if (['xlsx', 'xls', 'csv'].includes(ext)) return ext === 'csv' ? 'csv' : 'xlsx';
+  if (['docx', 'doc'].includes(ext)) return 'docx';
+  if (['png', 'jpg', 'jpeg', 'webp', 'heic'].includes(ext)) return 'image';
+  return null;
+}
+
+export function fileTypeLabel(t: EvidenceFileType) {
+  return { pdf: 'PDF', xlsx: 'Spreadsheet', docx: 'Document', image: 'Image', csv: 'CSV' }[t];
+}
+
+export function criterionShort(id: CriterionId) {
+  return id;
+}
+
+export function roleLabel(role: Role) {
+  return { coordinator: 'Accreditation Coordinator', hod: 'Department Head', admin: 'Administrator' }[role];
+}
+
+export const PRIORITY_ORDER: Record<Priority, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+
+export function priorityLabel(p: Priority) {
+  return { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' }[p];
+}
+
+export function gapStatusLabel(s: GapStatus) {
+  return { open: 'Open', in_progress: 'In progress', resolved: 'Resolved' }[s];
+}
+
+export function categoryLabel(c: Gap['category']) {
+  return {
+    missing: 'Missing evidence',
+    outdated: 'Outdated',
+    inconsistent: 'Inconsistent calculation',
+    incomplete: 'Incomplete evidence',
+    duplicate: 'Duplicate evidence',
+    unverified: 'Unverified evidence',
+    format: 'Format issue',
+    conflict: 'Version conflict',
+  }[c];
+}
+
+export function initialsOf(name: string) {
+  return name
+    .replace(/Prof\.|Dr\.|Mr\.|Ms\./g, '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+export function clamp(n: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, n));
+}
+
+export function pct(n: number, total: number) {
+  if (!total) return 0;
+  return Math.round((n / total) * 100);
+}
+
+export function scoreTone(pctValue: number) {
+  if (pctValue >= 75) return 'strong';
+  if (pctValue >= 65) return 'good';
+  if (pctValue >= 55) return 'watch';
+  if (pctValue >= 45) return 'risk';
+  return 'low';
+}
+
+export function downloadBlob(filename: string, content: BlobPart, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Deterministic demo classification: title/category/filename cues -> criterion + sub-item + similarity. */
+export function simulateClassification(fileName: string, category?: string, title?: string) {
+  const s = `${fileName} ${category ?? ''} ${title ?? ''}`.toLowerCase();
+  const rules: { test: RegExp; criterionId: CriterionId; subItem: string; similarity: number; rationale: string }[] = [
+    { test: /attain|co[_ -]?po|outcome/, criterionId: 'C3', subItem: 'C3.2 · CO attainment calculations', similarity: 0.91, rationale: 'The file name and extracted headings refer to course outcome attainment, outcome-wise percentages and a CO–PO mapping table.' },
+    { test: /attendance/, criterionId: 'C4', subItem: 'C4.2 · Academic performance and progression', similarity: 0.9, rationale: 'The extracted table contains student-wise attendance and progression columns for a semester.' },
+    { test: /placement|internship|training/, criterionId: 'C4', subItem: 'C4.3 · Placement, internship and achievement records', similarity: 0.89, rationale: 'The document lists employers, internship roles and student-wise placement outcomes.' },
+    { test: /faculty|fdp|qualification/, criterionId: 'C5', subItem: 'C5.2 · Faculty development and contribution matrix', similarity: 0.87, rationale: 'The extracted content centres on faculty development activity, contribution entries and supporting certificates.' },
+    { test: /lab.*(inventory|manual)|inventory|equipment/, criterionId: 'C6', subItem: 'C6.1 · Laboratory inventory and utilisation', similarity: 0.86, rationale: 'The table lists laboratory equipment, quantities, asset references and utilisation notes.' },
+    { test: /feedback/, criterionId: 'C8', subItem: 'C8.1 · Student feedback and action taken', similarity: 0.79, rationale: 'The document refers to student feedback, response counts and follow-up action.' },
+    { test: /lesson|curriculum|manual|teaching/, criterionId: 'C2', subItem: 'C2.2 · Teaching and lesson plans', similarity: 0.83, rationale: 'The content describes course delivery, lesson planning and teaching–learning practice.' },
+    { test: /newsletter|improvement|best practice/, criterionId: 'C7', subItem: 'C7.2 · Implementation evidence', similarity: 0.64, rationale: 'The document describes departmental activities that may support continuous improvement, but it has no clear baseline or outcome measure.' },
+    { test: /vision|mission|peo/, criterionId: 'C1', subItem: 'C1.1 · Approved vision and mission statements', similarity: 0.88, rationale: 'Extracted headings match vision, mission and program educational objective statements.' },
+    { test: /governance|audit|budget|iqac|minutes/, criterionId: 'C9', subItem: 'C9.1 · Governance and leadership records', similarity: 0.82, rationale: 'The document contains governance, planning or financial-management records.' },
+  ];
+  for (const r of rules) {
+    if (r.test.test(s)) {
+      const corrected = /correct|revis|updated|replacement/.test(s);
+      return {
+        criterionId: r.criterionId,
+        subItem: r.subItem,
+        confidence: Math.round((r.similarity + (corrected ? 0.04 : 0)) * 100),
+        rationale: r.rationale,
+      };
+    }
+  }
+  return {
+    criterionId: 'C7' as CriterionId,
+    subItem: 'C7.2 · Implementation evidence',
+    confidence: 52,
+    rationale: 'No strong cue matched an approved checklist item. This is a low-similarity demonstration result and must be classified manually.',
+  };
+}

@@ -1,0 +1,173 @@
+import {
+  Activity,
+  AlertTriangle,
+  ArchiveRestore,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Building2,
+  Calculator,
+  CalendarRange,
+  ClipboardCheck,
+  FileSearch,
+  FileText,
+  Flag,
+  FolderCog,
+  Gauge,
+  GitCompareArrows,
+  History,
+  LayoutDashboard,
+  Library,
+  ListChecks,
+  MessagesSquare,
+  Palette,
+  PenLine,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  UploadCloud,
+  Users,
+} from 'lucide-react';
+import type { ComponentType } from 'react';
+import type { Role } from '../types';
+
+export type BadgeKey = 'notifications' | 'reviews' | 'gaps' | 'conflicts' | 'queue';
+
+export interface NavItem {
+  to: string;
+  label: string;
+  icon: ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+  roles: Role[];
+  badge?: BadgeKey;
+  end?: boolean;
+}
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const ALL: Role[] = ['coordinator', 'hod', 'admin'];
+const COORD: Role[] = ['coordinator'];
+const COORD_HOD: Role[] = ['coordinator', 'hod'];
+const COORD_ADMIN: Role[] = ['coordinator', 'admin'];
+const ADMIN: Role[] = ['admin'];
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Workspace',
+    items: [
+      { to: '/', label: 'Overview', icon: LayoutDashboard, roles: ALL, end: true },
+      { to: '/departments', label: 'Department overview', icon: Building2, roles: ALL },
+      { to: '/notifications', label: 'Notifications', icon: Bell, roles: ALL, badge: 'notifications' },
+    ],
+  },
+  {
+    label: 'Evidence management',
+    items: [
+      { to: '/evidence', label: 'Evidence library', icon: Library, roles: ALL },
+      { to: '/upload', label: 'Upload evidence', icon: UploadCloud, roles: COORD_HOD },
+      { to: '/queue', label: 'Processing queue', icon: ListChecks, roles: COORD_HOD, badge: 'queue' },
+      { to: '/classification', label: 'Classification review', icon: FileSearch, roles: COORD, badge: 'reviews' },
+      { to: '/conflicts', label: 'Duplicate & version conflicts', icon: GitCompareArrows, roles: COORD, badge: 'conflicts' },
+    ],
+  },
+  {
+    label: 'Accreditation intelligence',
+    items: [
+      { to: '/gaps', label: 'Gap analysis', icon: AlertTriangle, roles: ALL, badge: 'gaps' },
+      { to: '/criteria', label: 'NBA criteria', icon: BookOpen, roles: ALL },
+      { to: '/attainment', label: 'Attainment validator', icon: Calculator, roles: ALL },
+      { to: '/recommendations', label: 'AI recommendations', icon: Sparkles, roles: ALL },
+      { to: '/simulator', label: 'Score simulator', icon: Gauge, roles: COORD },
+    ],
+  },
+  {
+    label: 'Progress & reporting',
+    items: [
+      { to: '/progress', label: 'Preparation progress', icon: Activity, roles: ALL },
+      { to: '/progress/milestones', label: 'Milestone comparisons', icon: CalendarRange, roles: ALL },
+      { to: '/reports', label: 'Reports & exports', icon: FileText, roles: COORD_ADMIN },
+      { to: '/sar', label: 'SAR draft assistant', icon: PenLine, roles: COORD },
+      { to: '/mock-visit', label: 'Mock expert visit', icon: MessagesSquare, roles: COORD },
+    ],
+  },
+  {
+    label: 'Administration',
+    items: [
+      { to: '/admin/users', label: 'User management', icon: Users, roles: ADMIN },
+      { to: '/admin/departments', label: 'Department management', icon: FolderCog, roles: ADMIN },
+      { to: '/audit', label: 'Audit trail', icon: History, roles: COORD_ADMIN },
+      { to: '/admin/framework', label: 'Accreditation framework', icon: SlidersHorizontal, roles: ADMIN },
+      { to: '/settings', label: 'Application settings', icon: Settings, roles: ALL },
+      { to: '/design-system', label: 'Design system', icon: Palette, roles: ALL },
+    ],
+  },
+];
+
+export const PAGE_TITLES: Record<string, string> = {
+  '/': 'Overview',
+  '/departments': 'Department overview',
+  '/notifications': 'Notifications',
+  '/evidence': 'Evidence library',
+  '/upload': 'Upload evidence',
+  '/queue': 'Processing queue',
+  '/classification': 'Classification review',
+  '/conflicts': 'Duplicate & version conflicts',
+  '/gaps': 'Gap analysis',
+  '/criteria': 'NBA criteria',
+  '/attainment': 'Attainment validator',
+  '/recommendations': 'AI recommendations',
+  '/simulator': 'Score simulator',
+  '/progress': 'Preparation progress',
+  '/progress/milestones': 'Milestone comparisons',
+  '/reports': 'Reports & exports',
+  '/sar': 'SAR draft assistant',
+  '/mock-visit': 'Mock expert visit',
+  '/admin/users': 'User management',
+  '/admin/departments': 'Department management',
+  '/audit': 'Audit trail',
+  '/admin/framework': 'Accreditation framework',
+  '/settings': 'Application settings',
+  '/design-system': 'Design system',
+};
+
+export function pageTitle(pathname: string) {
+  if (PAGE_TITLES[pathname]) return PAGE_TITLES[pathname];
+  const match = Object.keys(PAGE_TITLES).find((k) => k !== '/' && pathname.startsWith(k));
+  return match ? PAGE_TITLES[match] : 'Evident';
+}
+
+export const SEARCHABLE_PAGES = NAV_GROUPS.flatMap((g) => g.items).map((i) => ({ to: i.to, label: i.label, group: 'Workspace' }));
+
+// Icons used only in page components are re-exported here to keep one icon vocabulary.
+export const icons = {
+  Activity,
+  AlertTriangle,
+  ArchiveRestore,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Building2,
+  Calculator,
+  CalendarRange,
+  ClipboardCheck,
+  FileSearch,
+  FileText,
+  Flag,
+  FolderCog,
+  Gauge,
+  GitCompareArrows,
+  History,
+  LayoutDashboard,
+  Library,
+  ListChecks,
+  MessagesSquare,
+  Palette,
+  PenLine,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  UploadCloud,
+  Users,
+};

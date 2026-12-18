@@ -1,0 +1,594 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Flag,
+  HelpCircle,
+  Info,
+  Link2,
+  MessageSquare,
+  Pencil,
+  ScanSearch,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  XCircle,
+} from 'lucide-react';
+import {
+  Badge,
+  Btn,
+  Callout,
+  ConfirmDialog,
+  DocStatusBadge,
+  EmptyState,
+  Field,
+  FileTypeIcon,
+  Modal,
+  PageHead,
+  ProgressBar,
+  SelectInput,
+  TextArea,
+  TextInput,
+  Tooltip,
+} from '../components/ui';
+import { CRITERION_MAP } from '../data/seed';
+import { useStore } from '../lib/store';
+import { cn, fmtDateTime } from '../lib/utils';
+import type { CriterionId, EvidenceDoc } from '../types';
+
+const ALTERNATIVES: Record<CriterionId, CriterionId[]> = {
+  C1: ['C2', 'C7'],
+  C2: ['C7', 'C3'],
+  C3: ['C7', 'C2'],
+  C4: ['C3', 'C8'],
+  C5: ['C1', 'C7'],
+  C6: ['C2', 'C7'],
+  C7: ['C2', 'C3'],
+  C8: ['C7', 'C4'],
+  C9: ['C1', 'C7'],
+};
+
+function subItemsFor(criterionId: CriterionId) {
+  return CRITERION_MAP[criterionId].checklist.map((item) => ({ value: `${item.id} · ${item.label}`, label: `${item.id} · ${item.label}` }));
+}
+
+function previewPanes(doc: EvidenceDoc) {
+  const second =
+    doc.criterionId === 'C3'
+      ? `SUPPORTING EXTRACT · WORKSHEET “CO_Attainment”
+
+Course: Data Structures & Algorithms (22317)
+CO2 question-wise aggregation
+Q1  08 / 12     Q2  06 / 10     Q3  09 / 12     Q4  07 / 10
+Internal weighted component   30%
+End-semester weighted component   70%
+Approved-method result   68%   (reviewer recalculation)
+
+Reported value in summary cell D14: 82%
+Method note in cell F14: “Best of two attempts”
+Difference: +14 percentage points
+
+The approved method recorded in the course file is a weighted average of internal and end-semester marks. The best-of-two method is not the configured method for this program.`
+      : `SUPPORTING EXTRACT · ${doc.fileType === 'xlsx' ? 'WORKSHEET' : 'PAGE'} 2
+
+Section heading: ${doc.subItem}
+Reference: ${CRITERION_MAP[doc.criterionId].name}
+Academic year: 2025–26
+Department: ${doc.departmentId === 'INST' ? 'Institution-wide' : doc.departmentId}
+
+This synthetic supporting extract contains the table structure and section headings that the demonstration parser would associate with the suggested sub-item. It is provided to show how a reviewer inspects source context beside a classification. No real OCR or language-model extraction was performed.`;
+  const third = `EXTRACTION & CLASSIFICATION NOTE
+
+File: ${doc.fileName}
+Detected structure: ${doc.pages} page(s) · ${doc.fileType === 'xlsx' ? '3 worksheets' : doc.fileType === 'image' ? 'scanned image' : 'headings and tables'}
+Extraction mode: ${doc.extractionNote ?? 'Text extraction simulated for prototype'}
+Suggested sub-item: ${doc.subItem}
+Demonstration similarity: ${doc.confidence}% (not a calibrated probability)
+Policy: AI suggestions never count as verified evidence until a coordinator acts.`;
+  return [
+    { label: doc.fileType === 'xlsx' ? 'Summary sheet' : 'Extracted text', text: doc.excerpt, highlight: true },
+    { label: doc.fileType === 'xlsx' ? 'CO_Attainment worksheet' : 'Supporting page', text: second, highlight: false },
+    { label: 'Extraction note', text: third, highlight: false },
+  ];
+}
+
+export default function Classification() {
+  const { state, currentUser, reviewClassification, updateDocMetadata, toast } = useStore();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const user = currentUser!;
+  const threshold = state.settings.lowConfidenceThreshold;
+
+  const pending = useMemo(
+    () =>
+      state.docs
+        .filter((d) => d.status === 'review')
+        .sort((a, b) => Number(a.confidence >= threshold) - Number(b.confidence >= threshold) || b.uploadedAt.localeCompare(a.uploadedAt)),
+    [state.docs, threshold],
+  );
+
+  const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('doc'));
+  const selected = pending.find((d) => d.id === selectedId) ?? null;
+
+  useEffect(() => {
+    const fromUrl = searchParams.get('doc');
+    if (fromUrl && pending.some((d) => d.id === fromUrl)) {
+      setSelectedId(fromUrl);
+      return;
+    }
+    if (!selectedId || !pending.some((d) => d.id === selectedId)) {
+      setSelectedId(pending[0]?.id ?? null);
+    }
+  }, [pending, searchParams, selectedId]);
+
+  const [choice, setChoice] = useState<{ criterionId: CriterionId; subItem: string }>({ criterionId: 'C3', subItem: '' });
+  const [note, setNote] = useState('');
+  const [pane, setPane] = useState(0);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [draft, setDraft] = useState({ title: '', category: '', semester: '', description: '' });
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!selected) return;
+    setChoice({ criterionId: selected.criterionId, subItem: selected.subItem });
+    setNote('');
+    setPane(0);
+    setDraft({ title: selected.title, category: selected.category, semester: selected.semester, description: selected.description });
+    setEditErrors({});
+  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function pick(id: string) {
+    setSelectedId(id);
+    const next = new URLSearchParams(searchParams);
+    next.set('doc', id);
+    setSearchParams(next, { replace: true });
+  }
+
+  function goNext() {
+    setSelectedId(null);
+    const next = new URLSearchParams(searchParams);
+    next.delete('doc');
+    setSearchParams(next, { replace: true });
+  }
+
+  const panes = selected ? previewPanes(selected) : [];
+  const low = selected ? selected.confidence < threshold : false;
+  const changed = selected ? choice.criterionId !== selected.criterionId || choice.subItem !== selected.subItem : false;
+  const alternatives = selected
+    ? ALTERNATIVES[selected.criterionId].map((id, i) => ({ id, similarity: Math.max(28, selected.confidence - (i + 1) * 13 - (i === 0 && selected.confidence > 85 ? 4 : 0)) }))
+    : [];
+
+  function accept() {
+    if (!selected || low) return;
+    reviewClassification(selected.id, 'accept');
+    toast(`${selected.fileName} verified. Classification accepted and recorded in the audit trail.`);
+    goNext();
+  }
+
+  function confirmCorrection() {
+    if (!selected) return;
+    reviewClassification(selected.id, 'correct', { criterionId: choice.criterionId, subItem: choice.subItem, note: note.trim() || 'Manual classification confirmed by coordinator.' });
+    toast(changed ? `Classification corrected to ${choice.criterionId} and verified.` : `${selected.fileName} verified with a manual classification confirmation.`);
+    goNext();
+  }
+
+  function requestInfo() {
+    if (!selected) return;
+    reviewClassification(selected.id, 'request_info', { note: note.trim() || 'Reviewer requested additional information from the uploading department. The document stays in the review queue.' });
+    toast('Additional information requested. The record stays in the review queue.', 'info');
+    setNote('');
+  }
+
+  function escalate() {
+    if (!selected) return;
+    reviewClassification(selected.id, 'escalate', { note: note.trim() || 'Marked for a second review. Document remains unverified.' });
+    toast('Marked for further review. It stays unverified in the queue.', 'info');
+    setNote('');
+  }
+
+  function reject() {
+    if (!selected) return;
+    reviewClassification(selected.id, 'reject', { note: note.trim() || 'Reviewer rejected the suggested classification. Document is not counted as evidence.' });
+    toast('Classification rejected. The record is not counted as verified evidence.', 'info');
+    goNext();
+  }
+
+  function saveMetadata() {
+    if (!selected) return;
+    const errs: Record<string, string> = {};
+    if (!draft.title.trim()) errs.title = 'Document title is required.';
+    if (!draft.category.trim()) errs.category = 'Document category is required.';
+    setEditErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+    updateDocMetadata(selected.id, { title: draft.title.trim(), category: draft.category.trim(), semester: draft.semester.trim() || 'Annual', description: draft.description.trim() }, 'Metadata corrected during classification review.');
+    setEditOpen(false);
+    toast('Document metadata corrected and recorded in the audit trail.');
+  }
+
+  const avgSimilarity = pending.length ? Math.round(pending.reduce((a, d) => a + d.confidence, 0) / pending.length) : 0;
+
+  return (
+    <div className="space-y-5">
+      <PageHead
+        eyebrow="Evidence management"
+        title="Classification review"
+        description="Compare the extracted document context with the simulated criterion suggestion. Nothing counts as verified until you decide."
+        actions={<Badge tone="gold" dot className="bg-ivory/80">Human decision required</Badge>}
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: 'Awaiting review', value: pending.length, sub: 'All departments', icon: Clock, cls: 'bg-[#F6EEDD] border-gold-light text-[#6d5324]' },
+          { label: 'Below similarity threshold', value: pending.filter((d) => d.confidence < threshold).length, sub: `Under ${threshold}% · manual queue`, icon: AlertTriangle, cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' },
+          { label: 'Average similarity', value: `${avgSimilarity}%`, sub: 'Demonstration score, not calibrated', icon: ScanSearch, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
+          { label: 'Linked corrections', value: pending.filter((d) => d.supportsGapId).length, sub: 'Replacement evidence for open gaps', icon: Link2, cls: 'bg-ivory border-stone/70 text-charcoal' },
+        ].map((s) => (
+          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
+              <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
+            </div>
+            <p className="mt-2.5 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
+            <p className="mt-1.5 text-[11px] opacity-65">{s.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      {pending.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            icon={CheckCircle2}
+            title="Review queue is clear"
+            description="Every uploaded record has a human decision. New uploads and corrections will appear here after processing, and low-similarity items always stay in the manual queue."
+            action={<Btn variant="primary" icon={ArrowRight} onClick={() => navigate('/queue')}>Open processing queue</Btn>}
+          />
+        </div>
+      ) : (
+        <>
+          {/* Queue strip */}
+          <section className="card p-3.5 sm:p-4" aria-label="Pending classification reviews">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+              <div>
+                <p className="eyebrow">Review queue</p>
+                <p className="mt-0.5 text-[11.5px] text-muted">Low-similarity items are listed first. Select a record to review it in the split workspace.</p>
+              </div>
+              <span className="text-[11px] text-muted">{pending.length} pending · {pending.filter((d) => d.reviewFlag === 'escalated').length} escalated · {pending.filter((d) => d.reviewFlag === 'info_requested').length} awaiting info</span>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {pending.map((d) => {
+                const active = d.id === selectedId;
+                const isLow = d.confidence < threshold;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => pick(d.id)}
+                    aria-pressed={active}
+                    className={cn(
+                      'flex w-[248px] shrink-0 items-start gap-2.5 rounded-[14px] border px-3 py-2.5 text-left transition-all duration-200',
+                      active ? 'border-olive-500 bg-olive-50 shadow-[0_8px_20px_-16px_rgba(65,79,43,0.8)] ring-1 ring-olive-500/20' : 'border-stone/65 bg-cream/35 hover:border-olive-300 hover:bg-cream/70',
+                    )}
+                  >
+                    <FileTypeIcon type={d.fileType} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-start justify-between gap-1.5">
+                        <span className="line-clamp-2 text-[12px] font-semibold leading-snug text-charcoal">{d.title}</span>
+                        {d.supportsGapId && <Link2 size={12} className="mt-0.5 shrink-0 text-gold-dark" aria-label={`Linked to ${d.supportsGapId}`} />}
+                      </span>
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                        <span className="chip chip-olive px-1.5 py-0.5 text-[9.5px]">{d.criterionId}</span>
+                        <span className={cn('chip px-1.5 py-0.5 text-[9.5px]', isLow ? 'bg-burgundy/10 text-burgundy' : 'bg-linen text-charcoal/70')}>{d.confidence}% similarity</span>
+                        {d.reviewFlag === 'escalated' && <span className="chip bg-terracotta/15 px-1.5 py-0.5 text-[9.5px] text-[#8a452f]">Escalated</span>}
+                        {d.reviewFlag === 'info_requested' && <span className="chip bg-gold-light/60 px-1.5 py-0.5 text-[9.5px] text-[#6d5324]">Info requested</span>}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {selected && (
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)]">
+              {/* LEFT: Document preview */}
+              <section className="card min-w-0 overflow-hidden" aria-labelledby="class-preview-title">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone/60 bg-cream/45 px-4 py-4 sm:px-5">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <FileTypeIcon type={selected.fileType} size="md" />
+                    <div className="min-w-0">
+                      <p className="eyebrow">Source document · simulated preview</p>
+                      <h2 id="class-preview-title" className="mt-1 font-display text-[16px] font-extrabold leading-snug tracking-[-0.02em] text-charcoal sm:text-[18px]">{selected.title}</h2>
+                      <p className="mt-1 break-all text-[11px] text-muted">{selected.fileName} · {selected.pages} pages · uploaded by {selected.uploadedBy} on {fmtDateTime(selected.uploadedAt).split(',')[0]}</p>
+                    </div>
+                  </div>
+                  <Badge tone="neutral">Demonstration preview</Badge>
+                </div>
+
+                <div className="border-b border-stone/60 px-4 py-3 sm:px-5">
+                  <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Document pages and worksheets">
+                    {panes.map((p, i) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        role="tab"
+                        aria-selected={pane === i}
+                        onClick={() => setPane(i)}
+                        className={cn(
+                          'rounded-[10px] px-3 py-1.5 font-display text-[11.5px] font-bold transition-colors',
+                          pane === i ? 'bg-olive-600 text-ivory' : 'bg-linen/70 text-muted hover:bg-olive-50 hover:text-olive-900',
+                        )}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-4 sm:p-5">
+                  <div className="paper-grain relative overflow-hidden rounded-[16px] border border-stone/70 bg-ivory shadow-[0_18px_40px_-28px_rgba(48,56,44,0.45)]">
+                    <div className="flex items-center justify-between border-b border-stone/60 bg-linen/50 px-4 py-2.5">
+                      <span className="font-display text-[9px] font-bold uppercase tracking-[0.16em] text-muted">Demo Polytechnic · {pane === 0 ? 'Extracted text' : pane === 1 ? 'Supporting page' : 'Parser note'}</span>
+                      <span className="font-display text-[9.5px] font-bold text-muted">{pane + 1} / {panes.length}</span>
+                    </div>
+                    <div className="max-h-[500px] overflow-y-auto px-4 py-4 sm:px-5">
+                      <pre className="whitespace-pre-wrap break-words font-sans text-[12px] leading-[1.85] text-charcoal/90">
+                        {panes[pane].text.split('\n').map((line, i) => {
+                          const pattern =
+                            selected.flagged === 'low_confidence'
+                              ? /verbal|not attached|no written|not recorded|no structured/i
+                              : /CO2|82%|68%|best.of.two|recalculated|difference|not the configured/i;
+                          const hot = panes[pane].highlight && pattern.test(line);
+                          return (
+                            <span key={i} className={cn('block', hot && 'my-0.5 -mx-2 rounded-r-md border-l-[3px] border-gold bg-gold-light/45 px-2 py-0.5 font-medium text-charcoal')}>
+                              {line || '\u00A0'}
+                            </span>
+                          );
+                        })}
+                      </pre>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10.5px] text-muted">
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-[2px] border-l-[3px] border-gold bg-gold-light/70" aria-hidden="true" /> Highlighted supporting excerpt</span>
+                    <span className="inline-flex items-center gap-1.5"><Info size={12} aria-hidden="true" /> Text is synthetic. The original file is not rendered.</span>
+                  </div>
+
+                  {selected.supportsGapId && (
+                    <div className="mt-4 flex items-start gap-2.5 rounded-[14px] border border-gold-light bg-gold-light/30 px-3.5 py-3 text-[12px] leading-relaxed text-[#6d5324]">
+                      <Link2 size={15} className="mt-[2px] shrink-0" aria-hidden="true" />
+                      <span>
+                        Uploaded as replacement evidence for <strong className="font-bold">{selected.supportsGapId}</strong>. If you verify this record, the coordinator can resolve that gap from Gap analysis and readiness indicators will update.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* RIGHT: Classification + review actions */}
+              <section className="card min-w-0 overflow-hidden" aria-labelledby="class-decision-title">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone/60 bg-cream/45 px-4 py-4 sm:px-5">
+                  <div>
+                    <p className="eyebrow">Reviewer workspace</p>
+                    <h2 id="class-decision-title" className="section-title mt-1">Classification decision</h2>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <DocStatusBadge status={selected.status} small />
+                    {!selected.reviewer && <span className="chip chip-gold px-2 py-0.5 text-[10px]">Awaiting human review</span>}
+                  </div>
+                </div>
+
+                <div className="space-y-4 p-4 sm:p-5">
+                  {low && (
+                    <Callout tone="warning" title="Low similarity — manual classification required">
+                      The demonstration similarity is {selected.confidence}%, below the {threshold}% threshold. This item cannot be accepted as suggested. Choose the criterion and sub-item manually, or request more information from the department.
+                    </Callout>
+                  )}
+                  {selected.reviewFlag === 'info_requested' && (
+                    <Callout tone="info" title="Information requested">
+                      A reviewer has asked the department for clarification. The record remains in the review queue until someone accepts, corrects or rejects it.
+                    </Callout>
+                  )}
+                  {selected.reviewFlag === 'escalated' && (
+                    <Callout tone="warning" title="Marked for further review">
+                      This record has been escalated for a second opinion. It still does not count as verified evidence.
+                    </Callout>
+                  )}
+
+                  {/* Suggestion */}
+                  <div className="rounded-[16px] border border-olive-100 bg-olive-50/65 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="eyebrow text-olive-700">Suggested classification (simulated)</p>
+                        <div className="mt-2 flex items-center gap-2.5">
+                          <span className="flex h-10 w-11 shrink-0 items-center justify-center rounded-[12px] bg-olive-600 font-display text-[15px] font-extrabold text-ivory">{selected.criterionId}</span>
+                          <div className="min-w-0">
+                            <p className="font-display text-[14px] font-extrabold leading-snug tracking-[-0.015em] text-charcoal">{CRITERION_MAP[selected.criterionId].name}</p>
+                          </div>
+                        </div>
+                        <p className="mt-2 text-[12px] font-medium leading-snug text-olive-900">{selected.subItem}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em] text-olive-800 tabular">{selected.confidence}%</p>
+                        <p className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">similarity</p>
+                      </div>
+                    </div>
+                    <div className="mt-3">
+                      <ProgressBar value={selected.confidence} tone={low ? 'terra' : 'olive'} label={`Demonstration similarity ${selected.confidence} percent`} />
+                      <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted">
+                        <span>Threshold {threshold}%</span>
+                        <span className="font-semibold">Demonstration score · not a calibrated probability</span>
+                      </div>
+                    </div>
+                    <div className="mt-3 rounded-[12px] bg-ivory/80 px-3 py-2.5">
+                      <p className="font-display text-[11.5px] font-bold text-charcoal">Why this suggestion was made</p>
+                      <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                        {low
+                          ? 'The file name and extracted headings did not strongly match the words used by an approved checklist item. The parser fell back to a low-similarity suggestion. Inspect the source and classify it manually.'
+                          : `The extracted title, headings and table labels match the illustrative checklist language for “${selected.subItem}”. The suggestion compares lexical cues only; it does not understand institutional context and has not been calibrated against official NBA decisions.`}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Alternatives */}
+                  <div>
+                    <p className="field-label">Alternative suggestions</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {alternatives.map((alt) => (
+                        <button
+                          key={alt.id}
+                          type="button"
+                          onClick={() => setChoice({ criterionId: alt.id, subItem: `${CRITERION_MAP[alt.id].checklist[0].id} · ${CRITERION_MAP[alt.id].checklist[0].label}` })}
+                          className={cn(
+                            'flex items-center justify-between gap-2 rounded-[12px] border px-3 py-2.5 text-left transition-colors',
+                            choice.criterionId === alt.id ? 'border-olive-400 bg-olive-50' : 'border-stone/70 bg-cream/35 hover:border-olive-200 hover:bg-olive-50/50',
+                          )}
+                        >
+                          <span className="min-w-0">
+                            <span className="block font-display text-[12px] font-extrabold text-charcoal">{alt.id} · {CRITERION_MAP[alt.id].shortName}</span>
+                            <span className="mt-0.5 block text-[10.5px] text-muted">{alt.id === choice.criterionId ? 'Selected for review' : 'Use as reviewer choice'}</span>
+                          </span>
+                          <span className="shrink-0 font-display text-[12px] font-extrabold text-muted tabular">{alt.similarity}%</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="field-hint">Similarity values are illustrative demonstration scores for the next-best checklist matches.</p>
+                  </div>
+
+                  {/* Decision fields */}
+                  <div className="rounded-[16px] border border-stone/70 bg-cream/35 p-3.5">
+                    <p className="eyebrow mb-3">Your decision</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="NBA criterion" htmlFor="class-criterion">
+                        <SelectInput
+                          id="class-criterion"
+                          value={choice.criterionId}
+                          onChange={(e) => {
+                            const crit = e.target.value as CriterionId;
+                            setChoice({ criterionId: crit, subItem: `${CRITERION_MAP[crit].checklist[0].id} · ${CRITERION_MAP[crit].checklist[0].label}` });
+                          }}
+                        >
+                          {state.criteria.map((c) => (
+                            <option key={c.id} value={c.id}>{c.id} · {c.shortName}</option>
+                          ))}
+                        </SelectInput>
+                      </Field>
+                      <Field label="Sub-item" htmlFor="class-subitem">
+                        <SelectInput id="class-subitem" value={choice.subItem} onChange={(e) => setChoice({ ...choice, subItem: e.target.value })}>
+                          {selected.subItem && !subItemsFor(choice.criterionId).some((s) => s.value === selected.subItem) && choice.criterionId === selected.criterionId && (
+                            <option value={selected.subItem}>{selected.subItem}</option>
+                          )}
+                          {subItemsFor(choice.criterionId).map((s) => (
+                            <option key={s.value} value={s.value}>{s.label}</option>
+                          ))}
+                        </SelectInput>
+                      </Field>
+                    </div>
+                    <Field label="Reviewer note (optional)" htmlFor="class-note" className="mt-3" hint="Stored with the audit event. Required context helps the department respond when you request information.">
+                      <TextArea id="class-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. CO2 must be recalculated using the approved weighted method. Please upload the corrected workbook linked to G-001." className="min-h-[74px] text-[12.5px]" />
+                    </Field>
+                    {changed && (
+                      <p className="mt-2 flex items-start gap-1.5 rounded-[10px] bg-gold-light/35 px-2.5 py-2 text-[11px] leading-snug text-[#6d5324]">
+                        <Pencil size={12} className="mt-[2px] shrink-0" aria-hidden="true" />
+                        Manual override: {selected.criterionId} → <strong className="font-bold">{choice.criterionId}</strong>. Confirming will verify the record under the chosen criterion and write the override to the audit trail.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Actions */}
+                  <div className="space-y-2">
+                    <Tooltip text={low ? `Similarity is below ${threshold}%. Choose a criterion manually or request more information.` : 'Accept the suggestion and mark this record as verified evidence.'}>
+                      <Btn variant="primary" className="w-full" icon={Check} disabled={low} onClick={accept}>
+                        Accept suggestion &amp; verify
+                      </Btn>
+                    </Tooltip>
+                    <Btn variant={low || changed ? 'dark' : 'secondary'} className="w-full" icon={ShieldCheck} disabled={!changed && !low} onClick={confirmCorrection}>
+                      {changed ? `Confirm correction to ${choice.criterionId} & verify` : low ? 'Confirm manual classification & verify' : 'Confirm correction (select a different criterion)'}
+                    </Btn>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <Btn variant="secondary" size="sm" icon={HelpCircle} onClick={requestInfo}>Request info</Btn>
+                      <Btn variant="secondary" size="sm" icon={Flag} onClick={escalate}>Further review</Btn>
+                      <Btn variant="secondary" size="sm" icon={XCircle} className="text-burgundy hover:border-burgundy/30 hover:bg-burgundy/[0.06]" onClick={() => setRejectOpen(true)}>Reject</Btn>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone/60 pt-3.5">
+                    <button type="button" onClick={() => setEditOpen(true)} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-olive-700 hover:text-olive-900 hover:underline">
+                      <Pencil size={13} aria-hidden="true" /> Correct document metadata
+                    </button>
+                    <a href={`/evidence?doc=${selected.id}`} onClick={(e) => { e.preventDefault(); navigate(`/evidence?doc=${selected.id}`); }} className="text-[12px] font-semibold text-muted hover:text-olive-800 hover:underline">
+                      Open full evidence record
+                    </a>
+                  </div>
+
+                  <div className="rounded-[13px] border border-stone/65 bg-cream/40 px-3.5 py-3">
+                    <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
+                      <Info size={13} className="mt-[2px] shrink-0 text-olive-600" aria-hidden="true" />
+                      Accepting, correcting or rejecting writes an audit event with your name and role. Only a coordinator can verify evidence. Archived and rejected records never count toward readiness.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Reject confirmation */}
+      <ConfirmDialog
+        open={rejectOpen}
+        onClose={() => setRejectOpen(false)}
+        onConfirm={reject}
+        title="Reject this classification?"
+        description={selected ? `“${selected.title}” will be marked rejected and removed from the pending review queue. It will not count as verified evidence. The audit trail keeps the decision.` : ''}
+        confirmLabel="Reject classification"
+        tone="danger"
+      >
+        <Callout tone="warning">If the issue is only the suggested criterion, choose a different criterion and use “Confirm correction & verify” instead.</Callout>
+      </ConfirmDialog>
+
+      {/* Metadata modal */}
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Correct document metadata"
+        description={selected ? `Update the record details for ${selected.fileName}. The change is saved to the audit trail.` : ''}
+        size="md"
+        footer={
+          <>
+            <Btn variant="ghost" onClick={() => setEditOpen(false)}>Cancel</Btn>
+            <Btn variant="primary" icon={Check} onClick={saveMetadata}>Save metadata</Btn>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Field label="Document title" htmlFor="cm-title" required error={editErrors.title}>
+            <TextInput id="cm-title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} aria-invalid={Boolean(editErrors.title)} />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Category" htmlFor="cm-category" required error={editErrors.category}>
+              <TextInput id="cm-category" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })} aria-invalid={Boolean(editErrors.category)} />
+            </Field>
+            <Field label="Semester" htmlFor="cm-semester">
+              <TextInput id="cm-semester" value={draft.semester} onChange={(e) => setDraft({ ...draft, semester: e.target.value })} />
+            </Field>
+          </div>
+          <Field label="Description" htmlFor="cm-desc">
+            <TextArea id="cm-desc" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+          </Field>
+          <div className="rounded-[13px] border border-stone/65 bg-cream/45 px-3.5 py-1">
+            <div className="flex items-start justify-between gap-3 border-b border-stone/50 py-2.5 text-[12px]"><span className="text-muted">File name</span><span className="text-right font-medium text-charcoal">{selected?.fileName}</span></div>
+            <div className="flex items-start justify-between gap-3 border-b border-stone/50 py-2.5 text-[12px]"><span className="text-muted">Department / program</span><span className="text-right font-medium text-charcoal">{selected?.departmentId === 'INST' ? 'Institution-wide' : selected?.departmentId} · 2025–26</span></div>
+            <div className="flex items-start justify-between gap-3 py-2.5 text-[12px]"><span className="text-muted">Suggested criterion</span><span className="text-right font-medium text-charcoal">{selected?.criterionId} · {selected ? CRITERION_MAP[selected.criterionId].shortName : ''}</span></div>
+          </div>
+          <p className="text-[11px] leading-relaxed text-muted">Criterion and sub-item are changed in the decision panel so the manual override is audited as a classification decision.</p>
+        </div>
+      </Modal>
+    </div>
+  );
+}
