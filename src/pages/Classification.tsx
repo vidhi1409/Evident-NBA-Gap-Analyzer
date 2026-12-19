@@ -13,6 +13,7 @@ import {
   Link2,
   MessageSquare,
   Pencil,
+  RefreshCw,
   ScanSearch,
   Send,
   ShieldCheck,
@@ -37,7 +38,7 @@ import {
   Tooltip,
 } from '../components/ui';
 import { CRITERION_MAP } from '../data/seed';
-import { api } from '../lib/api';
+import { api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cn, fmtDateTime } from '../lib/utils';
 import type { CriterionId, EvidenceDoc } from '../types';
@@ -104,19 +105,73 @@ interface ModelInfo {
   metrics?: { accuracy: number; macroPrecision: number; macroRecall: number; macroF1: number };
   baselineComparison?: { method: string; accuracy: number; delta: number; note: string };
   limitations?: string[]; feedbackCount?: number; modelPolicy?: string;
+  retrainedWithFeedback?: boolean; approvedFeedbackSamplesUsed?: number;
+  approvedFeedbackCount?: number; pendingFeedbackCount?: number;
+}
+
+interface FeedbackItem {
+  id: string; documentId: string; predictedCriterion: string; predictedSub: string;
+  correctedCriterion: string; correctedSub: string; reviewerName: string; note: string;
+  reviewStatus: 'pending' | 'approved' | 'rejected'; reviewedBy: string; reviewedAt: string | null; createdAt: string;
 }
 
 export default function Classification() {
   const { state, currentUser, reviewClassification, updateDocMetadata, toast } = useStore();
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
+  const [miniSamples, setMiniSamples] = useState(3);
+  const [retrainOpen, setRetrainOpen] = useState(false);
+  const [governBusy, setGovernBusy] = useState('');
 
-  useEffect(() => {
-    void api<ModelInfo>('/api/classification/model').then(setModelInfo).catch(() => undefined);
-  }, []);
+  const loadModelInfo = async () => {
+    try { setModelInfo(await api<ModelInfo>('/api/classification/model')); } catch { /* model panel stays hidden */ }
+  };
+  const loadFeedback = async () => {
+    try {
+      const res = await api<{ items: FeedbackItem[]; total: number }>('/api/classification/feedback?limit=12');
+      setFeedback(res.items);
+    } catch { setFeedback([]); }
+  };
+
+  useEffect(() => { void loadModelInfo(); }, []);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const user = currentUser!;
+  const canGovern = user.role === 'coordinator' || user.role === 'admin';
   const threshold = state.settings.lowConfidenceThreshold;
+
+  useEffect(() => {
+    if (canGovern) void loadFeedback();
+  }, [canGovern]);
+
+  async function reviewFeedback(id: string, decision: 'approved' | 'rejected') {
+    setGovernBusy(id);
+    try {
+      await api(`/api/classification/feedback/${id}/review`, { method: 'POST', body: { decision } });
+      toast(decision === 'approved' ? 'Feedback approved for controlled retraining.' : 'Feedback rejected and excluded from retraining.');
+      await Promise.all([loadFeedback(), loadModelInfo()]);
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setGovernBusy('');
+    }
+  }
+
+  async function retrainModel() {
+    setGovernBusy('retrain');
+    try {
+      const res = await api<{ model: { modelVersion: string; feedbackSamples: number }; note: string }>('/api/classification/retrain', {
+        method: 'POST', body: { confirm: true, minSamples: miniSamples },
+      });
+      toast(`Model ${res.model.modelVersion} retrained from ${res.model.feedbackSamples} approved feedback sample(s). ${res.note}`);
+      setRetrainOpen(false);
+      await Promise.all([loadFeedback(), loadModelInfo()]);
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setGovernBusy('');
+    }
+  }
 
   const pending = useMemo(
     () =>
@@ -251,7 +306,7 @@ export default function Classification() {
               <p className="eyebrow">Classification model</p>
               <h2 className="section-title mt-1">Local TF-IDF + logistic regression model</h2>
             </div>
-            <Badge tone={modelInfo.available ? 'olive' : 'gold'}>{modelInfo.available ? `${modelInfo.method ?? 'model'} · v${modelInfo.modelVersion ?? '—'}` : 'Model unavailable · keyword fallback'}</Badge>
+            <Badge tone={modelInfo.available ? 'olive' : 'gold'}>{modelInfo.available ? `${modelInfo.method ?? 'model'} · v${modelInfo.modelVersion ?? '—'}${modelInfo.retrainedWithFeedback ? ' · feedback-retrained' : ' · synthetic baseline'}` : 'Model unavailable · keyword fallback'}</Badge>
           </div>
           {modelInfo.available && modelInfo.metrics && modelInfo.dataset ? (
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -277,7 +332,55 @@ export default function Classification() {
           )}
           <p className="mt-2 text-[11px] leading-relaxed text-muted">
             Trained on a small <strong>synthetic</strong> curated corpus, not real institutional documents. Probabilities are uncalibrated and are not semantic similarity. Human verification is always required. Corrections are stored as feedback and are not used for automatic retraining.
+            {modelInfo.retrainedWithFeedback ? ` This active model includes ${modelInfo.approvedFeedbackSamplesUsed ?? 0} approved reviewer correction(s); held-out metrics still use synthetic wording and are not real-world accuracy.` : ''}
           </p>
+        </section>
+      )}
+
+      {modelInfo && canGovern && (
+        <section className="card p-4 sm:p-5" aria-label="Classification feedback and retraining">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="eyebrow">Governed feedback</p>
+              <h2 className="section-title mt-1">Review corrections and controlled retraining</h2>
+              <p className="mt-1 text-[11.5px] text-muted">Corrections are never applied automatically. Approve useful corrections, reject poor ones, then run retraining explicitly. Rejected feedback is excluded.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="olive">{modelInfo.approvedFeedbackCount ?? 0} approved</Badge>
+              <Badge tone={modelInfo.pendingFeedbackCount ? 'gold' : 'neutral'}>{modelInfo.pendingFeedbackCount ?? 0} pending</Badge>
+              <label className="flex items-center gap-1 text-[10.5px] text-muted">Min samples
+                <input type="number" min={1} max={50} className="input h-7 w-16 text-[11px]" value={miniSamples} onChange={(e) => setMiniSamples(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
+              </label>
+              <Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => setRetrainOpen(true)} disabled={governBusy === 'retrain' || (modelInfo.approvedFeedbackCount ?? 0) < miniSamples}>
+                {governBusy === 'retrain' ? 'Retraining…' : 'Retrain from approved feedback'}
+              </Btn>
+            </div>
+          </div>
+          {feedback.length === 0 ? (
+            <p className="mt-3 rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">No reviewer corrections have been recorded yet. A correction is stored when a reviewer verifies a document under a different criterion.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-stone/55">
+              {feedback.map((f) => (
+                <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[11.5px]">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone={f.reviewStatus === 'approved' ? 'sage' : f.reviewStatus === 'rejected' ? 'danger' : 'gold'}>{f.reviewStatus}</Badge>
+                      <span className="font-semibold text-charcoal">{f.predictedCriterion} → {f.correctedCriterion}</span>
+                      <span className="text-muted">{f.reviewerName} · {fmtDateTime(f.createdAt)}</span>
+                    </div>
+                    <p className="mt-1 text-[10.5px] text-muted">{f.predictedSub || '—'} → {f.correctedSub || '—'}{f.note ? ` · ${f.note}` : ''}{f.reviewedBy ? ` · reviewed by ${f.reviewedBy}` : ''}</p>
+                  </div>
+                  {f.reviewStatus === 'pending' && (
+                    <div className="flex gap-1.5">
+                      <Btn variant="secondary" size="sm" icon={Check} onClick={() => void reviewFeedback(f.id, 'approved')} disabled={governBusy === f.id}>Approve</Btn>
+                      <Btn variant="ghost" size="sm" icon={XCircle} onClick={() => void reviewFeedback(f.id, 'rejected')} disabled={governBusy === f.id}>Reject</Btn>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {modelInfo.modelPolicy && <p className="mt-2 text-[10.5px] leading-relaxed text-muted">{modelInfo.modelPolicy}</p>}
         </section>
       )}
 
@@ -634,6 +737,17 @@ export default function Classification() {
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={retrainOpen}
+        onClose={() => setRetrainOpen(false)}
+        onConfirm={() => void retrainModel()}
+        title="Retrain the classification model?"
+        description={`The model will be trained on the synthetic corpus plus ${modelInfo?.approvedFeedbackCount ?? 0} approved reviewer correction(s). Rejected feedback is excluded. The new local artifact becomes active only for the current framework criteria; reviewers still verify every suggestion.`}
+        confirmLabel="Start controlled retraining"
+      >
+        <Callout tone="info">Held-out evaluation will still use the synthetic split. These metrics do not measure accuracy on real institutional documents.</Callout>
+      </ConfirmDialog>
 
       {/* Reject confirmation */}
       <ConfirmDialog

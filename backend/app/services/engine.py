@@ -9,6 +9,8 @@ import os
 import re
 import shutil
 import smtplib
+import sqlite3
+import ssl
 import subprocess
 import tempfile
 import uuid
@@ -655,41 +657,111 @@ def email_configured() -> bool:
     return bool(s.email_enabled and s.smtp_host and s.smtp_from)
 
 
-def send_reminder_email(db: Session, reminder: Reminder, recipients: list[str] | None = None) -> tuple[bool, str]:
-    """Send one reminder email through the configured SMTP server. Returns (sent, note). Never fakes success."""
+def email_config_summary() -> dict:
+    """Safe, non-secret SMTP status for the administrator UI. Credentials are never returned."""
+    s = get_settings()
+    return {
+        "configured": email_configured(),
+        "host": s.smtp_host or "",
+        "port": s.smtp_port,
+        "from": s.smtp_from or "",
+        "usernameSet": bool(s.smtp_user),
+        "passwordSet": bool(s.smtp_password),
+        "starttls": bool(s.smtp_starttls),
+        "ssl": bool(s.smtp_ssl),
+        "timeoutSeconds": s.smtp_timeout_seconds,
+        "missing": [name for name, val in (
+            ("EVIDENT_EMAIL_ENABLED=true", s.email_enabled), ("EVIDENT_SMTP_HOST", bool(s.smtp_host)),
+            ("EVIDENT_SMTP_FROM", bool(s.smtp_from)),
+        ) if not val],
+    }
+
+
+def reminder_recipients(db: Session, reminder: Reminder) -> list[str]:
+    """Pick the appropriate active faculty/HOD/coordinator recipients from real user records."""
+    users = db.query(User).filter(User.status == "active").all()
+    by_id = {u.id: u for u in users}
+    picked: list[User] = []
+    if reminder.assignee_id and reminder.assignee_id in by_id:
+        picked = [by_id[reminder.assignee_id]]
+    elif reminder.department_id and reminder.department_id != "INST":
+        roles = []
+        if bool(get_setting(db, "emailRecipientsHod", True)):
+            roles.append("hod")
+        if bool(get_setting(db, "emailRecipientsFaculty", True)):
+            roles.append("faculty")
+        picked = [u for u in users if u.department_id == reminder.department_id and u.role in roles]
+        if not picked:
+            picked = [u for u in users if u.department_id == reminder.department_id and u.role in ("hod", "faculty")]
+    if not picked:
+        picked = [u for u in users if u.role == "coordinator"]
+    emails: list[str] = []
+    for u in picked:
+        if u.email and u.email not in emails:
+            emails.append(u.email)
+    return emails
+
+
+def send_reminder_email(db: Session, reminder: Reminder, recipients: list[str] | None = None,
+                        actor: User | None = None) -> tuple[bool, str]:
+    """Send one reminder email through the configured SMTP server. Returns (sent, note). Never fakes success.
+
+    email_status becomes 'sent' only after the configured SMTP server accepts the message.
+    Failures are stored on the reminder and in the audit trail so an administrator can retry.
+    """
     settings = get_settings()
     if not email_configured():
         return False, "Email delivery is not configured on the server (set EVIDENT_EMAIL_ENABLED, EVIDENT_SMTP_HOST and EVIDENT_SMTP_FROM)."
     if recipients is None:
-        recipients = [u.email for u in db.query(User).filter(User.status == "active", User.role == "hod").all()
-                      if (not reminder.department_id or u.department_id == reminder.department_id)]
+        recipients = reminder_recipients(db, reminder)
+    recipients = [r.strip() for r in recipients if r and r.strip()]
     if not recipients:
         return False, "No recipient email address is available for this reminder."
+    reminder.email_attempts = int(reminder.email_attempts or 0) + 1
+    reminder.email_last_attempt_at = now_iso()
+    reminder.email_recipients = ", ".join(recipients)
+    reminder.email_error = None
+    actor_label = actor.name + f" ({actor.role})" if actor else "system"
     try:
         msg = EmailMessage()
         msg["Subject"] = f"[Evident reminder] {reminder.title}"
         msg["From"] = settings.smtp_from
         msg["To"] = ", ".join(recipients)
         msg.set_content(f"{reminder.body}\n\nDue: {reminder.due_date or 'not set'}\nOpen Evident > Reminders for details.")
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
+        timeout = max(3, int(settings.smtp_timeout_seconds or 15))
+        if settings.smtp_ssl:
+            smtp_ctx = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=timeout,
+                                        context=ssl.create_default_context())
+        else:
+            smtp_ctx = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=timeout)
+        with smtp_ctx as smtp:
             smtp.ehlo()
-            if smtp.has_extn("starttls"):
-                smtp.starttls()
+            if not settings.smtp_ssl and settings.smtp_starttls and smtp.has_extn("starttls"):
+                smtp.starttls(context=ssl.create_default_context())
                 smtp.ehlo()
             if settings.smtp_user:
                 smtp.login(settings.smtp_user, settings.smtp_password)
             smtp.send_message(msg)
+        reminder.email_status = "sent"
         reminder.email_sent_at = now_iso()
-        log_audit(db, None, "Reminder email sent", "Reminder", reminder.title, f"Email delivered to {len(recipients)} recipient(s) via {settings.smtp_host}.")
-        return True, f"Email sent to {', '.join(recipients)}."
-    except Exception as exc:  # pragma: no cover - external service
+        reminder.email_error = None
+        log_audit(db, actor, "Reminder email sent", "Reminder", reminder.title,
+                  f"SMTP server {settings.smtp_host}:{settings.smtp_port} accepted the message for {len(recipients)} "
+                  f"recipient(s): {', '.join(recipients)} (attempt {reminder.email_attempts}, by {actor_label}).")
+        return True, f"Email accepted by {settings.smtp_host} for {', '.join(recipients)}."
+    except Exception as exc:
         note = f"SMTP delivery failed: {exc.__class__.__name__}: {str(exc)[:160]}"
-        log_audit(db, None, "Reminder email failed", "Reminder", reminder.title, note)
+        reminder.email_status = "failed"
+        reminder.email_error = note
+        log_audit(db, actor, "Reminder email failed", "Reminder", reminder.title,
+                  f"{note} Recipients: {', '.join(recipients)} (attempt {reminder.email_attempts}, by {actor_label}).")
         return False, note
 
 
 def _send_email_reminder(db: Session, reminder: Reminder) -> None:
     if not email_configured() or not bool(get_setting(db, "emailReminders", False)):
+        return
+    if reminder.email_status == "sent":
         return
     send_reminder_email(db, reminder)
 
@@ -869,11 +941,10 @@ def generate_reminders(db: Session) -> dict:
             created += 1
             notify(db, item["title"], item["body"], "gap" if "gap" in item["type"] or "task" in item["type"] else "evidence",
                    "/reminders", None, item["department_id"], rem.id)
-            if get_settings().email_enabled and item["department_id"] != "INST":
-                try:
-                    _send_email_reminder(db, rem)
-                except Exception:
-                    pass
+            try:
+                _send_email_reminder(db, rem)
+            except Exception:
+                pass
         else:
             rem.title = item["title"]
             rem.body = item["body"]
@@ -886,8 +957,15 @@ def generate_reminders(db: Session) -> dict:
             if rem.status == "resolved":
                 rem.status = "open"
                 rem.resolved_at = None
+                rem.email_status = "not_sent"
+                rem.email_sent_at = None
+                rem.email_error = None
                 reopened += 1
                 notify(db, item["title"], item["body"], "evidence", "/reminders", None, item["department_id"], rem.id)
+                try:
+                    _send_email_reminder(db, rem)
+                except Exception:
+                    pass
 
     for key, rem in existing.items():
         if rem.status == "open" and key not in active:
@@ -985,7 +1063,17 @@ def create_backup(db: Session, actor: User | None, backup_type: str = "manual", 
                 db_file = _sqlite_db_file()
                 if not db_file or not db_file.exists():
                     raise RuntimeError("SQLite database file not found for backup.")
-                zf.write(db_file, "database/evident.db")
+                # Use SQLite's online backup API so WAL contents are included in a consistent snapshot.
+                with tempfile.TemporaryDirectory() as snapdir:
+                    snap = Path(snapdir) / "evident.db"
+                    src = sqlite3.connect(str(db_file), timeout=30)
+                    dst = sqlite3.connect(str(snap))
+                    try:
+                        src.backup(dst)
+                    finally:
+                        dst.close()
+                        src.close()
+                    zf.write(snap, "database/evident.db")
             else:
                 pg_dump = _tool("pg_dump")
                 if not pg_dump:
@@ -1069,7 +1157,12 @@ def verify_backup(rec: BackupRecord) -> dict:
 
 def _apply_retention(db: Session) -> None:
     settings = get_settings()
-    cutoff = datetime.now() - timedelta(days=settings.backup_retention_days)
+    raw_days = get_setting(db, "backupRetentionDays", settings.backup_retention_days)
+    try:
+        retain_days = max(1, min(365, int(raw_days)))
+    except (TypeError, ValueError):
+        retain_days = settings.backup_retention_days
+    cutoff = datetime.now() - timedelta(days=retain_days)
     rows = db.query(BackupRecord).filter(BackupRecord.status == "success").all()
     for r in rows:
         try:

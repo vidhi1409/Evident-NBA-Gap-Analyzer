@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
+    smtp_timeout_seconds: int = 15
+    model_dir: str = "./data/models"
     pg_dump_path: str = ""
     psql_path: str = ""
     demo_date: str = "2026-12-15"
@@ -66,6 +70,10 @@ class Settings(BaseSettings):
     @property
     def backup_path(self) -> Path:
         return self.resolve(self.backup_dir)
+
+    @property
+    def model_path(self) -> Path:
+        return self.resolve(self.model_dir)
 
     @property
     def cors_list(self) -> list[str]:

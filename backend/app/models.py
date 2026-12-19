@@ -366,6 +366,11 @@ class Reminder(Base):
     resolved_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     last_seen_at: Mapped[str] = mapped_column(String(40), default=now_iso)
     email_sent_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    email_status: Mapped[str] = mapped_column(String(20), default="not_sent")  # not_sent | sent | failed
+    email_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    email_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    email_recipients: Mapped[str | None] = mapped_column(Text, nullable=True)
+    email_last_attempt_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
 class BackupRecord(Base):
@@ -538,6 +543,9 @@ class ClassificationFeedback(Base):
     reviewer_id: Mapped[str] = mapped_column(String(40), default="")
     reviewer_name: Mapped[str] = mapped_column(String(120), default="")
     note: Mapped[str] = mapped_column(Text, default="")
+    review_status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | approved | rejected
+    reviewed_by: Mapped[str] = mapped_column(String(120), default="")
+    reviewed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
 
 

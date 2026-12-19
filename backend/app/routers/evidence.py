@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 import uuid
 from datetime import datetime
 
@@ -19,24 +20,42 @@ from ..security import allowed_department_ids, get_current_user, require_roles
 from ..serializers import doc_out, state_snapshot
 from ..services import get_setting, log_audit, notify
 from ..services.documents import (
-    ALLOWED_EXTENSIONS, enqueue, read_bytes, run_all_jobs, safe_name, save_bytes, sha256_hex, sniff_type,
-    storage_path,
+    ALLOWED_EXTENSIONS, enqueue, process_next_job, queued_job_count, read_bytes, run_all_jobs, safe_name,
+    save_bytes, sha256_hex, sniff_type, storage_path,
 )
 from ..services.engine import compute_scores, generate_reminders
 
 router = APIRouter(prefix="/api/evidence", tags=["evidence"], dependencies=[Depends(get_current_user)])
 
 
+_process_thread_lock = threading.Lock()
+_process_thread: threading.Thread | None = None
+
+
 def _bg_process():
     db = SessionLocal()
     try:
-        run_all_jobs(db)
+        # Drain the queue. If another worker holds the job lock, wait briefly instead of
+        # silently leaving queued documents for the next scheduled scan.
+        for _ in range(1200):
+            run_all_jobs(db)
+            if queued_job_count(db) == 0:
+                break
+            time.sleep(0.1)
+    except Exception:
+        pass
     finally:
         db.close()
 
 
 def start_processing():
-    threading.Thread(target=_bg_process, daemon=True).start()
+    """Start one background drain worker; repeated uploads reuse the running worker."""
+    global _process_thread
+    with _process_thread_lock:
+        if _process_thread is not None and _process_thread.is_alive():
+            return
+        _process_thread = threading.Thread(target=_bg_process, daemon=True)
+        _process_thread.start()
 
 
 def pretty_title(name: str) -> str:

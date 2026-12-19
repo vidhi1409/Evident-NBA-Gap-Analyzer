@@ -203,6 +203,18 @@ class ReminderPrefsIn(BaseModel):
     reminderLeadDays: int | None = None
     reminderExpiryLeadDays: int | None = None
     emailReminders: bool | None = None
+    emailRecipientsHod: bool | None = None
+    emailRecipientsFaculty: bool | None = None
+
+
+class FeedbackReviewIn(BaseModel):
+    decision: Literal["approved", "rejected"]
+    note: str | None = None
+
+
+class RetrainIn(BaseModel):
+    confirm: bool = False
+    minSamples: int | None = None
 
 
 # ---- Backup ---------------------------------------------------------------

@@ -15,14 +15,14 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import SessionLocal, get_db
 from ..models import (
-    ClassificationFeedback, Department, Document, DocumentVersion, ErpConnection, ErpImport, ErpRecord, ErpSyncLog,
+    AuditEvent, ClassificationFeedback, Department, Document, DocumentVersion, ErpConnection, ErpImport, ErpRecord, ErpSyncLog,
     FrameworkVersion, Gap, QualitativeAssessment, Reminder, ScoreCalculation, ScoreInput, SupportMessage,
     SupportTicket, Task, TaskComment, TaskEvidence, User, now_iso,
 )
 from ..schemas import (
-    BackupSettingsIn, ErpCommitIn, ErpConnectionIn, ErpSyncIn, QualitativeAssessmentIn, ReminderPatchIn,
-    ReminderPrefsIn, RestoreIn, ScoreInputIn, SupportMessageIn, SupportTicketPatchIn, TaskCommentIn, TaskCreateIn,
-    TaskEvidenceLinkIn, TaskReviewIn, TaskStatusIn, TaskUpdateIn,
+    BackupSettingsIn, ErpCommitIn, ErpConnectionIn, ErpSyncIn, FeedbackReviewIn, QualitativeAssessmentIn,
+    ReminderPatchIn, ReminderPrefsIn, RestoreIn, RetrainIn, ScoreInputIn, SupportMessageIn, SupportTicketPatchIn,
+    TaskCommentIn, TaskCreateIn, TaskEvidenceLinkIn, TaskReviewIn, TaskStatusIn, TaskUpdateIn,
 )
 from ..security import get_current_user, require_roles
 from ..serializers import state_snapshot, task_out
@@ -31,7 +31,7 @@ from ..services.documents import (
     enqueue, read_bytes, run_all_jobs, safe_name, save_bytes, sha256_hex, sniff_type, storage_path,
 )
 from ..services.engine import (
-    ERP_ENTITIES, _tool, auto_map, commit_import, compute_scores, create_backup, decrypt_secret, email_configured,
+    ERP_ENTITIES, _tool, auto_map, commit_import, compute_scores, create_backup, decrypt_secret, email_config_summary, email_configured,
     encrypt_secret, gap_can_resolve, generate_reminders, parse_import_file, preview_import, resolve_gap_record,
     restore_backup, send_reminder_email, verify_backup_record,
 )
@@ -473,6 +473,9 @@ def reminder_out(r: Reminder, db: Session, today: str) -> dict:
         "overdue": bool(days is not None and days < 0 and r.status == "open"),
         "status": r.status, "sourceRecordId": r.source_record_id, "assigneeId": r.assignee_id,
         "subCode": r.sub_code, "evidenceType": r.evidence_type, "emailSentAt": r.email_sent_at,
+        "emailStatus": r.email_status or "not_sent", "emailError": r.email_error,
+        "emailAttempts": int(r.email_attempts or 0), "emailRecipients": r.email_recipients,
+        "emailLastAttemptAt": r.email_last_attempt_at,
         "assigneeName": assignee.name if assignee else None, "createdAt": r.created_at,
         "resolvedAt": r.resolved_at, "lastSeenAt": r.last_seen_at,
     }
@@ -533,7 +536,10 @@ def reminder_prefs(user: User = Depends(get_current_user), db: Session = Depends
         "reminderScheduleMinutes": get_setting(db, "reminderScheduleMinutes", 60),
         "reminderLeadDays": get_setting(db, "reminderLeadDays", 3),
         "emailReminders": bool(get_setting(db, "emailReminders", False)),
+        "emailRecipientsHod": bool(get_setting(db, "emailRecipientsHod", True)),
+        "emailRecipientsFaculty": bool(get_setting(db, "emailRecipientsFaculty", True)),
         "emailConfigured": email_configured(),
+        "smtp": email_config_summary(),
         "reminderExpiryLeadDays": get_setting(db, "reminderExpiryLeadDays", 30),
         "canEdit": user.role in ("coordinator", "admin"),
         "lastGeneratedAt": get_setting(db, "remindersLastGeneratedAt"),
@@ -563,6 +569,12 @@ def set_reminder_prefs(body: ReminderPrefsIn, user: User = Depends(require_roles
             raise HTTPException(status_code=422, detail="Email delivery is not configured on the server. Set EVIDENT_EMAIL_ENABLED, EVIDENT_SMTP_HOST and EVIDENT_SMTP_FROM first.")
         set_setting(db, "emailReminders", body.emailReminders)
         changed.append("emailReminders")
+    if body.emailRecipientsHod is not None:
+        set_setting(db, "emailRecipientsHod", body.emailRecipientsHod)
+        changed.append("emailRecipientsHod")
+    if body.emailRecipientsFaculty is not None:
+        set_setting(db, "emailRecipientsFaculty", body.emailRecipientsFaculty)
+        changed.append("emailRecipientsFaculty")
     log_audit(db, user, "Reminder preferences updated", "Settings", "Reminder preferences", f"Updated: {', '.join(changed)}.")
     db.commit()
     return {"ok": True, "preferences": reminder_prefs(user, db)}
@@ -578,11 +590,43 @@ def test_reminder_email(user: User = Depends(require_roles("coordinator", "admin
         title="Evident SMTP test", body="This is a test message from Evident to confirm automated reminder delivery.",
         priority="low", department_id=user.department_id, created_at=now_iso(), last_seen_at=now_iso(),
     )
-    sent, note = send_reminder_email(db, probe, recipients=[user.email])
+    sent, note = send_reminder_email(db, probe, recipients=[user.email], actor=user)
     db.commit()
     if not sent:
         raise HTTPException(status_code=502, detail=note)
-    return {"ok": True, "sentAt": probe.email_sent_at, "to": user.email, "note": note}
+    return {"ok": True, "sentAt": probe.email_sent_at, "to": user.email, "note": note,
+            "smtp": email_config_summary()}
+
+
+@router.post("/reminders/{reminder_id}/retry-email")
+def retry_reminder_email(reminder_id: str, user: User = Depends(require_roles("coordinator", "admin")),
+                         db: Session = Depends(get_db)):
+    """Retry or send a reminder email. A success is recorded only after SMTP accepts the message."""
+    rem = db.get(Reminder, reminder_id)
+    if not rem:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    if rem.status != "open":
+        raise HTTPException(status_code=409, detail="Only open reminders can send email notifications.")
+    if not email_configured():
+        raise HTTPException(status_code=422, detail="Email delivery is not configured on the server. Set EVIDENT_EMAIL_ENABLED, EVIDENT_SMTP_HOST and EVIDENT_SMTP_FROM first.")
+    sent, note = send_reminder_email(db, rem, actor=user)
+    db.commit()
+    today = date.today().isoformat()
+    if not sent:
+        return {"ok": False, "sent": False, "note": note, "reminder": reminder_out(rem, db, today)}
+    return {"ok": True, "sent": True, "note": note, "reminder": reminder_out(rem, db, today)}
+
+
+@router.get("/reminders/email-log")
+def reminder_email_log(limit: int = Query(50, ge=1, le=200),
+                       user: User = Depends(require_roles("coordinator", "admin")), db: Session = Depends(get_db)):
+    rows = db.query(AuditEvent).filter(
+        AuditEvent.action.in_(["Reminder email sent", "Reminder email failed"])
+    ).order_by(AuditEvent.at.desc()).limit(limit).all()
+    return {"items": [{
+        "id": a.id, "at": a.at, "action": a.action, "userName": a.user_name, "role": a.role,
+        "reminderTitle": a.record_label, "details": a.details, "sent": a.action == "Reminder email sent",
+    } for a in rows]}
 
 
 @router.post("/reminders/generate")
@@ -1278,9 +1322,12 @@ def classification_model(user: User = Depends(get_current_user), db: Session = D
     } for c in rows]
     result = evaluate_model(criteria)
     result["feedbackCount"] = db.query(ClassificationFeedback).count()
+    result["approvedFeedbackCount"] = db.query(ClassificationFeedback).filter(ClassificationFeedback.review_status == "approved").count()
+    result["pendingFeedbackCount"] = db.query(ClassificationFeedback).filter(ClassificationFeedback.review_status == "pending").count()
     result["modelPolicy"] = (
         "The model runs locally on extracted text. Human verification is mandatory before evidence is approved. "
-        "Corrections are stored as feedback and are not used for automatic retraining."
+        "Corrections are stored as feedback and are not used for automatic retraining. A coordinator or administrator "
+        "must review feedback and explicitly run controlled retraining; rejected feedback is never used."
     )
     return result
 
@@ -1295,11 +1342,86 @@ def classification_feedback(limit: int = Query(50, ge=1, le=200),
             "predictedSub": f.predicted_sub, "predictedCategory": f.predicted_category,
             "correctedCriterion": f.corrected_criterion, "correctedSub": f.corrected_sub,
             "correctedCategory": f.corrected_category, "reviewerName": f.reviewer_name,
-            "note": f.note, "createdAt": f.created_at,
+            "note": f.note, "reviewStatus": f.review_status or "pending", "reviewedBy": f.reviewed_by or "",
+            "reviewedAt": f.reviewed_at, "createdAt": f.created_at,
         } for f in rows],
         "total": db.query(ClassificationFeedback).count(),
+        "approvedCount": db.query(ClassificationFeedback).filter(ClassificationFeedback.review_status == "approved").count(),
+        "pendingCount": db.query(ClassificationFeedback).filter(ClassificationFeedback.review_status == "pending").count(),
         "note": "Human corrections are retained for governed review. They are not applied to the model automatically.",
     }
+
+
+@router.post("/classification/feedback/{feedback_id}/review")
+def review_classification_feedback(feedback_id: str, body: FeedbackReviewIn,
+                                    user: User = Depends(require_roles("coordinator", "admin")),
+                                    db: Session = Depends(get_db)):
+    fb = db.get(ClassificationFeedback, feedback_id)
+    if not fb:
+        raise HTTPException(status_code=404, detail="Classification feedback not found.")
+    fb.review_status = body.decision
+    fb.reviewed_by = user.name
+    fb.reviewed_at = now_iso()
+    if body.note:
+        fb.note = (fb.note + " | " if fb.note else "") + f"Feedback review: {body.note.strip()[:300]}"
+    log_audit(db, user, "Classification feedback reviewed", "Classification feedback", feedback_id,
+              f"Marked {body.decision} for controlled retraining (correction {fb.predicted_criterion} -> {fb.corrected_criterion}). {body.note or ''}".strip())
+    db.commit()
+    return {"ok": True, "item": {
+        "id": fb.id, "documentId": fb.document_id, "predictedCriterion": fb.predicted_criterion,
+        "correctedCriterion": fb.corrected_criterion, "reviewStatus": fb.review_status,
+        "reviewedBy": fb.reviewed_by, "reviewedAt": fb.reviewed_at, "note": fb.note,
+    }}
+
+
+@router.post("/classification/retrain")
+def retrain_classification_model(body: RetrainIn, user: User = Depends(require_roles("coordinator", "admin")),
+                                 db: Session = Depends(get_db)):
+    """Controlled retraining from approved reviewer feedback only. The model is never changed automatically."""
+    if not body.confirm:
+        raise HTTPException(status_code=422, detail="Set confirm=true to start controlled retraining.")
+    from ..services import classifier
+    from ..services.documents import framework_criteria
+    rows = framework_criteria(db)
+    criteria = [{
+        "code": c.code, "name": c.name, "short_name": c.short_name, "description": c.description,
+        "reference": c.reference, "kind": c.kind, "subcriteria": c.subcriteria or [],
+    } for c in rows]
+    if not criteria:
+        raise HTTPException(status_code=422, detail="No active framework criteria are available for training.")
+    min_samples = body.minSamples if body.minSamples is not None else 3
+    min_samples = max(1, min(50, int(min_samples)))
+    approved = db.query(ClassificationFeedback).filter(ClassificationFeedback.review_status == "approved").all()
+    samples: list[dict] = []
+    used_ids: list[str] = []
+    for fb in approved:
+        doc = db.get(Document, fb.document_id)
+        if not doc:
+            continue
+        text = (doc.extracted_text or doc.excerpt or f"{doc.title}\n{doc.file_name}").strip()
+        if len(text) < 20:
+            continue
+        samples.append({
+            "feedback_id": fb.id, "text": text, "criterion": fb.corrected_criterion,
+            "category": fb.corrected_category or doc.category or "",
+        })
+        used_ids.append(fb.id)
+    if len(samples) < min_samples:
+        raise HTTPException(status_code=422, detail=f"At least {min_samples} approved feedback sample(s) with usable document text are needed; found {len(samples)}. Review feedback first.")
+    try:
+        meta = classifier.retrain_from_feedback(criteria, samples)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Retraining failed: {exc.__class__.__name__}: {str(exc)[:160]}")
+    evaluation = classifier.evaluate_model(criteria)
+    log_audit(db, user, "Classification model retrained", "Classification model", meta["modelVersion"],
+              f"Controlled retraining from {meta['feedbackSamples']} approved feedback sample(s) ({', '.join(used_ids[:10])}); "
+              "activation of the new local artifact succeeded. Synthetic held-out evaluation does not measure real-world accuracy.")
+    notify(db, "Classification model retrained", f"{user.name} ran controlled retraining with {meta['feedbackSamples']} approved reviewer correction(s). Version {meta['modelVersion']}.", "system", "/classification")
+    db.commit()
+    return {"ok": True, "model": meta, "evaluation": evaluation,
+            "note": "The retrained model is active for this framework only. Synthetic held-out metrics remain a wording test, not real-world accuracy."}
 
 
 # ===========================================================================

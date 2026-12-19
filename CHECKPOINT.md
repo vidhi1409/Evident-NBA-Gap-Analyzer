@@ -1,68 +1,73 @@
-# Evident Phase 2 — final status
+# Evident final status and verification notes
 
 Last updated: 19 December 2026.
 
-## What is complete and verified
+## Completed in this session
 
-- Typed framework rules (`backend/app/services/rules.py`): declarative validation for
-  `evidence_requirement`, `quantitative`, `qualitative` and `attainment`; unknown fields/inputs
-  rejected; `externally_validated` cannot be set from the framework editor; validation status is
-  `demo_provisional`, `source_declared` or `externally_validated`. Rule diff (`rulesAdded`,
-  `rulesRemoved`, `rulesChanged`) and cycle-scoped activation impact are implemented.
-- Evidence-driven scoring (`backend/app/services/engine.py`): rule-based, hybrid and baseline
-  modes; separate `evidenceCompleteness`, internal readiness, provisional marks, validated marks,
-  what-if (`kind=what_if`) and `officialDecision: null`; verified evidence only; duplicate content
-  counted once; missing inputs produce `not_calculable` with missing input names; eligibility,
-  weighted/ratio calculations, qualitative reviewer authorisation, score inputs and qualitative
-  assessments per framework/cycle/programme.
-- Granular reminders: `missing_subcriterion` with `subCode`/`evidenceType`, criterion-level
-  `missing_document` only when no verified evidence exists, expired/expiring documents, outdated
-  academic year, configurable due-soon and expiry lead days (including `0`), auto-resolve and
-  dedupe. Email is real SMTP only when configured; delivery is unverified because no SMTP server
-  is configured.
-- Quality and OCR: configurable document-type content templates, short readable documents pass
-  with a low-severity note, OCR preprocessing/deskew/language capability, page-wise OCR up to
-  `EVIDENT_OCR_MAX_PAGES`, real confidence only when returned by Tesseract, failed/skipped pages
-  recorded, processing history stored, `GET /api/system/ocr` and `/api/health` report real
-  capability. Tesseract is still not installed on this machine, so real OCR remains unverified.
-- Model-based classification: local scikit-learn TF-IDF (word + char n-grams) + logistic
-  regression trained on an author-written **synthetic** corpus; keyword baseline preserved as
-  comparison and fallback; ranked candidates, supporting terms/text, uncalibrated probability,
-  uncertainty flag, human corrections stored as feedback (not auto-retrained); model evaluation
-  endpoint reports held-out metrics, confusion matrix and limitations.
-- ERP REST connector: read-only GET sync with page/offset/cursor/none pagination, incremental
-  watermark, mapping validation, preview-only import, sync logs, retry, cancellation, and SSRF
-  protection (private/loopback/link-local/reserved hosts, credentials in URL, redirects and
-  non-http(s) schemes blocked by default). Verified only against in-test synthetic HTTP services;
-  no live ERP vendor connection exists.
-- Frontend: Scoring & evidence readiness page (rule results, inputs, qualitative form, what-if),
-  framework typed-rule JSON editor with templates and validation status/rule diff display,
-  classification model panel/candidates/uncertainty, reminder subcriterion/evidence type and
-  expiry lead days, OCR capability panel in Settings, ERP REST sync tab with logs/preview/retry/
-  cancel, updated Help content, expanded Hindi/Marathi dictionaries and `npm run check:i18n`.
-- Migration `0002_phase2_rules_ai_connector.py` is non-destructive and is applied to the local
-  development SQLite database (`backend/data/evident.db`) and local development PostgreSQL
-  database (bundled pgserver, current port in `backend/data/postgres_uri.txt`).
+- **Reminder email delivery (migration `0003_email_feedback`)**
+  - `reminders` now stores `email_status`, `email_error`, `email_attempts`, `email_recipients`, `email_last_attempt_at`.
+  - SMTP supports STARTTLS when offered, optional implicit TLS (`EVIDENT_SMTP_SSL`), timeouts and optional login.
+  - A reminder is marked `sent` only after the SMTP server accepts the message. Failures store the real error and can be retried.
+  - Recipient selection uses real users: assigned owner for assigned reminders, active HODs and/or faculty of the department (configurable), or active coordinators for institution reminders.
+  - Duplicate prevention: open reminders are emailed once; re-scanning does not resend; reopening resets the email state.
+  - Audit events record sent/failed attempts; `GET /api/reminders/email-log` exposes the log; `POST /api/reminders/{id}/retry-email` retries.
+  - Reminders page shows SMTP status (no secrets), recipient toggles, test-email, send/retry buttons, error details and delivery log.
+  - Verified with a controlled local SMTP test server for success, failure and retry. No live institutional SMTP credentials were available.
 
-## Test and build results
+- **Bulk processing reliability**
+  - SQLite uses WAL mode, a 15-second busy timeout and normal synchronous mode.
+  - Upload processing uses one background drain worker that waits while another worker holds the job lock, so queued files are not silently left behind.
+  - Transient database-busy errors inside document processing are recorded and retried up to 3 attempts; job-level exceptions requeue up to 3 attempts before failing.
+  - Stale `running` jobs are recovered to `queued` by the scheduler/worker after 10 minutes.
+  - Tested simultaneous batch upload of PDF, DOCX, XLSX, CSV and PNG plus invalid and broken files; every valid file reaches human review, invalid files fail individually and duplicate retries create no second record.
 
-- Backend SQLite: `47 passed, 1 skipped` (skipped test requires a real Tesseract engine).
-- Backend PostgreSQL (test database): `47 passed, 1 skipped`.
-- Frontend: `npm run typecheck` passed; `npm run build` passed (existing large-chunk warning);
-  `node scripts/check-i18n.mjs` passed.
+- **Classification feedback review and controlled retraining**
+  - `classification_feedback` now stores `review_status` (`pending`/`approved`/`rejected`), `reviewed_by`, `reviewed_at`.
+  - Coordinator/admin endpoints approve or reject feedback and explicitly retrain (`POST /api/classification/retrain`, `confirm=true`, default minimum 3 approved samples).
+  - Retraining uses the synthetic training corpus plus approved feedback only and writes a local joblib artifact under `EVIDENT_MODEL_DIR`. The artifact is bound to the active framework criteria signature and ignored when criteria change.
+  - Rejected feedback is excluded. New classifications report the active feedback model version and still require human review.
+  - Held-out metrics remain synthetic wording evaluation and clearly state that they are not real-world institutional accuracy.
+  - Classification page shows feedback status and provides approve/reject/retrain controls.
 
-## Remaining limits (honest)
+- **Backup and recovery hardening**
+  - Fixed retention to use the saved `backupRetentionDays` setting instead of only the environment default.
+  - SQLite backups now use SQLite's online backup API, so WAL contents are included in a consistent snapshot.
+  - Added tests for retention cleanup, failed backup partial-file cleanup, scheduled backup records, authorisation on restore/download, and restoring deleted uploaded file content so documents stay linked to their database records.
+  - Restores were performed only against isolated temporary test databases and storage.
 
-- Official NBA diploma framework and SAR documentation were not supplied. Scoring is provisional
-  and the default framework is labelled as a demonstration configuration.
-- Tesseract is absent locally. Real English/Hindi/Marathi OCR and real confidence values were not
-  verified with the engine; OCR paths were tested with mocks and the real-engine test skips.
-- The classifier is trained only on a small synthetic corpus. Its metrics do not estimate accuracy
-  on real institutional or scanned multilingual documents.
-- Deep explanatory text on older frontend pages still uses English; navigation, shell, shared
-  statuses, the Scoring page and updated controls are translated.
-- SMTP is not configured; reminder email delivery is unverified.
-- No live ERP vendor credentials exist; the REST connector is tested only against synthetic
-  in-process services.
-- Screenshots/browser click-through of the updated UI were not part of the automated checks.
-  Run `npm run dev -- --port 5180 --host 127.0.0.1` with the backend on port 8000 to inspect it.
+- **Multilingual UI**
+  - `PageHead` now translates page titles and eyebrow labels automatically; all page title/eyebrow keys exist in Hindi and Marathi.
+  - Added `Foundations` translation and expanded `scripts/check-i18n.mjs`: checks `t()` keys, dictionary parity and PageHead titles/eyebrows, and reports counts of untranslated PageHead descriptions and literal JSX/interface strings (`--strict` fails on untranslated text).
+  - Current check: 64 `t()` keys, 34 PageHead eyebrow/title keys, 132 HI/MR keys; 24 PageHead descriptions and 1144 literal JSX/interface strings are still English.
+
+## Migration state
+
+- `0001_initial` → `0002_phase2` → `0003_email_feedback` (all non-destructive).
+- Applied to local development SQLite (`backend/data/evident.db`) and local development PostgreSQL (URI in `backend/data/postgres_uri.txt`). Both report `0003_email_feedback (head)`.
+
+## Test results
+
+- Backend SQLite full suite: `56 passed, 1 skipped`.
+- Backend PostgreSQL full suite: `56 passed, 1 skipped`.
+- The skipped test requires a real Tesseract engine. Tesseract is not installed on this machine.
+- Frontend checks: `npm run typecheck` passed; `npm run check:i18n` passed with the untranslated-text report; `npm run build` passed (existing large-chunk warning) and `dist/` was rebuilt.
+- Browser smoke check against the running PostgreSQL backend and Vite dev server: login page, Reminders page (SMTP status, recipient toggles, email panel) and Classification page (Governed feedback and retrain controls) rendered without console errors. Mobile viewport 390×844 showed no horizontal overflow on Reminders or Classification. Hindi language switch persisted after reload and rendered the Scoring page title, navigation and official-decision label in Devanagari. Full click-through of every workflow and every screen at all breakpoints was not performed.
+
+## Backup and disaster recovery procedure (manual, isolated environment)
+
+1. Sign in as Administrator and open **Backup & recovery**.
+2. Create a backup and wait for status `success`. Confirm its SHA-256 and included database + stored files.
+3. Run **Verify** on the backup. A failed checksum or missing dump blocks restore.
+4. Download a copy to separate storage; the default backup folder is on the same machine as the database.
+5. For a restore drill, use a copy of the database and storage (never production or demo data): run `alembic upgrade head`, restore the archive into the isolated environment, start the backend against that database, and check that a document record opens and its file downloads.
+6. For a real declared restore: type `RESTORE`. Evident creates an automatic pre-restore safety backup, verifies integrity before swapping, restores the database and stored files, then invalidates old sessions on the next request as designed.
+7. Automatic scheduled backups use `backupAutoEnabled`, `backupIntervalHours` and `backupRetentionDays`. Retention removes old successful backup files and rows.
+
+## External dependencies that still prevent 100% completion
+
+- Official NBA diploma/polytechnic framework and SAR documents are not supplied. All scoring remains provisional on the demonstration framework.
+- Tesseract with `eng`, `hin` and `mar` language packs is not installed here. Real multilingual OCR and real OCR confidence values could not be verified; mocked tests and the skipped real-engine test remain.
+- No approved institutional SMTP account or credentials were supplied. Delivery was verified only against a local test SMTP server.
+- No approved live ERP vendor API, documentation or credentials exist. The connector was verified only against an isolated synthetic REST service.
+- Approved real institutional labelled documents are not available for independent classifier evaluation. Synthetic metrics are not real-world accuracy.
+- Full translation of deep legacy page copy/form labels/table headings into Hindi and Marathi is still pending; see i18n counts above.

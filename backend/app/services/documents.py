@@ -13,6 +13,7 @@ import time
 import uuid
 from pathlib import Path
 
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -1067,6 +1068,18 @@ def process_document(db: Session, doc_id: str) -> None:
     except Exception as exc:  # keep the document for retry
         db.rollback()
         doc = db.get(Document, doc_id)
+        transient = isinstance(exc, OperationalError) or "database is locked" in str(exc).lower()
+        if transient and attempt < 3:
+            if doc:
+                history = list(doc.processing_history or [])
+                history.append({"attempt": attempt, "at": now_iso(), "status": "retry_queued",
+                                "error": str(exc)[:300], "durationMs": int((time.time() - started) * 1000)})
+                doc.processing_history = history[-20:]
+                doc.status = "processing"
+                doc.processing_status = "queued"
+                doc.processing_error = f"Temporary database busy error; retry scheduled: {exc.__class__.__name__}"
+            db.commit()
+            raise
         if doc:
             history = list(doc.processing_history or [])
             doc.status = "failed"
@@ -1117,6 +1130,30 @@ def process_document(db: Session, doc_id: str) -> None:
 _job_lock = threading.Lock()
 
 
+def queued_job_count(db: Session) -> int:
+    return db.query(Job).filter(Job.status.in_(["queued", "running"])).count()
+
+
+def recover_stale_jobs(db: Session, older_than_seconds: int = 600) -> int:
+    """Return jobs stuck in 'running' (crash/timeout) to the queue so another worker can finish them."""
+    from datetime import datetime
+    cutoff = time.time() - older_than_seconds
+    recovered = 0
+    for job in db.query(Job).filter(Job.status == "running").all():
+        try:
+            updated = datetime.fromisoformat(job.updated_at).timestamp()
+        except Exception:
+            updated = 0
+        if updated < cutoff:
+            job.status = "queued"
+            job.error = "Recovered after a stale running state (worker timeout or restart)."
+            job.updated_at = now_iso()
+            recovered += 1
+    if recovered:
+        db.commit()
+    return recovered
+
+
 def process_next_job(db: Session) -> bool:
     """Process one queued job. Returns True when a job was handled."""
     if not _job_lock.acquire(blocking=False):
@@ -1144,8 +1181,12 @@ def process_next_job(db: Session) -> bool:
             job.status = "done"
             job.error = None
         except Exception as exc:
-            job.status = "failed"
-            job.error = f"{exc.__class__.__name__}: {str(exc)[:300]}"
+            if job.attempts < 3:
+                job.status = "queued"
+                job.error = f"Retry scheduled after {exc.__class__.__name__}: {str(exc)[:240]}"
+            else:
+                job.status = "failed"
+                job.error = f"{exc.__class__.__name__}: {str(exc)[:300]}"
         job.updated_at = now_iso()
         db.commit()
         return True

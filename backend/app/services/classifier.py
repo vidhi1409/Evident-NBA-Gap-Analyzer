@@ -13,7 +13,10 @@ from __future__ import annotations
 import hashlib
 import re
 from functools import lru_cache
+from datetime import datetime
+from pathlib import Path
 
+from ..config import get_settings
 from .classification_corpus import HELDOUT_SAMPLES, TRAIN_SAMPLES
 
 CATEGORY_CUES: dict[str, list[str]] = {
@@ -33,7 +36,14 @@ STOPWORDS = {
 
 MODEL_NAME = "evident-tfidf-logreg"
 MODEL_VERSION = "1.0.0"
+MODEL_FEEDBACK_VERSION = "2.0.0-feedback"
 CORPUS_NAME = "synthetic_curated_v1"
+FEEDBACK_CORPUS_NAME = "synthetic_curated_v1+approved_reviewer_feedback"
+ARTIFACT_FILENAME = "active_classifier.joblib"
+
+
+def _artifact_path() -> Path:
+    return get_settings().model_path / ARTIFACT_FILENAME
 
 
 def tokenize(text: str) -> list[str]:
@@ -153,33 +163,21 @@ def _baseline_classification(text: str, criteria: list[dict], reason: str = "") 
     }
 
 
-@lru_cache(maxsize=8)
-def _train_model(signature: str, criteria_key: tuple):
-    from sklearn.feature_extraction.text import TfidfVectorizer
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.pipeline import FeatureUnion, Pipeline
-
-    criteria = [
+def _criteria_from_key(criteria_key: tuple) -> list[dict]:
+    return [
         {
             "code": c[0], "name": c[1], "short_name": c[2], "description": c[3], "reference": c[4],
             "subcriteria": [{"code": s[0], "label": s[1], "hint": s[2]} for s in c[5]],
         }
         for c in criteria_key
     ]
-    codes = {c.get("code") for c in criteria}
-    texts, labels, cats = [], [], []
-    for code, cat, text in TRAIN_SAMPLES:
-        if code in codes:
-            texts.append(text)
-            labels.append(code)
-            cats.append(cat)
-    # Add framework criterion metadata as labelled training documents (domain vocabulary).
-    for c in criteria:
-        sub_text = " ".join(f"{s.get('label', '')} {s.get('hint', '')}" for s in (c.get("subcriteria") or []))
-        doc = f"{c.get('name', '')} {c.get('short_name', '')} {c.get('description', '')} {c.get('reference', '')} {sub_text}"
-        texts.append(doc)
-        labels.append(c.get("code"))
-        cats.append(_default_category_for(c.get("code", "")))
+
+
+def _fit_models(texts: list[str], labels: list[str], cats: list[str]):
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import FeatureUnion, Pipeline
+
     if len(set(labels)) < 2:
         raise RuntimeError("Need at least two criteria with training samples to fit the classifier.")
     vectorizer = FeatureUnion([
@@ -202,6 +200,116 @@ def _train_model(signature: str, criteria_key: tuple):
     return criterion_model, category_model
 
 
+def _synthetic_training_data(criteria: list[dict]) -> tuple[list[str], list[str], list[str]]:
+    codes = {c.get("code") for c in criteria}
+    texts, labels, cats = [], [], []
+    for code, cat, text in TRAIN_SAMPLES:
+        if code in codes:
+            texts.append(text)
+            labels.append(code)
+            cats.append(cat)
+    # Add framework criterion metadata as labelled training documents (domain vocabulary).
+    for c in criteria:
+        sub_text = " ".join(f"{s.get('label', '')} {s.get('hint', '')}" for s in (c.get("subcriteria") or []))
+        doc = f"{c.get('name', '')} {c.get('short_name', '')} {c.get('description', '')} {c.get('reference', '')} {sub_text}"
+        texts.append(doc)
+        labels.append(c.get("code"))
+        cats.append(_default_category_for(c.get("code", "")))
+    return texts, labels, cats
+
+
+@lru_cache(maxsize=8)
+def _train_model(signature: str, criteria_key: tuple):
+    criteria = _criteria_from_key(criteria_key)
+    texts, labels, cats = _synthetic_training_data(criteria)
+    return _fit_models(texts, labels, cats)
+
+
+def _criteria_key(criteria: list[dict]) -> tuple:
+    return tuple(
+        (c.get("code"), c.get("name"), c.get("short_name") or c.get("shortName", ""), (c.get("description") or "")[:400],
+         c.get("reference", ""), tuple(sorted((s.get("code"), s.get("label"), s.get("hint")) for s in (c.get("subcriteria") or []))))
+        for c in criteria
+    )
+
+
+def _load_active_artifact(signature: str, criteria_key: tuple) -> dict | None:
+    """Load the active retrained artifact only when it was trained for the current framework criteria."""
+    path = _artifact_path()
+    if not path.is_file():
+        return None
+    try:
+        import joblib
+        data = joblib.load(path)
+        if not isinstance(data, dict):
+            return None
+        if data.get("signature") != signature:
+            return None
+        if tuple(data.get("criteria_key") or ()) != tuple(criteria_key):
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def clear_active_artifact() -> bool:
+    path = _artifact_path()
+    if path.exists():
+        path.unlink(missing_ok=True)
+        return True
+    return False
+
+
+def retrain_from_feedback(criteria: list[dict], feedback_samples: list[dict]) -> dict:
+    """Controlled retraining from APPROVED reviewer corrections only.
+
+    feedback_samples: [{'feedback_id', 'text', 'criterion', 'category'}]. The synthetic held-out split
+    stays untouched and separate so evaluation remains honest and has no training leakage.
+    """
+    import joblib
+
+    signature = criteria_signature(criteria)
+    criteria_key = _criteria_key(criteria)
+    codes = {c.get("code") for c in criteria}
+    texts, labels, cats = _synthetic_training_data(criteria)
+    valid_cats = set(cats)
+    used_ids: list[str] = []
+    added = 0
+    for item in feedback_samples:
+        code = str(item.get("criterion") or "").strip()
+        text = str(item.get("text") or "").strip()
+        if code not in codes or len(text) < 20:
+            continue
+        cat = str(item.get("category") or "").strip()
+        if cat not in valid_cats:
+            cat = _default_category_for(code)
+        texts.append(text[:40_000])
+        labels.append(code)
+        cats.append(cat)
+        used_ids.append(str(item.get("feedback_id") or ""))
+        added += 1
+    if added == 0:
+        raise ValueError("No approved feedback samples have usable text and a valid criterion.")
+    criterion_model, category_model = _fit_models(texts, labels, cats)
+    trained_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    version = f"{MODEL_FEEDBACK_VERSION}-{len(used_ids)}"
+    artifact = {
+        "signature": signature, "criteria_key": criteria_key, "criterion_model": criterion_model,
+        "category_model": category_model, "modelVersion": version, "trainedAt": trained_at,
+        "feedbackIds": used_ids, "feedbackSamples": added, "trainingSamples": len(texts),
+    }
+    path = _artifact_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".joblib.tmp")
+    joblib.dump(artifact, tmp)
+    tmp.replace(path)
+    _train_model.cache_clear()
+    return {
+        "modelVersion": version, "trainedAt": trained_at, "feedbackSamples": added,
+        "feedbackIds": used_ids, "trainingSamples": len(texts), "artifact": ARTIFACT_FILENAME,
+    }
+
+
 def _default_category_for(code: str) -> str:
     return {
         "C1": "Policy document", "C2": "Course file", "C3": "Attainment sheet", "C4": "Student record",
@@ -211,16 +319,10 @@ def _default_category_for(code: str) -> str:
 
 
 def _get_models(criteria: list[dict]):
-    key = []
-    for c in criteria:
-        d = dict(c)
-        d["subcriteria"] = list(c.get("subcriteria") or [])
-        key.append(d)
-    criteria_key = tuple(
-        (c.get("code"), c.get("name"), c.get("short_name") or c.get("shortName", ""), (c.get("description") or "")[:400],
-         c.get("reference", ""), tuple(sorted((s.get("code"), s.get("label"), s.get("hint")) for s in (c.get("subcriteria") or []))))
-        for c in criteria
-    )
+    criteria_key = _criteria_key(criteria)
+    artifact = _load_active_artifact(criteria_signature(criteria), criteria_key)
+    if artifact is not None:
+        return artifact["criterion_model"], artifact["category_model"]
     return _train_model(criteria_signature(criteria), criteria_key)
 
 
@@ -246,6 +348,7 @@ def classify_with_model(text: str, file_name: str, category: str, criteria: list
     if not criteria:
         return _baseline_classification(combined, criteria, "No active framework criteria.")
     try:
+        artifact = _load_active_artifact(criteria_signature(criteria), _criteria_key(criteria))
         criterion_model, category_model = _get_models(criteria)
     except Exception as exc:
         result = _baseline_classification(combined, criteria, f"Model unavailable, keyword baseline used ({exc.__class__.__name__}).")
@@ -296,6 +399,7 @@ def classify_with_model(text: str, file_name: str, category: str, criteria: list
             "supporting_terms": b["matched_terms"][:8] if b else [],
         })
 
+    using_feedback = artifact is not None
     uncertain = bool(top_prob < threshold or margin < margin_threshold)
     top_baseline = baseline[0]
     supporting_terms = ranked[0]["supporting_terms"]
@@ -307,7 +411,9 @@ def classify_with_model(text: str, file_name: str, category: str, criteria: list
         f"Predicted document category: {pred_cat}. "
         + ("The model is uncertain; human classification is required. " if uncertain else "")
         + f"Keyword baseline independently suggested {top_baseline['criterion_id']} at {top_baseline['score']}% overlap. "
-        + "The model was trained on a small synthetic labelled corpus; this is a suggestion, not an accuracy guarantee. "
+        + ("The model was retrained on the synthetic labelled corpus plus approved reviewer feedback; this is a suggestion, not an accuracy guarantee. "
+           if using_feedback else
+           "The model was trained on a small synthetic labelled corpus; this is a suggestion, not an accuracy guarantee. ")
         + "A human reviewer must verify the mapping before the document counts as evidence."
     )
     return {
@@ -326,10 +432,11 @@ def classify_with_model(text: str, file_name: str, category: str, criteria: list
         "semantic_similarity": None,
         "keyword_similarity": top_baseline["score"],
         "margin": round(margin, 4),
-        "method": "tfidf_logreg_hybrid_v1",
-        "model_name": MODEL_NAME,
-        "model_version": MODEL_VERSION,
-        "training_corpus": CORPUS_NAME,
+        "method": "tfidf_logreg_feedback_v2" if using_feedback else "tfidf_logreg_hybrid_v1",
+        "model_name": "evident-tfidf-logreg-feedback" if using_feedback else MODEL_NAME,
+        "model_version": artifact["modelVersion"] if using_feedback else MODEL_VERSION,
+        "training_corpus": FEEDBACK_CORPUS_NAME if using_feedback else CORPUS_NAME,
+        "retrained_with_feedback": using_feedback,
         "model_trained": True,
         "rationale": explanation,
         "explanation": explanation,
@@ -360,9 +467,11 @@ def evaluate_model(criteria: list[dict]) -> dict:
     if not criteria or not held:
         return {"available": False, "reason": "No active criteria with held-out evaluation samples."}
     try:
+        artifact = _load_active_artifact(criteria_signature(criteria), _criteria_key(criteria))
         criterion_model, _ = _get_models(criteria)
     except Exception as exc:
         return {"available": False, "reason": f"Model unavailable: {exc.__class__.__name__}: {str(exc)[:160]}"}
+    using_feedback = artifact is not None
     y_true = [code for code, _ in held]
     y_pred_model = list(criterion_model.predict([t for _, t in held]))
     y_pred_base = []
@@ -384,15 +493,21 @@ def evaluate_model(criteria: list[dict]) -> dict:
     return {
         "available": True,
         "evaluatedAt": __import__("datetime").datetime.now().astimezone().isoformat(timespec="seconds"),
-        "model": MODEL_NAME, "modelVersion": MODEL_VERSION,
-        "method": "tfidf_logreg_hybrid_v1",
+        "model": "evident-tfidf-logreg-feedback" if using_feedback else MODEL_NAME,
+        "modelVersion": artifact["modelVersion"] if using_feedback else MODEL_VERSION,
+        "method": "tfidf_logreg_feedback_v2" if using_feedback else "tfidf_logreg_hybrid_v1",
+        "retrainedWithFeedback": using_feedback,
+        "approvedFeedbackSamplesUsed": artifact.get("feedbackSamples", 0) if using_feedback else 0,
         "dataset": {
-            "name": CORPUS_NAME,
-            "type": "synthetic_curated_templates",
-            "trainingSamples": len([1 for c, _, _ in TRAIN_SAMPLES if c in code_set]) + len(criteria),
+            "name": FEEDBACK_CORPUS_NAME if using_feedback else CORPUS_NAME,
+            "type": "synthetic_curated_templates_plus_approved_feedback" if using_feedback else "synthetic_curated_templates",
+            "trainingSamples": len([1 for c, _, _ in TRAIN_SAMPLES if c in code_set]) + len(criteria)
+                              + (int(artifact.get("feedbackSamples", 0)) if using_feedback else 0),
             "heldOutSamples": len(held),
             "split": "disjoint wording templates; no document appears in both splits",
             "realInstitutionalData": False,
+            "approvedFeedbackIncluded": bool(using_feedback),
+            "feedbackReviewedOutOfSample": True,
         },
         "metrics": {
             "accuracy": round(acc, 4),
@@ -410,7 +525,9 @@ def evaluate_model(criteria: list[dict]) -> dict:
             "note": "Both classifiers were scored on the same held-out synthetic split.",
         },
         "limitations": [
-            "Training and evaluation use small, author-written synthetic samples, not real institutional documents.",
+            ("The model includes approved reviewer feedback, but held-out evaluation samples are still author-written synthetic wording, not an independent real institutional test set."
+             if using_feedback else
+             "Training and evaluation use small, author-written synthetic samples, not real institutional documents."),
             "Held-out samples test wording variation only; they do not estimate accuracy on scanned or multilingual records.",
             "Probabilities are uncalibrated logistic-regression outputs and are not an accuracy guarantee.",
             "Criterion metadata from the active framework was added to training, so results are version-specific.",

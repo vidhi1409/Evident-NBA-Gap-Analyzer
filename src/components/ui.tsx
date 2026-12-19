@@ -9,6 +9,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useI18n } from '../lib/i18n';
 import {
   AlertCircle,
   AlertTriangle,
@@ -721,12 +722,14 @@ export function PageHead({
   description?: ReactNode;
   actions?: ReactNode;
 }) {
+  const { t } = useI18n();
+  const translatedDescription = typeof description === 'string' ? t(description) : description;
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 max-w-3xl">
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 className="page-title mt-1">{title}</h1>
-        {description && <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{description}</p>}
+        <p className="eyebrow">{t(eyebrow)}</p>
+        <h1 className="page-title mt-1">{t(title)}</h1>
+        {translatedDescription && <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{translatedDescription}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

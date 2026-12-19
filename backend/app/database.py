@@ -24,9 +24,16 @@ def _build_engine():
     eng = create_engine(url, connect_args=connect_args, pool_pre_ping=True, future=True)
     if url.startswith("sqlite"):
         @event.listens_for(eng, "connect")
-        def _fk_on(dbapi_conn, _record):  # pragma: no cover - driver callback
+        def _sqlite_setup(dbapi_conn, _record):  # pragma: no cover - driver callback
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
+            cur.execute("PRAGMA busy_timeout=15000")
+            try:
+                if not str(eng.url.database or "").startswith(":memory:"):
+                    cur.execute("PRAGMA journal_mode=WAL")
+                    cur.execute("PRAGMA synchronous=NORMAL")
+            except Exception:
+                pass
             cur.close()
     return eng
 

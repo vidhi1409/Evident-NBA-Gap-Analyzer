@@ -20,14 +20,15 @@ def _scheduler_loop() -> None:
     """Background scheduler: processes DB jobs, reminder scans and scheduled backups."""
     from .models import BackupRecord
     from .services import get_setting, set_setting
-    from .services.documents import process_next_job
+    from .services.documents import process_next_job, recover_stale_jobs
     from .services.engine import create_backup, generate_reminders
 
     settings = get_settings()
     while not _stop.is_set():
         db = SessionLocal()
         try:
-            # 1. Process queued jobs (document pipeline etc.)
+            # 1. Recover stale jobs and process queued jobs (document pipeline etc.)
+            recover_stale_jobs(db)
             handled = 0
             while process_next_job(db) and handled < 20:
                 handled += 1

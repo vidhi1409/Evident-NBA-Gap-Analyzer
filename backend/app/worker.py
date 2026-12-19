@@ -13,7 +13,7 @@ from datetime import datetime
 from .database import SessionLocal
 from .models import BackupRecord
 from .services import get_setting, set_setting
-from .services.documents import process_next_job
+from .services.documents import process_next_job, recover_stale_jobs
 from .services.engine import create_backup, generate_reminders
 
 
@@ -21,6 +21,7 @@ def run_once() -> int:
     handled = 0
     db = SessionLocal()
     try:
+        recover_stale_jobs(db)
         while process_next_job(db) and handled < 100:
             handled += 1
     finally:

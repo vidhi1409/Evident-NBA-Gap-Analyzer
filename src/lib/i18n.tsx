@@ -27,6 +27,7 @@ const HI: Dict = {
   'Accreditation intelligence': 'प्रत्यायन बुद्धिमत्ता',
   'Progress & reporting': 'प्रगति और रिपोर्टिंग',
   'Administration': 'प्रशासन',
+  Foundations: 'मूल बातें',
   // Navigation
   Overview: 'अवलोकन',
   'Department overview': 'विभाग अवलोकन',
@@ -168,6 +169,7 @@ const MR: Dict = {
   'Accreditation intelligence': 'प्रत्यायन बुद्धिमत्ता',
   'Progress & reporting': 'प्रगती आणि अहवाल',
   'Administration': 'प्रशासन',
+  Foundations: 'मूलभूत गोष्टी',
   Overview: 'आढावा',
   'Department overview': 'विभाग आढावा',
   Notifications: 'सूचना',

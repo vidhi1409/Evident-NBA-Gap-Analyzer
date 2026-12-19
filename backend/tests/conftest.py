@@ -19,6 +19,7 @@ os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 os.environ["EVIDENT_JWT_SECRET"] = "test-secret-key-that-is-longer-than-thirty-two-bytes"
 os.environ["EVIDENT_STORAGE_DIR"] = str(TMP_ROOT / "storage")
 os.environ["EVIDENT_BACKUP_DIR"] = str(TMP_ROOT / "backups")
+os.environ["EVIDENT_MODEL_DIR"] = str(TMP_ROOT / "models")
 os.environ["EVIDENT_SCHEDULER_ENABLED"] = "false"
 os.environ["EVIDENT_EMAIL_ENABLED"] = "false"
 os.environ["EVIDENT_DEMO_DATE"] = "2026-12-15"
