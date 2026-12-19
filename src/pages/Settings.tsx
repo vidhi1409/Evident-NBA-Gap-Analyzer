@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -21,6 +21,7 @@ import {
   SelectInput,
   TextInput,
 } from '../components/ui';
+import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cn, fmtDate, roleLabel } from '../lib/utils';
 import type { AppSettings, Role } from '../types';
@@ -75,8 +76,19 @@ function ToggleRow({
   );
 }
 
+interface OcrStatus {
+  available: boolean; engine: string; engineVersion: string | null; languagesRequested: string[];
+  languagesAvailable: string[]; languagesMissing: string[]; installedLanguages?: string[];
+  maxPages?: number; pageTimeoutSeconds?: number; note?: string;
+}
+
 export default function Settings() {
   const { state, currentUser, updateSettings, resetDemo, setAcademicYear, setProgram, toast } = useStore();
+  const [ocrStatus, setOcrStatus] = useState<OcrStatus | null>(null);
+
+  useEffect(() => {
+    void api<OcrStatus>('/api/system/ocr').then(setOcrStatus).catch(() => undefined);
+  }, []);
   const user = currentUser!;
   const navigate = useNavigate();
   const [resetOpen, setResetOpen] = useState(false);
@@ -269,6 +281,27 @@ export default function Settings() {
 
         {/* Right column */}
         <div className="space-y-5">
+          <section className="card p-5" aria-labelledby="set-ocr-title">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="eyebrow">Server capability</p>
+                <h2 id="set-ocr-title" className="section-title mt-0.5">OCR engine & languages</h2>
+              </div>
+              <Badge tone={ocrStatus?.available ? 'sage' : 'gold'}>{ocrStatus ? (ocrStatus.available ? 'Available' : 'Not available') : 'Checking…'}</Badge>
+            </div>
+            {ocrStatus && (
+              <div className="mt-3 space-y-1.5 text-[11.5px]">
+                <p className="text-muted">Engine: <span className="font-semibold text-charcoal">{ocrStatus.engine}{ocrStatus.engineVersion ? ` ${ocrStatus.engineVersion}` : ''}</span></p>
+                <p className="text-muted">Requested languages: <span className="font-mono text-charcoal">{ocrStatus.languagesRequested.join(', ') || '—'}</span></p>
+                <p className="text-muted">Available: <span className="font-mono text-charcoal">{ocrStatus.languagesAvailable.join(', ') || 'none'}</span></p>
+                {ocrStatus.languagesMissing.length > 0 && <p className="text-wine">Missing language data: <span className="font-mono">{ocrStatus.languagesMissing.join(', ')}</span></p>}
+                {ocrStatus.maxPages && <p className="text-muted">Page-wise OCR limit: {ocrStatus.maxPages} pages · {ocrStatus.pageTimeoutSeconds ?? 45}s per page</p>}
+                <p className="text-[10.5px] leading-snug text-muted">{ocrStatus.note}</p>
+              </div>
+            )}
+            <p className="mt-2 text-[10.5px] leading-snug text-muted">Values come from the real server engine check. OCR confidence is reported only when Tesseract returns it; it is never invented.</p>
+          </section>
+
           <section className="card p-5" aria-labelledby="set-profile-title">
             <div className="flex items-start justify-between gap-3">
               <div>

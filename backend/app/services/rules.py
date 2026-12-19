@@ -143,7 +143,8 @@ def _validate_calculation(calc: Any, declared: set[str]) -> dict:
         num = str(calc.get("numeratorInput", "")).strip()
         den = str(calc.get("denominatorInput", "")).strip()
         if num not in declared or den not in declared:
-            raise ValueError("ratio_scaled requires declared numeratorInput and denominatorInput.")
+            missing = num if num not in declared else den
+            raise ValueError(f"ratio_scaled input '{missing}' is not declared in rule inputs.")
         try:
             cap = float(calc.get("cap", 1))
         except (TypeError, ValueError):
@@ -154,7 +155,7 @@ def _validate_calculation(calc: Any, declared: set[str]) -> dict:
     elif method == "linear_scale":
         inp = str(calc.get("input", "")).strip()
         if inp not in declared:
-            raise ValueError("linear_scale requires a declared 'input'.")
+            raise ValueError(f"linear_scale input '{inp}' is not declared in rule inputs.")
         try:
             lo, hi = float(calc.get("min", 0)), float(calc.get("max", 100))
         except (TypeError, ValueError):

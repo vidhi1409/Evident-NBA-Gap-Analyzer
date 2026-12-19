@@ -553,6 +553,11 @@ def set_reminder_prefs(body: ReminderPrefsIn, user: User = Depends(require_roles
             raise HTTPException(status_code=422, detail="Lead days must be between 0 and 30.")
         set_setting(db, "reminderLeadDays", body.reminderLeadDays)
         changed.append("leadDays")
+    if body.reminderExpiryLeadDays is not None:
+        if not 0 <= body.reminderExpiryLeadDays <= 180:
+            raise HTTPException(status_code=422, detail="Expiry lead days must be between 0 and 180.")
+        set_setting(db, "reminderExpiryLeadDays", body.reminderExpiryLeadDays)
+        changed.append("expiryLeadDays")
     if body.emailReminders is not None:
         if body.emailReminders and not email_configured():
             raise HTTPException(status_code=422, detail="Email delivery is not configured on the server. Set EVIDENT_EMAIL_ENABLED, EVIDENT_SMTP_HOST and EVIDENT_SMTP_FROM first.")

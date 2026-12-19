@@ -23,7 +23,7 @@ const STEPS: { key: string; label: string }[] = [
   { key: 'extracting', label: 'Extracting text' },
   { key: 'ocr', label: 'OCR (images / scanned)' },
   { key: 'quality_check', label: 'Quality checks' },
-  { key: 'classifying', label: 'Rule-based classification' },
+  { key: 'classifying', label: 'Model-based classification' },
   { key: 'needs_review', label: 'Human review' },
 ];
 
@@ -109,7 +109,7 @@ export default function Queue() {
       <PageHead
         eyebrow="Evidence management"
         title="Processing queue"
-        description="Live status of uploaded documents from the server pipeline: extraction, OCR where needed, quality checks, rule-based classification and human review."
+        description="Live status of uploaded documents from the server pipeline: extraction, OCR where needed, quality checks, model-based classification and human review."
         actions={<Badge tone={processingCount ? 'olive' : 'neutral'} className="bg-ivory/80">{processingCount} processing · {reviewCount} awaiting review · {failedCount} failed</Badge>}
       />
 

@@ -710,8 +710,10 @@ def generate_reminders(db: Session) -> dict:
     except ValueError:
         deadline_date = today + timedelta(days=16)
     selected_year = str(get_setting(db, "selectedAcademicYear", "2025-26"))
-    lead_days = max(0, min(60, int(get_setting(db, "reminderLeadDays", 3) or 3)))
-    expiry_lead_days = max(0, min(180, int(get_setting(db, "reminderExpiryLeadDays", 30) or 30)))
+    raw_lead_days = get_setting(db, "reminderLeadDays", 3)
+    lead_days = max(0, min(60, int(3 if raw_lead_days is None else raw_lead_days)))
+    raw_expiry_days = get_setting(db, "reminderExpiryLeadDays", 30)
+    expiry_lead_days = max(0, min(180, int(30 if raw_expiry_days is None else raw_expiry_days)))
     criteria = framework_criteria(db)
     depts = db.query(Department).all()
     docs = db.query(Document).filter(Document.deleted_at.is_(None)).all()

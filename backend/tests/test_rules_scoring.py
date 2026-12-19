@@ -84,10 +84,10 @@ def _full_rules():
     ]
 
 
-def _upload_verified(client, coord, name, sub_item):
+def _upload_verified(client, coord, name, sub_item, content=None):
     r = client.post(
         "/api/evidence/upload", headers=coord,
-        files=[("files", (name, make_pdf(C3_TEXT), "application/pdf"))],
+        files=[("files", (name, content if content is not None else make_pdf(C3_TEXT), "application/pdf"))],
         data={"departmentId": "AI", "academicYear": "2025-26", "category": "Attainment sheet"},
     )
     assert r.status_code == 200, r.text
@@ -159,7 +159,8 @@ def test_rule_based_scoring_evidence_inputs_qualitative_and_duplicates(client, a
     assert all("missing_inputs" in str(r["pendingVerification"]) or r["status"] in ("not_satisfied", "pending_verification") for r in c3["rules"])
 
     # Evidence: verify C3.1 only -> partial credit, remaining two still required
-    d1 = _upload_verified(client, coord, "mapping_matrix.pdf", "C3.1 · CO-PO-PSO mapping matrix")
+    original_pdf = make_pdf(C3_TEXT)
+    d1 = _upload_verified(client, coord, "mapping_matrix.pdf", "C3.1 · CO-PO-PSO mapping matrix", content=original_pdf)
     sc = client.get("/api/scoring/current?programmeId=" + prog, headers=coord).json()
     ev = next(r for r in sc["breakdown"][0]["rules"] if r["ruleId"] == "R-EV")
     assert ev["status"] == "partial" and ev["calculatedMarks"] == round(40 / 3, 2) and ev["evidenceSatisfied"] == 1
@@ -168,7 +169,7 @@ def test_rule_based_scoring_evidence_inputs_qualitative_and_duplicates(client, a
     # Duplicate content of the same evidence must not satisfy another requirement or increase marks
     dup = client.post(
         "/api/evidence/upload", headers=coord,
-        files=[("files", ("mapping_matrix_copy.pdf", make_pdf(C3_TEXT), "application/pdf"))],
+        files=[("files", ("mapping_matrix_copy.pdf", original_pdf, "application/pdf"))],
         data={"departmentId": "AI", "academicYear": "2025-26", "category": "Attainment sheet", "allowDuplicate": "true"},
     )
     assert dup.status_code == 200, dup.text

@@ -37,6 +37,7 @@ import {
   Tooltip,
 } from '../components/ui';
 import { CRITERION_MAP } from '../data/seed';
+import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cn, fmtDateTime } from '../lib/utils';
 import type { CriterionId, EvidenceDoc } from '../types';
@@ -97,8 +98,21 @@ Policy: Automatic suggestions never count as verified evidence until a coordinat
   ];
 }
 
+interface ModelInfo {
+  available: boolean; reason?: string; method?: string; model?: string; modelVersion?: string;
+  dataset?: { name: string; type: string; trainingSamples: number; heldOutSamples: number; realInstitutionalData: boolean };
+  metrics?: { accuracy: number; macroPrecision: number; macroRecall: number; macroF1: number };
+  baselineComparison?: { method: string; accuracy: number; delta: number; note: string };
+  limitations?: string[]; feedbackCount?: number; modelPolicy?: string;
+}
+
 export default function Classification() {
   const { state, currentUser, reviewClassification, updateDocMetadata, toast } = useStore();
+  const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
+
+  useEffect(() => {
+    void api<ModelInfo>('/api/classification/model').then(setModelInfo).catch(() => undefined);
+  }, []);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const user = currentUser!;
@@ -159,6 +173,14 @@ export default function Classification() {
 
   const panes = selected ? previewPanes(selected) : [];
   const low = selected ? selected.confidence < threshold : false;
+  const cls = (selected?.classification ?? {}) as Record<string, unknown>;
+  const clsModel = Boolean(cls.model_trained);
+  const ranked = (Array.isArray(cls.ranked_candidates) ? cls.ranked_candidates : []) as {
+    criterion_id: string; criterion_name?: string; sub_item?: string; model_probability?: number; score?: number;
+    keyword_overlap_score?: number; supporting_terms?: string[];
+  }[];
+  const supportingTerms = (Array.isArray(cls.supporting_terms) ? cls.supporting_terms : []) as string[];
+  const clsUncertain = Boolean(cls.uncertain);
   const changed = selected ? choice.criterionId !== selected.criterionId || choice.subItem !== selected.subItem : false;
   const alternatives = selected
     ? ALTERNATIVES[selected.criterionId].map((id, i) => ({ id, similarity: Math.max(28, selected.confidence - (i + 1) * 13 - (i === 0 && selected.confidence > 85 ? 4 : 0)) }))
@@ -221,6 +243,43 @@ export default function Classification() {
         description="Compare the extracted document context with the rule-based criterion suggestion. Nothing counts as verified until you decide."
         actions={<Badge tone="gold" dot className="bg-ivory/80">Human decision required</Badge>}
       />
+
+      {modelInfo && (
+        <section className="card p-4 sm:p-5" aria-label="Classification model information">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="eyebrow">Classification model</p>
+              <h2 className="section-title mt-1">Local TF-IDF + logistic regression model</h2>
+            </div>
+            <Badge tone={modelInfo.available ? 'olive' : 'gold'}>{modelInfo.available ? `${modelInfo.method ?? 'model'} · v${modelInfo.modelVersion ?? '—'}` : 'Model unavailable · keyword fallback'}</Badge>
+          </div>
+          {modelInfo.available && modelInfo.metrics && modelInfo.dataset ? (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Held-out accuracy</p>
+                <p className="mt-0.5 font-display text-[17px] font-extrabold text-charcoal">{(modelInfo.metrics.accuracy * 100).toFixed(1)}%</p>
+              </div>
+              <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Keyword baseline</p>
+                <p className="mt-0.5 font-display text-[17px] font-extrabold text-charcoal">{((modelInfo.baselineComparison?.accuracy ?? 0) * 100).toFixed(1)}%</p>
+              </div>
+              <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Samples</p>
+                <p className="mt-0.5 font-display text-[17px] font-extrabold text-charcoal">{modelInfo.dataset.trainingSamples} train · {modelInfo.dataset.heldOutSamples} held-out</p>
+              </div>
+              <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Human corrections stored</p>
+                <p className="mt-0.5 font-display text-[17px] font-extrabold text-charcoal">{modelInfo.feedbackCount ?? 0}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-2 text-[11.5px] text-muted">{modelInfo.reason ?? 'The model could not be evaluated with the active criteria.'}</p>
+          )}
+          <p className="mt-2 text-[11px] leading-relaxed text-muted">
+            Trained on a small <strong>synthetic</strong> curated corpus, not real institutional documents. Probabilities are uncalibrated and are not semantic similarity. Human verification is always required. Corrections are stored as feedback and are not used for automatic retraining.
+          </p>
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
@@ -404,7 +463,7 @@ export default function Classification() {
                   <div className="rounded-[16px] border border-olive-100 bg-olive-50/65 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="eyebrow text-olive-700">Suggested classification (rule-based baseline)</p>
+                        <p className="eyebrow text-olive-700">{clsModel ? 'Model suggestion · human review required' : 'Suggested classification (keyword baseline)'}</p>
                         <div className="mt-2 flex items-center gap-2.5">
                           <span className="flex h-10 w-11 shrink-0 items-center justify-center rounded-[12px] bg-olive-600 font-display text-[15px] font-extrabold text-ivory">{selected.criterionId}</span>
                           <div className="min-w-0">
@@ -415,25 +474,62 @@ export default function Classification() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em] text-olive-800 tabular">{selected.confidence}%</p>
-                        <p className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">match score</p>
+                        <p className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">{clsModel ? 'uncalibrated probability' : 'keyword match score'}</p>
                       </div>
                     </div>
                     <div className="mt-3">
-                      <ProgressBar value={selected.confidence} tone={low ? 'terra' : 'olive'} label={`Rule-based match score ${selected.confidence} percent`} />
-                      <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted">
+                      <ProgressBar value={selected.confidence} tone={low ? 'terra' : 'olive'} label={`${clsModel ? 'Model probability' : 'Keyword match score'} ${selected.confidence} percent`} />
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-muted">
                         <span>Threshold {threshold}%</span>
-                        <span className="font-semibold">Keyword baseline · not a calibrated AI probability</span>
+                        <span className="font-semibold">{clsModel ? 'Uncalibrated model probability · not calibrated confidence or semantic similarity' : 'Keyword baseline · not a trained model probability'}</span>
                       </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {clsModel && <Badge tone="olive">{String(cls.method ?? 'tfidf_logreg_hybrid_v1')}</Badge>}
+                      {clsModel && <Badge tone={clsUncertain ? 'gold' : 'sage'}>{clsUncertain ? 'Uncertain · human review required' : 'Suggested · human review required'}</Badge>}
+                      {(cls.predicted_category as string) && <Badge tone="neutral">Category: {String(cls.predicted_category)}</Badge>}
+                      {cls.calibrated_probability === null && clsModel && <Badge tone="neutral">Not calibrated</Badge>}
                     </div>
                     <div className="mt-3 rounded-[12px] bg-ivory/80 px-3 py-2.5">
                       <p className="font-display text-[11.5px] font-bold text-charcoal">Why this suggestion was made</p>
                       <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                        {low
-                          ? 'The file name and extracted headings did not strongly match the words used by an approved checklist item. The parser fell back to a low-similarity suggestion. Inspect the source and classify it manually.'
-                          : `The extracted title, headings and table labels match the illustrative checklist language for “${selected.subItem}”. The suggestion compares lexical cues only; it does not understand institutional context and has not been calibrated against official NBA decisions.`}
+                        {typeof cls.rationale === 'string' && cls.rationale
+                          ? cls.rationale
+                          : low
+                            ? 'The file name and extracted headings did not strongly match the expected vocabulary. Inspect the source and classify it manually.'
+                            : `The suggestion is based on lexical cues for “${selected.subItem}”. It does not understand institutional context and is not an official NBA decision.`}
                       </p>
+                      {supportingTerms.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {supportingTerms.slice(0, 8).map((term) => <span key={term} className="chip bg-olive-50 px-1.5 py-0.5 text-[9.5px] text-olive-800">{term}</span>)}
+                        </div>
+                      )}
+                      {typeof cls.supporting_text === 'string' && cls.supporting_text && (
+                        <p className="mt-2 text-[10.5px] italic leading-snug text-muted">Supporting text: “{cls.supporting_text.slice(0, 220)}”</p>
+                      )}
                     </div>
                   </div>
+
+                  {ranked.length > 0 && (
+                    <div>
+                      <p className="field-label">Ranked model candidates</p>
+                      <ul className="mt-1.5 space-y-1.5">
+                        {ranked.map((r) => (
+                          <li key={`${r.criterion_id}-${r.sub_item ?? ''}`} className="flex items-start justify-between gap-2 rounded-[10px] border border-stone/60 bg-cream/35 px-2.5 py-2 text-[11.5px]">
+                            <span className="min-w-0">
+                              <span className="font-semibold text-charcoal">{r.criterion_id}{r.criterion_name ? ` · ${r.criterion_name}` : ''}</span>
+                              <span className="block text-[10.5px] text-muted">{r.sub_item}</span>
+                              {(r.supporting_terms ?? []).length > 0 && <span className="mt-0.5 block text-[10px] text-muted">Terms: {(r.supporting_terms ?? []).slice(0, 5).join(', ')}</span>}
+                            </span>
+                            <span className="shrink-0 text-right">
+                              <span className="block font-display text-[12px] font-extrabold text-charcoal tabular">{r.score ?? Math.round((r.model_probability ?? 0) * 1000) / 10}%</span>
+                              <span className="text-[9.5px] text-muted">keyword {r.keyword_overlap_score ?? 0}%</span>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   {/* Alternatives */}
                   <div>

@@ -12,6 +12,7 @@ interface ReminderRow {
   departmentName: string | null; criterionId: string | null; dueDate: string | null; daysToDue: number | null;
   overdue: boolean; status: 'open' | 'resolved'; sourceRecordId: string | null; assigneeId: string | null;
   assigneeName: string | null; createdAt: string; resolvedAt: string | null;
+  subCode: string | null; evidenceType: string | null; emailSentAt: string | null;
 }
 
 interface ReminderResponse {
@@ -23,6 +24,7 @@ interface ReminderResponse {
 interface Prefs {
   reminderScheduleMinutes: number;
   reminderLeadDays: number;
+  reminderExpiryLeadDays: number;
   emailReminders: boolean;
   emailConfigured: boolean;
   canEdit: boolean;
@@ -30,8 +32,13 @@ interface Prefs {
 }
 
 const TYPE_LABEL: Record<string, string> = {
-  overdue_task: 'Overdue task', due_soon_task: 'Task due soon', overdue_gap: 'Overdue gap', unassigned_gap: 'Unassigned gap',
-  review_pending: 'Review pending', changes_required: 'Changes required', expiring_document: 'Expiring document',
+  overdue_task: 'Overdue task', task_deadline: 'Task due soon', due_soon_task: 'Task due soon',
+  overdue_gap: 'Overdue gap', gap_deadline: 'Gap due soon', unassigned_gap: 'Unassigned gap',
+  review_pending: 'Review pending', awaiting_verification: 'Awaiting verification', changes_required: 'Changes required',
+  missing_document: 'Missing mandatory evidence', missing_subcriterion: 'Missing subcriterion evidence',
+  expiring_document: 'Expiring document', expired_document: 'Expired document',
+  outdated_academic_year: 'Outdated academic year', outdated_document: 'Outdated document',
+  rejected_document: 'Rejected document', replacement_required: 'Replacement required',
   low_quality_evidence: 'Low-quality evidence', backup_stale: 'Backup stale', backup_never: 'No backup yet',
   framework_inactive: 'Framework inactive', deadline_approaching: 'Deadline approaching',
 };
@@ -49,7 +56,7 @@ export default function Reminders() {
   const [priorityFilter, setPriorityFilter] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [busy, setBusy] = useState('');
-  const [prefForm, setPrefForm] = useState({ reminderScheduleMinutes: 60, reminderLeadDays: 3, emailReminders: false });
+  const [prefForm, setPrefForm] = useState({ reminderScheduleMinutes: 60, reminderLeadDays: 3, reminderExpiryLeadDays: 30, emailReminders: false });
   const [assignDraft, setAssignDraft] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -62,7 +69,7 @@ export default function Reminders() {
       ]);
       setData(list);
       setPrefs(p);
-      setPrefForm({ reminderScheduleMinutes: p.reminderScheduleMinutes, reminderLeadDays: p.reminderLeadDays, emailReminders: p.emailReminders });
+      setPrefForm({ reminderScheduleMinutes: p.reminderScheduleMinutes, reminderLeadDays: p.reminderLeadDays, reminderExpiryLeadDays: p.reminderExpiryLeadDays ?? 30, emailReminders: p.emailReminders });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -179,7 +186,7 @@ export default function Reminders() {
             <h2 className="section-title">Reminder schedule & email</h2>
             {prefs.lastGeneratedAt && <span className="ml-auto text-[10.5px] text-muted">Last generated {fmtDateTime(prefs.lastGeneratedAt)}</span>}
           </div>
-          <div className="mt-3 grid items-end gap-3 sm:grid-cols-4">
+          <div className="mt-3 grid items-end gap-3 sm:grid-cols-5">
             <label className="block">
               <span className="field-label">Check interval (minutes, 5–1440)</span>
               <input type="number" min={5} max={1440} className="input h-9 text-[12px]" value={prefForm.reminderScheduleMinutes} onChange={(e) => setPrefForm({ ...prefForm, reminderScheduleMinutes: Number(e.target.value) })} />
@@ -187,6 +194,10 @@ export default function Reminders() {
             <label className="block">
               <span className="field-label">Lead time for due-soon (days, 0–30)</span>
               <input type="number" min={0} max={30} className="input h-9 text-[12px]" value={prefForm.reminderLeadDays} onChange={(e) => setPrefForm({ ...prefForm, reminderLeadDays: Number(e.target.value) })} />
+            </label>
+            <label className="block">
+              <span className="field-label">Expiry warning lead (days, 0–180)</span>
+              <input type="number" min={0} max={180} className="input h-9 text-[12px]" value={prefForm.reminderExpiryLeadDays} onChange={(e) => setPrefForm({ ...prefForm, reminderExpiryLeadDays: Number(e.target.value) })} />
             </label>
             <label className="flex items-start gap-2 text-[11.5px] text-charcoal">
               <input type="checkbox" className="mt-1" checked={prefForm.emailReminders} disabled={!prefs.emailConfigured} onChange={(e) => setPrefForm({ ...prefForm, emailReminders: e.target.checked })} />
@@ -232,7 +243,9 @@ export default function Reminders() {
                     <PriorityBadge priority={r.priority} />
                     <Badge tone="neutral">{TYPE_LABEL[r.type] ?? r.type}</Badge>
                     {r.departmentName && <Badge tone="neutral">{r.departmentName}</Badge>}
-                    {r.criterionId && <Badge tone="olive">{r.criterionId}</Badge>}
+                    {r.criterionId && <Badge tone="olive">{r.criterionId}{r.subCode ? ` · ${r.subCode}` : ''}</Badge>}
+                    {r.evidenceType && <Badge tone="neutral">{r.evidenceType}</Badge>}
+                    {r.emailSentAt && <Badge tone="sage">Email sent {fmtDateTime(r.emailSentAt)}</Badge>}
                   </div>
                   <p className="mt-1.5 font-display text-[13px] font-extrabold text-charcoal">{r.title}</p>
                   <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{r.body}</p>

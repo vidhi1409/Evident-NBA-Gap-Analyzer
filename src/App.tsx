@@ -37,6 +37,7 @@ import Reminders from './pages/Reminders';
 import Help from './pages/Help';
 import Backup from './pages/Backup';
 import Erp from './pages/Erp';
+import Scoring from './pages/Scoring';
 
 const ALL: Role[] = ['coordinator', 'hod', 'admin', 'faculty'];
 const COORD: Role[] = ['coordinator'];
@@ -177,6 +178,7 @@ export default function App() {
         <Route path="attainment" element={<Allow roles={ALL}><Attainment /></Allow>} />
         <Route path="recommendations" element={<Allow roles={ALL}><Recommendations /></Allow>} />
         <Route path="simulator" element={<Allow roles={COORD}><Simulator /></Allow>} />
+        <Route path="scoring" element={<Allow roles={ALL}><Scoring /></Allow>} />
         <Route path="progress" element={<Allow roles={ALL}><Progress /></Allow>} />
         <Route path="progress/milestones" element={<Allow roles={ALL}><Milestones /></Allow>} />
         <Route path="reports" element={<Allow roles={COORD_ADMIN}><Reports /></Allow>} />

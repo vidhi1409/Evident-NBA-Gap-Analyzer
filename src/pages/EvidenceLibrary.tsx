@@ -512,6 +512,7 @@ export default function EvidenceLibrary() {
                     <li key={i} className={cn('rounded-[11px] border px-3 py-2 text-[11px] leading-snug', iss.severity === 'critical' || iss.severity === 'high' ? 'border-burgundy/20 bg-burgundy/[0.04] text-wine' : 'border-gold/40 bg-gold-light/30 text-[#6d5324]')}>
                       <span className="font-bold uppercase">{iss.severity}</span> · {iss.message}
                       <span className="mt-0.5 block opacity-80">Recommendation: {iss.recommendation}</span>
+                      {(iss as { category?: string }).category && <span className="mt-0.5 block text-[10px] opacity-70">Category: {(iss as { category?: string }).category}</span>}
                     </li>
                   ))}
                 </ul>
@@ -520,7 +521,7 @@ export default function EvidenceLibrary() {
 
             {detail.status === 'review' && (
               <div className="rounded-[12px] border border-stone/70 bg-cream/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
-                <strong className="text-charcoal">Suggested classification:</strong> {detail.criterionId}{detail.subItem ? ` · ${detail.subItem}` : ''} with rule-based match score {detail.confidence}% ({detail.confidenceKind ?? 'keyword baseline'}). Not a trained model probability. Review it in <a href="/classification" className="link">Classification review</a>.
+                <strong className="text-charcoal">Suggested classification:</strong> {detail.criterionId}{detail.subItem ? ` · ${detail.subItem}` : ''} with {detail.confidenceKind === 'model_probability_uncalibrated' ? 'an uncalibrated model probability' : 'a keyword match score'} of {detail.confidence}% ({String((detail.classification as Record<string, unknown> | undefined)?.method ?? detail.confidenceKind ?? 'keyword baseline')}). Human review is required. Review it in <a href="/classification" className="link">Classification review</a>.
               </div>
             )}
 

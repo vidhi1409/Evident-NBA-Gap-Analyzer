@@ -201,6 +201,7 @@ class ReminderPatchIn(BaseModel):
 class ReminderPrefsIn(BaseModel):
     reminderScheduleMinutes: int | None = None
     reminderLeadDays: int | None = None
+    reminderExpiryLeadDays: int | None = None
     emailReminders: bool | None = None
 
 

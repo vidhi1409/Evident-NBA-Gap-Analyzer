@@ -73,7 +73,7 @@ def wait_processed(client: TestClient, headers: dict, doc_id: str, timeout: floa
     while time.time() < deadline:
         drain()
         status = client.get(f"/api/evidence/{doc_id}/status", headers=headers).json()
-        if status.get("processingStatus") not in final:
+        if status.get("processingStatus") not in final and status.get("status") not in ("processing", "uploading"):
             return status
         time.sleep(0.05)
     return status

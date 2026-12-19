@@ -19,9 +19,16 @@ interface ImportRow {
 
 interface EntitySpec { key: string; label: string; [k: string]: unknown }
 
+interface SyncRow {
+  id: string; connectionId: string | null; entity: string; status: string; mode: string;
+  pagesFetched: number; recordsFetched: number; importId: string | null; watermark: string | null;
+  error: string | null; createdBy: string; startedAt: string; finishedAt: string | null;
+}
+
 interface Overview {
   connections: ConnectionRow[];
   imports: ImportRow[];
+  syncs: SyncRow[];
   entitySpecs: EntitySpec[];
   recordCounts: Record<string, number>;
   canManage: boolean;
@@ -33,7 +40,8 @@ export default function Erp() {
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'import' | 'connections' | 'history' | 'records'>('import');
+  const [tab, setTab] = useState<'import' | 'connections' | 'sync' | 'history' | 'records'>('import');
+  const [syncForm, setSyncForm] = useState({ connectionId: '', entity: 'students', mode: 'full' as 'full' | 'incremental' });
   const [busy, setBusy] = useState('');
   const [connOpen, setConnOpen] = useState(false);
   const [connForm, setConnForm] = useState({ id: '', name: '', kind: 'csv' as 'csv' | 'rest_api', baseUrl: '', healthPath: 'health', apiKey: '' });
@@ -189,6 +197,64 @@ export default function Erp() {
     }
   }
 
+  async function runSync() {
+    if (!syncForm.connectionId) { toast('Choose a REST API connection.', 'error'); return; }
+    setBusy('sync');
+    try {
+      const res = await api<{ ok: boolean; sync: SyncRow }>(`/api/erp/connections/${syncForm.connectionId}/sync`, {
+        method: 'POST', body: { entity: syncForm.entity, mode: syncForm.mode },
+      });
+      toast(res.ok ? `Sync finished: ${res.sync.recordsFetched} record(s) fetched; preview created and not committed.` : (res.sync.error ?? 'Sync failed.'), res.ok ? 'success' : 'error');
+      await load();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function retrySync(s: SyncRow) {
+    setBusy(s.id);
+    try {
+      const res = await api<{ ok: boolean; sync: SyncRow }>(`/api/erp/syncs/${s.id}/retry`, { method: 'POST' });
+      toast(res.ok ? 'Retry finished successfully.' : (res.sync.error ?? 'Retry failed.'), res.ok ? 'success' : 'error');
+      await load();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function cancelSync(s: SyncRow) {
+    setBusy(s.id);
+    try {
+      await api(`/api/erp/syncs/${s.id}/cancel`, { method: 'POST' });
+      toast('Sync cancellation requested.');
+      await load();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function openSyncPreview(s: SyncRow) {
+    if (!s.importId) return;
+    setBusy(s.id);
+    try {
+      const imp = await api<ImportRow>(`/api/erp/imports/${s.importId}`);
+      setPreview(imp);
+      setEntity(imp.entity);
+      setTab('import');
+      toast('Preview loaded. Review rows and commit or cancel.');
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
   const entityLabel = (key: string) => data?.entitySpecs.find((e) => e.key === key)?.label ?? key;
   const rows = preview?.preview ?? [];
   const rowKeys = rows.length ? Object.keys(rows[0]) : [];
@@ -216,6 +282,7 @@ export default function Erp() {
           options={[
             { value: 'import', label: 'Import' },
             { value: 'connections', label: `Connections (${data?.connections.length ?? 0})` },
+            { value: 'sync', label: `REST sync (${data?.syncs.length ?? 0})` },
             { value: 'history', label: `History (${data?.imports.length ?? 0})` },
             { value: 'records', label: 'Imported records' },
           ]}
@@ -310,6 +377,78 @@ export default function Erp() {
                       </div>
                     )}
                   </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {tab === 'sync' && (
+            <div className="space-y-4">
+              <Callout tone="warning" title="Read-only REST connector · preview only">
+                The connector sends GET requests only and never writes to the ERP. Private, loopback and link-local network addresses are blocked to prevent server-side request forgery (SSRF). Redirects are not followed. A sync creates a preview import only; an administrator must commit it. No live ERP vendor has been connected in this environment.
+              </Callout>
+              <section className="card p-4 sm:p-5">
+                <h2 className="section-title">Run REST sync</h2>
+                <p className="mt-1 text-[11.5px] text-muted">Only REST API connections are eligible. Configure pagination and entity paths in the connection configuration on the server.</p>
+                {data.connections.filter((c) => c.kind === 'rest_api').length === 0 ? (
+                  <p className="mt-3 text-[11.5px] text-muted">No REST API connections configured. Add one under Connections.</p>
+                ) : (
+                  <div className="mt-3 grid items-end gap-3 sm:grid-cols-4">
+                    <label className="block"><span className="field-label">REST connection</span>
+                      <select className="input h-9 text-[12px]" value={syncForm.connectionId} onChange={(e) => setSyncForm({ ...syncForm, connectionId: e.target.value })}>
+                        <option value="">Choose connection…</option>
+                        {data.connections.filter((c) => c.kind === 'rest_api').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="block"><span className="field-label">Entity</span>
+                      <select className="input h-9 text-[12px]" value={syncForm.entity} onChange={(e) => setSyncForm({ ...syncForm, entity: e.target.value })}>
+                        {data.entitySpecs.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
+                      </select>
+                    </label>
+                    <label className="block"><span className="field-label">Mode</span>
+                      <select className="input h-9 text-[12px]" value={syncForm.mode} onChange={(e) => setSyncForm({ ...syncForm, mode: e.target.value as 'full' | 'incremental' })}>
+                        <option value="full">Full</option>
+                        <option value="incremental">Incremental (since last successful watermark)</option>
+                      </select>
+                    </label>
+                    <Btn variant="primary" size="sm" icon={Play} onClick={() => void runSync()} disabled={busy === 'sync' || !data.canManage || !syncForm.connectionId}>{busy === 'sync' ? 'Syncing…' : 'Run read-only sync'}</Btn>
+                  </div>
+                )}
+                {!data.canManage && <p className="mt-2 text-[11.5px] text-muted">Only administrators can run REST syncs.</p>}
+              </section>
+              <section className="card overflow-hidden">
+                <div className="border-b border-stone/60 px-4 py-3"><h2 className="section-title">Sync logs</h2></div>
+                {data.syncs.length === 0 ? (
+                  <div className="p-6"><EmptyState icon={Database} title="No REST syncs yet" description="Run a sync to see pages fetched, records fetched, watermarks and any errors." /></div>
+                ) : (
+                  <ul className="divide-y divide-stone/55">
+                    {data.syncs.map((s) => (
+                      <li key={s.id} className="px-4 py-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[11px] font-bold text-charcoal">{s.id}</span>
+                              <Badge tone={s.status === 'success' ? 'sage' : s.status === 'failed' ? 'danger' : s.status === 'running' ? 'gold' : 'neutral'}>{s.status}</Badge>
+                              <Badge tone="neutral">{entityLabel(s.entity)}</Badge>
+                              <Badge tone="neutral">{s.mode}</Badge>
+                            </div>
+                            <p className="mt-1 text-[11px] text-muted">{s.pagesFetched} page(s) · {s.recordsFetched} record(s) · by {s.createdBy} · {fmtDateTime(s.startedAt)}{s.finishedAt ? ` · finished ${fmtDateTime(s.finishedAt)}` : ''}</p>
+                            {s.watermark && <p className="mt-0.5 text-[10.5px] text-muted">Watermark: <span className="font-mono">{s.watermark}</span></p>}
+                            {s.error && <p className="mt-1 text-[11px] leading-snug text-wine">{s.error}</p>}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {s.importId && <Btn variant="secondary" size="sm" icon={FileSpreadsheet} onClick={() => void openSyncPreview(s)} disabled={busy === s.id}>Open preview</Btn>}
+                            {(s.status === 'failed' || s.status === 'cancelled' || s.status === 'success') && data.canManage && (
+                              <Btn variant="ghost" size="sm" icon={RefreshCw} onClick={() => void retrySync(s)} disabled={busy === s.id}>Retry</Btn>
+                            )}
+                            {s.status === 'running' && data.canManage && (
+                              <Btn variant="ghost" size="sm" icon={X} onClick={() => void cancelSync(s)} disabled={busy === s.id}>Cancel</Btn>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </section>
             </div>

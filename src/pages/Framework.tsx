@@ -21,7 +21,8 @@ import { useStore } from '../lib/store';
 import { cn, fmtDate, fmtDateTime } from '../lib/utils';
 
 interface Subcriterion { code: string; label: string; hint: string; requiredEvidence: boolean }
-interface CriterionDetail { code: string; name: string; shortName: string; maxMarks: number; kind: 'program' | 'institution'; description: string; reference: string; subcriteria: Subcriterion[]; sortOrder?: number }
+interface RuleDef { id: string; type: string; scope?: string; target?: string; maxMarks: number; title?: string; [key: string]: unknown }
+interface CriterionDetail { code: string; name: string; shortName: string; maxMarks: number; kind: 'program' | 'institution'; description: string; reference: string; subcriteria: Subcriterion[]; rules?: RuleDef[]; sortOrder?: number }
 interface FrameworkDetail {
   id: string; label: string; sarVersion: string; effectiveCycle: string; effectiveDate: string | null;
   status: 'provisional' | 'approved' | 'draft' | 'archived' | 'pending_approval'; rawStatus: string;
@@ -29,6 +30,8 @@ interface FrameworkDetail {
   totalMarks: number; isDemoConfiguration: boolean; sourceReference: string; publicationInfo: string;
   documentName: string | null; criteria: CriterionDetail[]; criteriaCount: number; subcriteriaCount: number;
   isActive: boolean; linkedCycles: { id: string; label: string; status: string }[];
+  rulesCount?: number; programmeScope?: string[];
+  validation?: { status: string; label: string; reason: string; official: boolean; note?: string };
 }
 
 interface FrameworkList {
@@ -65,7 +68,33 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function emptyCriterion(): CriterionDetail {
-  return { code: '', name: '', shortName: '', maxMarks: 100, kind: 'program', description: '', reference: '', subcriteria: [] };
+  return { code: '', name: '', shortName: '', maxMarks: 100, kind: 'program', description: '', reference: '', subcriteria: [], rules: [] };
+}
+
+function ruleTemplate(type: RuleDef['type'], c: CriterionDetail, index: number): RuleDef {
+  const target = c.code.trim().toUpperCase() || 'C1';
+  const base = { id: `R-${target}-${index}`, type, scope: 'criterion', target, title: '', maxMarks: Math.min(10, Number(c.maxMarks) || 10), sourceReference: '' };
+  if (type === 'evidence_requirement') {
+    return { ...base, title: 'Mandatory evidence', partialCredit: true,
+      evidence: [{ type: c.subcriteria[0]?.label || 'Evidence type', subCode: c.subcriteria[0]?.code || '' }] };
+  }
+  if (type === 'quantitative') {
+    return { ...base, title: 'Quantitative measure',
+      inputs: [
+        { key: 'achieved_percent', label: 'Achieved %', required: true, unit: '%' },
+        { key: 'target_percent', label: 'Target %', required: true, unit: '%' },
+      ],
+      calculation: { method: 'ratio_scaled', numeratorInput: 'achieved_percent', denominatorInput: 'target_percent', cap: 1 } };
+  }
+  if (type === 'attainment') {
+    return { ...base, title: 'Outcome attainment',
+      inputs: [
+        { key: 'achieved_percent', label: 'Achieved %', required: true, unit: '%' },
+        { key: 'target_percent', label: 'Target %', required: true, unit: '%' },
+      ],
+      calculation: { method: 'ratio_scaled', numeratorInput: 'achieved_percent', denominatorInput: 'target_percent', cap: 1 } };
+  }
+  return { ...base, title: 'Reviewer evaluation', qualitativePrompt: 'Evaluate the quality of the evidence for this criterion.', reviewers: ['coordinator', 'admin'] };
 }
 
 export default function Framework() {
@@ -84,6 +113,8 @@ export default function Framework() {
   const [criteria, setCriteria] = useState<CriterionDetail[]>([]);
   const [criteriaDirty, setCriteriaDirty] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [rulesText, setRulesText] = useState<Record<number, string>>({});
+  const [rulesError, setRulesError] = useState<Record<number, string>>({});
 
   // Create draft modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -117,7 +148,11 @@ export default function Framework() {
       effectiveDate: selected.effectiveDate ?? '', sourceReference: selected.sourceReference ?? '',
       publicationInfo: selected.publicationInfo ?? '', notes: selected.notes ?? '', isDemoConfiguration: Boolean(selected.isDemoConfiguration),
     });
-    if (!criteriaDirty) setCriteria(selected.criteria.map((c) => ({ ...c, subcriteria: c.subcriteria.map((s) => ({ ...s })) })));
+    if (!criteriaDirty) {
+      setCriteria(selected.criteria.map((c) => ({ ...c, subcriteria: c.subcriteria.map((s) => ({ ...s })), rules: (c.rules ?? []).map((r) => ({ ...r })) })));
+      setRulesText({});
+      setRulesError({});
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id, selected?.rawStatus, selected?.documentName]);
 
@@ -154,6 +189,7 @@ export default function Framework() {
     if (!selected) return;
     setSaveError('');
     if (includeCriteria) {
+      if (Object.values(rulesError).some(Boolean)) { setSaveError('Fix invalid scoring rules JSON before saving.'); return; }
       if (!criteria.length) { setSaveError('A framework needs at least one criterion.'); return; }
       for (const c of criteria) {
         if (!c.code.trim() || !c.name.trim()) { setSaveError('Every criterion needs a code and a name.'); return; }
@@ -175,6 +211,7 @@ export default function Framework() {
           code: c.code.trim().toUpperCase(), name: c.name.trim(), shortName: c.shortName.trim() || c.name.trim(),
           maxMarks: Number(c.maxMarks), kind: c.kind, description: c.description.trim(), reference: c.reference.trim(),
           subcriteria: c.subcriteria.map((s) => ({ code: s.code.trim().toUpperCase(), label: s.label.trim(), hint: s.hint?.trim() ?? '', requiredEvidence: s.requiredEvidence })),
+          rules: c.rules ?? [],
         }));
       }
       await api(`/api/frameworks/${selected.id}`, { method: 'PUT', body });
@@ -260,6 +297,32 @@ export default function Framework() {
     setCriteria((prev) => prev.map((c, i) => (i === idx ? { ...c, subcriteria: [...c.subcriteria, { code: '', label: '', hint: '', requiredEvidence: true }] } : c)));
   }
 
+  function setCriterionRules(ci: number, rules: RuleDef[], rawText?: string) {
+    setCriteriaDirty(true);
+    setCriteria((prev) => prev.map((c, i) => (i === ci ? { ...c, rules } : c)));
+    setRulesText((prev) => ({ ...prev, [ci]: rawText ?? JSON.stringify(rules, null, 2) }));
+  }
+
+  function onRulesText(ci: number, text: string) {
+    setRulesText((prev) => ({ ...prev, [ci]: text }));
+    try {
+      const parsed = JSON.parse(text || '[]');
+      if (!Array.isArray(parsed)) throw new Error('Rules must be a JSON array.');
+      setRulesError((prev) => ({ ...prev, [ci]: '' }));
+      setCriteriaDirty(true);
+      setCriteria((prev) => prev.map((c, i) => (i === ci ? { ...c, rules: parsed } : c)));
+    } catch (err) {
+      setRulesError((prev) => ({ ...prev, [ci]: err instanceof Error ? err.message : 'Invalid JSON' }));
+    }
+  }
+
+  function addRule(ci: number, type: RuleDef['type']) {
+    const c = criteria[ci];
+    const current = c.rules ?? [];
+    const next = [...current, ruleTemplate(type, c, current.length + 1)];
+    setCriterionRules(ci, next);
+  }
+
   function updateSub(ci: number, si: number, patch: Partial<Subcriterion>) {
     setCriteriaDirty(true);
     setCriteria((prev) => prev.map((c, i) => (i === ci ? { ...c, subcriteria: c.subcriteria.map((s, j) => (j === si ? { ...s, ...patch } : s)) } : c)));
@@ -329,6 +392,7 @@ export default function Framework() {
                     <Badge tone={STATUS_TONE[selected.rawStatus] ?? 'neutral'}>{STATUS_LABEL[selected.rawStatus] ?? selected.status}</Badge>
                     {selected.isActive && <Badge tone="sage">Active</Badge>}
                     {selected.isDemoConfiguration && <Badge tone="gold">Demonstration configuration</Badge>}
+                    {selected.validation && <Badge tone={selected.validation.official ? 'sage' : 'gold'}>{selected.validation.label}</Badge>}
                   </div>
                   <h2 className="mt-1.5 font-display text-[17px] font-extrabold text-charcoal">{selected.label}</h2>
                   <p className="mt-0.5 text-[11px] text-muted">{selected.id} · SAR {selected.sarVersion || '—'} · {selected.criteriaCount} criteria · {selected.subcriteriaCount} sub-criteria · {selected.totalMarks} marks</p>
@@ -374,7 +438,9 @@ export default function Framework() {
                       ['Effective date', selected.effectiveDate || '—'],
                       ['Created', `${fmtDateTime(selected.createdAt)} by ${selected.createdBy}`],
                       ['Approved', selected.approvedBy && selected.approvedAt ? `${fmtDateTime(selected.approvedAt)} by ${selected.approvedBy}` : 'Not approved'],
-                      ['Configuration type', selected.isDemoConfiguration ? 'Demonstration / provisional (official NBA framework not supplied)' : 'Official configuration'],
+                      ['Configuration type', selected.isDemoConfiguration ? 'Demonstration / provisional (official NBA framework not supplied)' : 'Configuration with declared source (not independently validated)'],
+                      ['Validation status', selected.validation ? `${selected.validation.label}${selected.validation.official ? '' : ' · provisional'}` : 'Provisional'],
+                      ['Typed scoring rules', `${selected.rulesCount ?? selected.criteria.reduce((a, c) => a + (c.rules?.length ?? 0), 0)} rule(s)`],
                       ['Source reference', selected.sourceReference || '—'],
                       ['Publication info', selected.publicationInfo || '—'],
                     ].map(([l, v]) => (
@@ -384,6 +450,11 @@ export default function Framework() {
                       </div>
                     ))}
                   </dl>
+                  {selected.validation && (
+                    <div className="rounded-[11px] border border-gold-light bg-gold-light/25 px-3 py-2 text-[11.5px] leading-relaxed text-[#6d5324]">
+                      <strong className="text-charcoal">Validation:</strong> {selected.validation.reason} {selected.validation.note}
+                    </div>
+                  )}
                   {selected.notes && <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted"><strong className="text-charcoal">Notes:</strong> {selected.notes}</div>}
                   {selected.linkedCycles.length > 0 && (
                     <div>
@@ -484,9 +555,28 @@ export default function Framework() {
                                     <label className="flex items-center gap-1 text-[10.5px] text-charcoal"><input type="checkbox" checked={s.requiredEvidence} onChange={(e) => updateSub(ci, si, { requiredEvidence: e.target.checked })} /> Evidence required</label>
                                     <button type="button" aria-label="Remove sub-criterion" className="icon-btn h-7 w-7 text-burgundy" onClick={() => removeSub(ci, si)}><Trash2 size={12} /></button>
                                   </li>
-                                ))}
+                                )                            )}
                               </ul>
                             )}
+                          </div>
+                          <div className="mt-3 rounded-[10px] border border-stone/60 bg-ivory/70 p-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="field-label mb-0">Typed scoring rules ({(c.rules ?? []).length})</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {(['evidence_requirement', 'quantitative', 'qualitative', 'attainment'] as const).map((tp) => (
+                                  <button key={tp} type="button" className="link text-[10.5px]" onClick={() => addRule(ci, tp)}>+ {tp.replace('_', ' ')}</button>
+                                ))}
+                              </div>
+                            </div>
+                            <p className="mt-1 text-[10.5px] text-muted">Rules are declarative data validated by the server. They cannot contain code or be marked externally validated here.</p>
+                            {rulesError[ci] && <p role="alert" className="mt-1 text-[11px] text-wine">{rulesError[ci]}</p>}
+                            <textarea
+                              aria-label={`Scoring rules JSON for ${c.code || 'criterion'}`}
+                              className="input mt-1.5 min-h-[130px] font-mono text-[10.5px]"
+                              value={rulesText[ci] ?? JSON.stringify(c.rules ?? [], null, 2)}
+                              onChange={(e) => onRulesText(ci, e.target.value)}
+                              spellCheck={false}
+                            />
                           </div>
                         </div>
                       ))}
@@ -508,6 +598,11 @@ export default function Framework() {
                                 </li>
                               ))}
                             </ul>
+                          )}
+                          {(c.rules ?? []).length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {(c.rules ?? []).map((r) => <Badge key={r.id} tone="olive">{r.id} · {r.type.replace('_', ' ')} · {r.maxMarks} marks</Badge>)}
+                            </div>
                           )}
                         </li>
                       ))}
@@ -541,7 +636,7 @@ export default function Framework() {
                               {impact.removed.map((r) => <li key={`r-${r.code}`} className="text-wine">－ Removed {r.code} — {r.name} ({r.maxMarks} marks)</li>)}
                               {impact.changed.map((c) => (
                                 <li key={`c-${c.code}`} className="text-charcoal">
-                                  ✎ <strong>{c.code}</strong>: {c.changes.map((ch) => ch.field === 'maxMarks' ? `marks ${ch.from} → ${ch.to}` : ch.field === 'name' ? `name “${ch.from}” → “${ch.to}”` : ch.field === 'kind' ? `kind ${ch.from} → ${ch.to}` : ch.field === 'subcriteriaAdded' ? `sub-criteria added: ${(ch.items as string[]).join(', ')}` : ch.field === 'subcriteriaRemoved' ? `sub-criteria removed: ${(ch.items as string[]).join(', ')}` : ch.field === 'requiredEvidenceChanged' ? 'required-evidence rules changed' : ch.field).join('; ')}
+                                  ✎ <strong>{c.code}</strong>: {c.changes.map((ch) => ch.field === 'maxMarks' ? `marks ${ch.from} → ${ch.to}` : ch.field === 'name' ? `name “${ch.from}” → “${ch.to}”` : ch.field === 'kind' ? `kind ${ch.from} → ${ch.to}` : ch.field === 'subcriteriaAdded' ? `sub-criteria added: ${(ch.items as string[]).join(', ')}` : ch.field === 'subcriteriaRemoved' ? `sub-criteria removed: ${(ch.items as string[]).join(', ')}` : ch.field === 'requiredEvidenceChanged' ? 'required-evidence rules changed' : ch.field === 'rulesAdded' ? `rules added: ${(ch.items as string[]).join(', ')}` : ch.field === 'rulesRemoved' ? `rules removed: ${(ch.items as string[]).join(', ')}` : ch.field === 'rulesChanged' ? `rules changed: ${(ch.items as { ruleId: string; fields: string[] }[]).map((r) => `${r.ruleId} (${r.fields.join(', ')})`).join('; ')}` : ch.field).join('; ')}
                                 </li>
                               ))}
                             </ul>
