@@ -1,0 +1,2234 @@
+{
+ "id": "fw-nba-2026",
+ "label": "NBA Diploma Engineering SAR (January 2026) — Official Framework",
+ "sarVersion": "SAR for Diploma Engineering Programs (January 2026), GAPC V4.0",
+ "effectiveCycle": "2025-26",
+ "effectiveDate": "2026-01-01",
+ "status": "published",
+ "sourceReference": "Official NBA SAR for Diploma Engineering Programs (January 2026): https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf; NBA implementation timeline: https://www.nbaind.org/files/Implementation%20Timeline%20for%20New%20SAR%20of%20Diploma%20Engineering%20Programs.pdf",
+ "publicationInfo": "Criteria, subcriteria and marks verified against the official NBA Self-Assessment Report format for Diploma Engineering Programs (January 2026), published by the National Board of Accreditation, New Delhi. Manual transcription checked: criteria marks 50+200+150+150+100+100+75+75+100 = 1000; subcriterion marks sum to each criterion. Rule 4.1 proportional marks scaling is explicitly marked as a documented assumption because the SAR states the 25-mark weight without a marks table. Evident never issues an NBA accreditation decision.",
+ "notes": "Official framework version seeded from the NBA source PDF. Administrators can clone this version to create a draft update, edit marks/rules, approve and activate it for a cycle. Existing cycles keep their current framework until explicit activation. Scores remain internal readiness estimates.",
+ "isDemoConfiguration": false,
+ "validationStatus": "official_source_verified",
+ "validationLabel": "Verified against official NBA SAR (January 2026)",
+ "createdAt": "2026-12-21",
+ "createdBy": "Evident official source import",
+ "officialSources": [
+  {
+   "title": "Self-Assessment Report (SAR) Format, Diploma Engineering Programs (January 2026), GAPC V4.0",
+   "url": "https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf"
+  },
+  {
+   "title": "Implementation Timeline for New SAR of Diploma Engineering Programs",
+   "url": "https://www.nbaind.org/files/Implementation%20Timeline%20for%20New%20SAR%20of%20Diploma%20Engineering%20Programs.pdf"
+  }
+ ],
+ "totalMarks": 1000,
+ "criteria": [
+  {
+   "code": "C1",
+   "name": "Vision, Mission and Program Educational Objectives",
+   "shortName": "Vision, Mission and Program Educational Object",
+   "maxMarks": 50,
+   "kind": "program",
+   "description": "Official NBA SAR (January 2026) Criterion 1: Vision, Mission and Program Educational Objectives. 50 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C1.1",
+     "label": "1.1 State the Vision and Mission of the Department & Institution",
+     "hint": "Official NBA SAR (January 2026) subcriterion 1.1",
+     "requiredEvidence": true,
+     "evidenceType": "State the Vision and Mission of the Department & Institution"
+    },
+    {
+     "code": "C1.2",
+     "label": "1.2 State the Program Educational Objectives (PEOs)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 1.2",
+     "requiredEvidence": true,
+     "evidenceType": "State the Program Educational Objectives (PEOs)"
+    },
+    {
+     "code": "C1.3",
+     "label": "1.3 Indicate where and how the Vision, Mission and PEOs are Published and Disseminated among Stakeholders",
+     "hint": "Official NBA SAR (January 2026) subcriterion 1.3",
+     "requiredEvidence": true,
+     "evidenceType": "Indicate where and how the Vision, Mission and PEOs are Published and Disseminated among Stakeholders"
+    },
+    {
+     "code": "C1.4",
+     "label": "1.4 State the Process for Defining the Vision and Mission of the Department, and PEOs of the Program",
+     "hint": "Official NBA SAR (January 2026) subcriterion 1.4",
+     "requiredEvidence": true,
+     "evidenceType": "State the Process for Defining the Vision and Mission of the Department, and PEOs of the Program"
+    },
+    {
+     "code": "C1.5",
+     "label": "1.5 Establish Consistency of PEOs with Mission of the Department",
+     "hint": "Official NBA SAR (January 2026) subcriterion 1.5",
+     "requiredEvidence": true,
+     "evidenceType": "Establish Consistency of PEOs with Mission of the Department"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-1_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C1.1",
+     "maxMarks": 5,
+     "title": "State the Vision and Mission of the Department & Institution",
+     "description": "Official NBA SAR (January 2026) subcriterion 1.1 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 1.1: State the Vision and Mission of the Department & Institution. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 1, subcriterion 1.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-1_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C1.2",
+     "maxMarks": 5,
+     "title": "State the Program Educational Objectives (PEOs)",
+     "description": "Official NBA SAR (January 2026) subcriterion 1.2 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 1.2: State the Program Educational Objectives (PEOs). Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 1, subcriterion 1.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-1_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C1.3",
+     "maxMarks": 15,
+     "title": "Indicate where and how the Vision, Mission and PEOs are Published and Disseminated among Stakeholders",
+     "description": "Official NBA SAR (January 2026) subcriterion 1.3 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 1.3: Indicate where and how the Vision, Mission and PEOs are Published and Disseminated among Stakeholders. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 1, subcriterion 1.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-1_4",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C1.4",
+     "maxMarks": 15,
+     "title": "State the Process for Defining the Vision and Mission of the Department, and PEOs of the Program",
+     "description": "Official NBA SAR (January 2026) subcriterion 1.4 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 1.4: State the Process for Defining the Vision and Mission of the Department, and PEOs of the Program. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 1, subcriterion 1.4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-1_5",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C1.5",
+     "maxMarks": 10,
+     "title": "Establish Consistency of PEOs with Mission of the Department",
+     "description": "Official NBA SAR (January 2026) subcriterion 1.5 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 1.5: Establish Consistency of PEOs with Mission of the Department. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 1, subcriterion 1.5 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  },
+  {
+   "code": "C2",
+   "name": "Program Curriculum and Teaching – Learning Processes",
+   "shortName": "Program Curriculum and Teaching – Learning Pro",
+   "maxMarks": 200,
+   "kind": "program",
+   "description": "Official NBA SAR (January 2026) Criterion 2: Program Curriculum and Teaching – Learning Processes. 200 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C2.1.1",
+     "label": "2.1.1 Curriculum Structure",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.1.1",
+     "requiredEvidence": true,
+     "evidenceType": "Curriculum Structure"
+    },
+    {
+     "code": "C2.1.2",
+     "label": "2.1.2 Program Curriculum Compliance",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.1.2",
+     "requiredEvidence": true,
+     "evidenceType": "Program Curriculum Compliance"
+    },
+    {
+     "code": "C2.1.3",
+     "label": "2.1.3 State the Delivery Details of the Content beyond the Curriculum for the Attainment of Program Outcomes and Program Specific Outcomes",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.1.3",
+     "requiredEvidence": true,
+     "evidenceType": "State the Delivery Details of the Content beyond the Curriculum for the Attainment of Program Outcomes and Program Specific Outcomes"
+    },
+    {
+     "code": "C2.2.1",
+     "label": "2.2.1 Processes Followed to Ensure Quality of Teaching & Learning",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.2.1",
+     "requiredEvidence": true,
+     "evidenceType": "Processes Followed to Ensure Quality of Teaching & Learning"
+    },
+    {
+     "code": "C2.2.2",
+     "label": "2.2.2 Quality of Students’ Major Projects",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.2.2",
+     "requiredEvidence": true,
+     "evidenceType": "Quality of Students’ Major Projects"
+    },
+    {
+     "code": "C2.2.3",
+     "label": "2.2.3 Internship/Industrial Training",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.2.3",
+     "requiredEvidence": true,
+     "evidenceType": "Internship/Industrial Training"
+    },
+    {
+     "code": "C2.2.4",
+     "label": "2.2.4 Seminar, Laboratory Work/Workshop/Skill Upgradation",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.2.4",
+     "requiredEvidence": true,
+     "evidenceType": "Seminar, Laboratory Work/Workshop/Skill Upgradation"
+    },
+    {
+     "code": "C2.2.5",
+     "label": "2.2.5 SWAYAM/NPTEL/MOOCs/Industry-Driven Courses/Self Learning",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.2.5",
+     "requiredEvidence": true,
+     "evidenceType": "SWAYAM/NPTEL/MOOCs/Industry-Driven Courses/Self Learning"
+    },
+    {
+     "code": "C2.2.6",
+     "label": "2.2.6 Approach to Solve Engineering Problems with Consideration of Sustainability Goals",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.2.6",
+     "requiredEvidence": true,
+     "evidenceType": "Approach to Solve Engineering Problems with Consideration of Sustainability Goals"
+    },
+    {
+     "code": "C2.2.7",
+     "label": "2.2.7 Steps Taken for Enhancing Industry-Institute Partnerships",
+     "hint": "Official NBA SAR (January 2026) subcriterion 2.2.7",
+     "requiredEvidence": true,
+     "evidenceType": "Steps Taken for Enhancing Industry-Institute Partnerships"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-2_1_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.1.1",
+     "maxMarks": 10,
+     "title": "Curriculum Structure",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.1.1 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.1.1: Curriculum Structure. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.1.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_1_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.1.2",
+     "maxMarks": 10,
+     "title": "Program Curriculum Compliance",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.1.2 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.1.2: Program Curriculum Compliance. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.1.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_1_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.1.3",
+     "maxMarks": 20,
+     "title": "State the Delivery Details of the Content beyond the Curriculum for the Attainment of Program Outcomes and Program Specific Outcomes",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.1.3 (20 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.1.3: State the Delivery Details of the Content beyond the Curriculum for the Attainment of Program Outcomes and Program Specific Outcomes. Record a justified score from 0 to 20 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.1.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_2_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.2.1",
+     "maxMarks": 30,
+     "title": "Processes Followed to Ensure Quality of Teaching & Learning",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.2.1 (30 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.2.1: Processes Followed to Ensure Quality of Teaching & Learning. Record a justified score from 0 to 30 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.2.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_2_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.2.2",
+     "maxMarks": 30,
+     "title": "Quality of Students’ Major Projects",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.2.2 (30 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.2.2: Quality of Students’ Major Projects. Record a justified score from 0 to 30 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.2.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_2_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.2.3",
+     "maxMarks": 30,
+     "title": "Internship/Industrial Training",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.2.3 (30 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.2.3: Internship/Industrial Training. Record a justified score from 0 to 30 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.2.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_2_4",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.2.4",
+     "maxMarks": 20,
+     "title": "Seminar, Laboratory Work/Workshop/Skill Upgradation",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.2.4 (20 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.2.4: Seminar, Laboratory Work/Workshop/Skill Upgradation. Record a justified score from 0 to 20 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.2.4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_2_5",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.2.5",
+     "maxMarks": 10,
+     "title": "SWAYAM/NPTEL/MOOCs/Industry-Driven Courses/Self Learning",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.2.5 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.2.5: SWAYAM/NPTEL/MOOCs/Industry-Driven Courses/Self Learning. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.2.5 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_2_6",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.2.6",
+     "maxMarks": 10,
+     "title": "Approach to Solve Engineering Problems with Consideration of Sustainability Goals",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.2.6 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.2.6: Approach to Solve Engineering Problems with Consideration of Sustainability Goals. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.2.6 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-2_2_7",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C2.2.7",
+     "maxMarks": 30,
+     "title": "Steps Taken for Enhancing Industry-Institute Partnerships",
+     "description": "Official NBA SAR (January 2026) subcriterion 2.2.7 (30 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 2.2.7: Steps Taken for Enhancing Industry-Institute Partnerships. Record a justified score from 0 to 30 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 2, subcriterion 2.2.7 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  },
+  {
+   "code": "C3",
+   "name": "Course Outcomes and Program Outcomes",
+   "shortName": "Course Outcomes and Program Outcomes",
+   "maxMarks": 150,
+   "kind": "program",
+   "description": "Official NBA SAR (January 2026) Criterion 3: Course Outcomes and Program Outcomes. 150 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C3.1.1",
+     "label": "3.1.1 POs and PSOs",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.1.1",
+     "requiredEvidence": true,
+     "evidenceType": "POs and PSOs"
+    },
+    {
+     "code": "C3.1.2",
+     "label": "3.1.2 Mapping between the Courses and POs/PSOs",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.1.2",
+     "requiredEvidence": true,
+     "evidenceType": "Mapping between the Courses and POs/PSOs"
+    },
+    {
+     "code": "C3.2.1",
+     "label": "3.2.1 Course Outcome (Semester-Wise)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.2.1",
+     "requiredEvidence": true,
+     "evidenceType": "Course Outcome (Semester-Wise)"
+    },
+    {
+     "code": "C3.2.2",
+     "label": "3.2.2 Course Articulation Matrix",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.2.2",
+     "requiredEvidence": true,
+     "evidenceType": "Course Articulation Matrix"
+    },
+    {
+     "code": "C3.3",
+     "label": "3.3 Program Articulation Matrix",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.3",
+     "requiredEvidence": true,
+     "evidenceType": "Program Articulation Matrix"
+    },
+    {
+     "code": "C3.4.1",
+     "label": "3.4.1 Evaluation Process of Continuous Assessment: Unit Tests, Mid-Term, Assignments, etc.",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.4.1",
+     "requiredEvidence": true,
+     "evidenceType": "Evaluation Process of Continuous Assessment: Unit Tests, Mid-Term, Assignments, etc."
+    },
+    {
+     "code": "C3.4.2",
+     "label": "3.4.2 Evaluation Process of Laboratory Work and Workshop (Continuous and SEE)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.4.2",
+     "requiredEvidence": true,
+     "evidenceType": "Evaluation Process of Laboratory Work and Workshop (Continuous and SEE)"
+    },
+    {
+     "code": "C3.4.3",
+     "label": "3.4.3 Evaluation Process of Industrial Training/Internship (Continuous and SEE)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.4.3",
+     "requiredEvidence": true,
+     "evidenceType": "Evaluation Process of Industrial Training/Internship (Continuous and SEE)"
+    },
+    {
+     "code": "C3.4.4",
+     "label": "3.4.4 Evaluation Process of Project Work",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.4.4",
+     "requiredEvidence": true,
+     "evidenceType": "Evaluation Process of Project Work"
+    },
+    {
+     "code": "C3.4.5",
+     "label": "3.4.5 Evidence of Addressing Sustainable Development Goals (SDGs)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.4.5",
+     "requiredEvidence": true,
+     "evidenceType": "Evidence of Addressing Sustainable Development Goals (SDGs)"
+    },
+    {
+     "code": "C3.5.1",
+     "label": "3.5.1 Describe the Assessment Tools and Processes Used to Gather the Data for the Evaluation of Course Outcome",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.5.1",
+     "requiredEvidence": true,
+     "evidenceType": "Describe the Assessment Tools and Processes Used to Gather the Data for the Evaluation of Course Outcome"
+    },
+    {
+     "code": "C3.5.2",
+     "label": "3.5.2 Record the Attainment of Course Outcomes of all Courses with Respect to Set Attainment Levels",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.5.2",
+     "requiredEvidence": true,
+     "evidenceType": "Record the Attainment of Course Outcomes of all Courses with Respect to Set Attainment Levels"
+    },
+    {
+     "code": "C3.6.1",
+     "label": "3.6.1 Describe the Assessment Tools and Processes Used to Gather the Data for the Evaluation of Program Outcomes and Program Specific Outcomes",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.6.1",
+     "requiredEvidence": true,
+     "evidenceType": "Describe the Assessment Tools and Processes Used to Gather the Data for the Evaluation of Program Outcomes and Program Specific Outcomes"
+    },
+    {
+     "code": "C3.6.2",
+     "label": "3.6.2 Provide Results of Evaluation of Each PO & PSO",
+     "hint": "Official NBA SAR (January 2026) subcriterion 3.6.2",
+     "requiredEvidence": true,
+     "evidenceType": "Provide Results of Evaluation of Each PO & PSO"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-3_1_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.1.1",
+     "maxMarks": 5,
+     "title": "POs and PSOs",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.1.1 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.1.1: POs and PSOs. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.1.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_1_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.1.2",
+     "maxMarks": 5,
+     "title": "Mapping between the Courses and POs/PSOs",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.1.2 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.1.2: Mapping between the Courses and POs/PSOs. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.1.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_2_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.2.1",
+     "maxMarks": 10,
+     "title": "Course Outcome (Semester-Wise)",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.2.1 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.2.1: Course Outcome (Semester-Wise). Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.2.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_2_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.2.2",
+     "maxMarks": 10,
+     "title": "Course Articulation Matrix",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.2.2 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.2.2: Course Articulation Matrix. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.2.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.3",
+     "maxMarks": 10,
+     "title": "Program Articulation Matrix",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.3 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.3: Program Articulation Matrix. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_4_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.4.1",
+     "maxMarks": 15,
+     "title": "Evaluation Process of Continuous Assessment: Unit Tests, Mid-Term, Assignments, etc.",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.4.1 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.4.1: Evaluation Process of Continuous Assessment: Unit Tests, Mid-Term, Assignments, etc.. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.4.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_4_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.4.2",
+     "maxMarks": 10,
+     "title": "Evaluation Process of Laboratory Work and Workshop (Continuous and SEE)",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.4.2 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.4.2: Evaluation Process of Laboratory Work and Workshop (Continuous and SEE). Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.4.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_4_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.4.3",
+     "maxMarks": 10,
+     "title": "Evaluation Process of Industrial Training/Internship (Continuous and SEE)",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.4.3 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.4.3: Evaluation Process of Industrial Training/Internship (Continuous and SEE). Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.4.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_4_4",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.4.4",
+     "maxMarks": 10,
+     "title": "Evaluation Process of Project Work",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.4.4 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.4.4: Evaluation Process of Project Work. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.4.4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_4_5",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.4.5",
+     "maxMarks": 5,
+     "title": "Evidence of Addressing Sustainable Development Goals (SDGs)",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.4.5 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.4.5: Evidence of Addressing Sustainable Development Goals (SDGs). Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.4.5 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_5_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.5.1",
+     "maxMarks": 5,
+     "title": "Describe the Assessment Tools and Processes Used to Gather the Data for the Evaluation of Course Outcome",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.5.1 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.5.1: Describe the Assessment Tools and Processes Used to Gather the Data for the Evaluation of Course Outcome. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.5.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_5_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.5.2",
+     "maxMarks": 25,
+     "title": "Record the Attainment of Course Outcomes of all Courses with Respect to Set Attainment Levels",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.5.2 (25 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.5.2: Record the Attainment of Course Outcomes of all Courses with Respect to Set Attainment Levels. Record a justified score from 0 to 25 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.5.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_6_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.6.1",
+     "maxMarks": 5,
+     "title": "Describe the Assessment Tools and Processes Used to Gather the Data for the Evaluation of Program Outcomes and Program Specific Outcomes",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.6.1 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.6.1: Describe the Assessment Tools and Processes Used to Gather the Data for the Evaluation of Program Outcomes and Program Specific Outcomes. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.6.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-3_6_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C3.6.2",
+     "maxMarks": 25,
+     "title": "Provide Results of Evaluation of Each PO & PSO",
+     "description": "Official NBA SAR (January 2026) subcriterion 3.6.2 (25 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 3.6.2: Provide Results of Evaluation of Each PO & PSO. Record a justified score from 0 to 25 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 3, subcriterion 3.6.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  },
+  {
+   "code": "C4",
+   "name": "Students’ Performance",
+   "shortName": "Students’ Performance",
+   "maxMarks": 150,
+   "kind": "program",
+   "description": "Official NBA SAR (January 2026) Criterion 4: Students’ Performance. 150 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C4.1",
+     "label": "4.1 Enrolment Ratio in the First Year",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.1",
+     "requiredEvidence": true,
+     "evidenceType": "Enrolment Ratio in the First Year"
+    },
+    {
+     "code": "C4.2",
+     "label": "4.2 Success Rate of the Students in the Stipulated Period of the Program",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.2",
+     "requiredEvidence": true,
+     "evidenceType": "Success Rate of the Students in the Stipulated Period of the Program"
+    },
+    {
+     "code": "C4.3",
+     "label": "4.3 Academic Performance of the First-Year Students of the Program",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.3",
+     "requiredEvidence": true,
+     "evidenceType": "Academic Performance of the First-Year Students of the Program"
+    },
+    {
+     "code": "C4.4",
+     "label": "4.4 Academic Performance of the Second Year Students of the Program",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.4",
+     "requiredEvidence": true,
+     "evidenceType": "Academic Performance of the Second Year Students of the Program"
+    },
+    {
+     "code": "C4.5",
+     "label": "4.5 Academic Performance of the Third Year Students of the Program",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.5",
+     "requiredEvidence": true,
+     "evidenceType": "Academic Performance of the Third Year Students of the Program"
+    },
+    {
+     "code": "C4.6",
+     "label": "4.6 Placement, Higher Studies, and Entrepreneurship",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.6",
+     "requiredEvidence": true,
+     "evidenceType": "Placement, Higher Studies, and Entrepreneurship"
+    },
+    {
+     "code": "C4.7.1",
+     "label": "4.7.1 Professional Societies/Bodies, Chapters, Clubs, and Professional Engineering Events Organized",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.7.1",
+     "requiredEvidence": true,
+     "evidenceType": "Professional Societies/Bodies, Chapters, Clubs, and Professional Engineering Events Organized"
+    },
+    {
+     "code": "C4.7.2",
+     "label": "4.7.2 Student’s Participations in Professional Events",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.7.2",
+     "requiredEvidence": true,
+     "evidenceType": "Student’s Participations in Professional Events"
+    },
+    {
+     "code": "C4.7.3",
+     "label": "4.7.3 Publication of Magazines/Newsletters, etc. in the Department/College",
+     "hint": "Official NBA SAR (January 2026) subcriterion 4.7.3",
+     "requiredEvidence": true,
+     "evidenceType": "Publication of Magazines/Newsletters, etc. in the Department/College"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-4_1",
+     "type": "quantitative",
+     "scope": "subcriterion",
+     "target": "C4.1",
+     "maxMarks": 25,
+     "title": "Enrolment Ratio in the First Year",
+     "description": "SAR 4.1 defines ER = N1/N and Average ER = ((ER1+ER2+ER3)/3)*100. The SAR states a 25-mark weight but no separate marks table; Evident applies proportional scaling 25 × Average ER / 100. This proportional conversion is an explicit Evident assumption, not an additional NBA rule.",
+     "inputs": [
+      {
+       "key": "average_er_percent",
+       "label": "Average Enrolment Ratio over 3 years (%)",
+       "required": true,
+       "unit": "%",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "calculation": {
+      "method": "linear_scale",
+      "input": "average_er_percent",
+      "min": 0,
+      "max": 100
+     },
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "source_declared"
+    },
+    {
+     "id": "NBA-4_2",
+     "type": "quantitative",
+     "scope": "subcriterion",
+     "target": "C4.2",
+     "maxMarks": 20,
+     "title": "Success Rate of the Students in the Stipulated Period of the Program",
+     "description": "SAR 4.2: SR = (B/A)*100; Average SR = mean of the past three batches; SR Points = 2.0 × Average SR / 10. With maxMarks 20 this equals 20 × Average SR / 100.",
+     "inputs": [
+      {
+       "key": "average_sr_percent",
+       "label": "Average Success Rate over 3 batches (%)",
+       "required": true,
+       "unit": "%",
+       "min": 0,
+       "max": 100
+      }
+     ],
+     "calculation": {
+      "method": "linear_scale",
+      "input": "average_sr_percent",
+      "min": 0,
+      "max": 100
+     },
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-4_3",
+     "type": "quantitative",
+     "scope": "subcriterion",
+     "target": "C4.3",
+     "maxMarks": 20,
+     "title": "Academic Performance of the First-Year Students of the Program",
+     "description": "SAR 4.3: API = X × (Y/Z), where X is the mean GPA on a 10-point scale (or mean percentage/10), Y is successful students and Z is appeared students; Average API = mean of three years; Academic Performance = 2.0 × Average API.",
+     "inputs": [
+      {
+       "key": "x1",
+       "label": "Year 1 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y1",
+       "label": "Year 1 successful students",
+       "required": true
+      },
+      {
+       "key": "z1",
+       "label": "Year 1 appeared students",
+       "required": true
+      },
+      {
+       "key": "x2",
+       "label": "Year 2 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y2",
+       "label": "Year 2 successful students",
+       "required": true
+      },
+      {
+       "key": "z2",
+       "label": "Year 2 appeared students",
+       "required": true
+      },
+      {
+       "key": "x3",
+       "label": "Year 3 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y3",
+       "label": "Year 3 successful students",
+       "required": true
+      },
+      {
+       "key": "z3",
+       "label": "Year 3 appeared students",
+       "required": true
+      }
+     ],
+     "calculation": {
+      "method": "mean_ratio_product",
+      "target": 10,
+      "components": [
+       {
+        "factorInput": "x1",
+        "numeratorInput": "y1",
+        "denominatorInput": "z1"
+       },
+       {
+        "factorInput": "x2",
+        "numeratorInput": "y2",
+        "denominatorInput": "z2"
+       },
+       {
+        "factorInput": "x3",
+        "numeratorInput": "y3",
+        "denominatorInput": "z3"
+       }
+      ]
+     },
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4, subcriterion 4.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-4_4",
+     "type": "quantitative",
+     "scope": "subcriterion",
+     "target": "C4.4",
+     "maxMarks": 20,
+     "title": "Academic Performance of the Second Year Students of the Program",
+     "description": "SAR 4.4: API = X × (Y/Z), where X is the mean GPA on a 10-point scale (or mean percentage/10), Y is successful students and Z is appeared students; Average API = mean of three years; Academic Performance = 2.0 × Average API.",
+     "inputs": [
+      {
+       "key": "x1",
+       "label": "Year 1 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y1",
+       "label": "Year 1 successful students",
+       "required": true
+      },
+      {
+       "key": "z1",
+       "label": "Year 1 appeared students",
+       "required": true
+      },
+      {
+       "key": "x2",
+       "label": "Year 2 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y2",
+       "label": "Year 2 successful students",
+       "required": true
+      },
+      {
+       "key": "z2",
+       "label": "Year 2 appeared students",
+       "required": true
+      },
+      {
+       "key": "x3",
+       "label": "Year 3 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y3",
+       "label": "Year 3 successful students",
+       "required": true
+      },
+      {
+       "key": "z3",
+       "label": "Year 3 appeared students",
+       "required": true
+      }
+     ],
+     "calculation": {
+      "method": "mean_ratio_product",
+      "target": 10,
+      "components": [
+       {
+        "factorInput": "x1",
+        "numeratorInput": "y1",
+        "denominatorInput": "z1"
+       },
+       {
+        "factorInput": "x2",
+        "numeratorInput": "y2",
+        "denominatorInput": "z2"
+       },
+       {
+        "factorInput": "x3",
+        "numeratorInput": "y3",
+        "denominatorInput": "z3"
+       }
+      ]
+     },
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4, subcriterion 4.4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-4_5",
+     "type": "quantitative",
+     "scope": "subcriterion",
+     "target": "C4.5",
+     "maxMarks": 20,
+     "title": "Academic Performance of the Third Year Students of the Program",
+     "description": "SAR 4.5: API = X × (Y/Z), where X is the mean GPA on a 10-point scale (or mean percentage/10), Y is successful students and Z is appeared students; Average API = mean of three years; Academic Performance = 2.0 × Average API.",
+     "inputs": [
+      {
+       "key": "x1",
+       "label": "Year 1 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y1",
+       "label": "Year 1 successful students",
+       "required": true
+      },
+      {
+       "key": "z1",
+       "label": "Year 1 appeared students",
+       "required": true
+      },
+      {
+       "key": "x2",
+       "label": "Year 2 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y2",
+       "label": "Year 2 successful students",
+       "required": true
+      },
+      {
+       "key": "z2",
+       "label": "Year 2 appeared students",
+       "required": true
+      },
+      {
+       "key": "x3",
+       "label": "Year 3 mean GPA (10-point scale) or percentage/10",
+       "required": true,
+       "unit": "10-point"
+      },
+      {
+       "key": "y3",
+       "label": "Year 3 successful students",
+       "required": true
+      },
+      {
+       "key": "z3",
+       "label": "Year 3 appeared students",
+       "required": true
+      }
+     ],
+     "calculation": {
+      "method": "mean_ratio_product",
+      "target": 10,
+      "components": [
+       {
+        "factorInput": "x1",
+        "numeratorInput": "y1",
+        "denominatorInput": "z1"
+       },
+       {
+        "factorInput": "x2",
+        "numeratorInput": "y2",
+        "denominatorInput": "z2"
+       },
+       {
+        "factorInput": "x3",
+        "numeratorInput": "y3",
+        "denominatorInput": "z3"
+       }
+      ]
+     },
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4, subcriterion 4.5 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-4_6",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C4.6",
+     "maxMarks": 30,
+     "title": "Placement, Higher Studies, and Entrepreneurship",
+     "description": "Official NBA SAR (January 2026) subcriterion 4.6 (30 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 4.6: Placement, Higher Studies, and Entrepreneurship. Record a justified score from 0 to 30 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4, subcriterion 4.6 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-4_7_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C4.7.1",
+     "maxMarks": 5,
+     "title": "Professional Societies/Bodies, Chapters, Clubs, and Professional Engineering Events Organized",
+     "description": "Official NBA SAR (January 2026) subcriterion 4.7.1 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 4.7.1: Professional Societies/Bodies, Chapters, Clubs, and Professional Engineering Events Organized. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4, subcriterion 4.7.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-4_7_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C4.7.2",
+     "maxMarks": 5,
+     "title": "Student’s Participations in Professional Events",
+     "description": "Official NBA SAR (January 2026) subcriterion 4.7.2 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 4.7.2: Student’s Participations in Professional Events. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4, subcriterion 4.7.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-4_7_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C4.7.3",
+     "maxMarks": 5,
+     "title": "Publication of Magazines/Newsletters, etc. in the Department/College",
+     "description": "Official NBA SAR (January 2026) subcriterion 4.7.3 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 4.7.3: Publication of Magazines/Newsletters, etc. in the Department/College. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 4, subcriterion 4.7.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  },
+  {
+   "code": "C5",
+   "name": "Faculty Information and Contributions",
+   "shortName": "Faculty Information and Contributions",
+   "maxMarks": 100,
+   "kind": "program",
+   "description": "Official NBA SAR (January 2026) Criterion 5: Faculty Information and Contributions. 100 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 5 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C5.1",
+     "label": "5.1 Student-Faculty Ratio",
+     "hint": "Official NBA SAR (January 2026) subcriterion 5.1",
+     "requiredEvidence": true,
+     "evidenceType": "Student-Faculty Ratio"
+    },
+    {
+     "code": "C5.2",
+     "label": "5.2 Faculty Qualification",
+     "hint": "Official NBA SAR (January 2026) subcriterion 5.2",
+     "requiredEvidence": true,
+     "evidenceType": "Faculty Qualification"
+    },
+    {
+     "code": "C5.3",
+     "label": "5.3 Faculty Retention",
+     "hint": "Official NBA SAR (January 2026) subcriterion 5.3",
+     "requiredEvidence": true,
+     "evidenceType": "Faculty Retention"
+    },
+    {
+     "code": "C5.4.1",
+     "label": "5.4.1 Faculty Members’ Participation in STTPs/FDPs",
+     "hint": "Official NBA SAR (January 2026) subcriterion 5.4.1",
+     "requiredEvidence": true,
+     "evidenceType": "Faculty Members’ Participation in STTPs/FDPs"
+    },
+    {
+     "code": "C5.4.2",
+     "label": "5.4.2 FDP/STTP Organized by the Department Faculty Member",
+     "hint": "Official NBA SAR (January 2026) subcriterion 5.4.2",
+     "requiredEvidence": true,
+     "evidenceType": "FDP/STTP Organized by the Department Faculty Member"
+    },
+    {
+     "code": "C5.4.3",
+     "label": "5.4.3 Faculty Support in Student Innovative Projects",
+     "hint": "Official NBA SAR (January 2026) subcriterion 5.4.3",
+     "requiredEvidence": true,
+     "evidenceType": "Faculty Support in Student Innovative Projects"
+    },
+    {
+     "code": "C5.4.4",
+     "label": "5.4.4 Sponsored Projects/Consultancy Work/Testing",
+     "hint": "Official NBA SAR (January 2026) subcriterion 5.4.4",
+     "requiredEvidence": true,
+     "evidenceType": "Sponsored Projects/Consultancy Work/Testing"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-5_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C5.1",
+     "maxMarks": 20,
+     "title": "Student-Faculty Ratio",
+     "description": "Official NBA SAR (January 2026) subcriterion 5.1 (20 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 5.1: Student-Faculty Ratio. Record a justified score from 0 to 20 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 5, subcriterion 5.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-5_2",
+     "type": "quantitative",
+     "scope": "subcriterion",
+     "target": "C5.2",
+     "maxMarks": 20,
+     "title": "Faculty Qualification",
+     "description": "SAR 5.2: FQI = 4.0 × [2X + 3Y + 5Z] / RF, where X = Ph.D/equivalent, Y = M.Tech/ME/equivalent, Z = B.Tech/BE/MCA/equivalent and RF = faculty required for 1:25 student-faculty ratio. Marks are capped at 20.",
+     "inputs": [
+      {
+       "key": "phd_faculty",
+       "label": "X — faculty with Ph.D or equivalent",
+       "required": true
+      },
+      {
+       "key": "mtech_faculty",
+       "label": "Y — faculty with M.Tech/ME or equivalent",
+       "required": true
+      },
+      {
+       "key": "btech_faculty",
+       "label": "Z — faculty with B.Tech/BE/MCA or equivalent",
+       "required": true
+      },
+      {
+       "key": "required_faculty",
+       "label": "RF — faculty required for 1:25 ratio",
+       "required": true
+      }
+     ],
+     "calculation": {
+      "method": "weighted_ratio",
+      "factor": 4.0,
+      "target": 20,
+      "terms": [
+       {
+        "input": "phd_faculty",
+        "weight": 2
+       },
+       {
+        "input": "mtech_faculty",
+        "weight": 3
+       },
+       {
+        "input": "btech_faculty",
+        "weight": 5
+       }
+      ],
+      "denominatorInput": "required_faculty"
+     },
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 5.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-5_3",
+     "type": "quantitative",
+     "scope": "subcriterion",
+     "target": "C5.3",
+     "maxMarks": 10,
+     "title": "Faculty Retention",
+     "description": "SAR 5.3: FR = ((A×0)+(B×1)+(C×2)+(D×3)+(E×4))/RF × 2.5; Average FR over three years; points limited to 10. A..E are faculty with <1, 1–2, 2–3, 3–4 and >4 years experience; RF = required faculty for 1:25 ratio.",
+     "inputs": [
+      {
+       "key": "faculty_1_to_2_years",
+       "label": "B — faculty with 1 to <2 years experience",
+       "required": true
+      },
+      {
+       "key": "faculty_2_to_3_years",
+       "label": "C — faculty with 2 to <3 years experience",
+       "required": true
+      },
+      {
+       "key": "faculty_3_to_4_years",
+       "label": "D — faculty with 3 to <4 years experience",
+       "required": true
+      },
+      {
+       "key": "faculty_over_4_years",
+       "label": "E — faculty with more than 4 years experience",
+       "required": true
+      },
+      {
+       "key": "required_faculty",
+       "label": "RF — faculty required for 1:25 ratio",
+       "required": true
+      }
+     ],
+     "calculation": {
+      "method": "weighted_ratio",
+      "factor": 2.5,
+      "target": 10,
+      "terms": [
+       {
+        "input": "faculty_1_to_2_years",
+        "weight": 1
+       },
+       {
+        "input": "faculty_2_to_3_years",
+        "weight": 2
+       },
+       {
+        "input": "faculty_3_to_4_years",
+        "weight": 3
+       },
+       {
+        "input": "faculty_over_4_years",
+        "weight": 4
+       }
+      ],
+      "denominatorInput": "required_faculty"
+     },
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 5.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-5_4_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C5.4.1",
+     "maxMarks": 15,
+     "title": "Faculty Members’ Participation in STTPs/FDPs",
+     "description": "Official NBA SAR (January 2026) subcriterion 5.4.1 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 5.4.1: Faculty Members’ Participation in STTPs/FDPs. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 5, subcriterion 5.4.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-5_4_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C5.4.2",
+     "maxMarks": 15,
+     "title": "FDP/STTP Organized by the Department Faculty Member",
+     "description": "Official NBA SAR (January 2026) subcriterion 5.4.2 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 5.4.2: FDP/STTP Organized by the Department Faculty Member. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 5, subcriterion 5.4.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-5_4_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C5.4.3",
+     "maxMarks": 10,
+     "title": "Faculty Support in Student Innovative Projects",
+     "description": "Official NBA SAR (January 2026) subcriterion 5.4.3 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 5.4.3: Faculty Support in Student Innovative Projects. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 5, subcriterion 5.4.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-5_4_4",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C5.4.4",
+     "maxMarks": 10,
+     "title": "Sponsored Projects/Consultancy Work/Testing",
+     "description": "Official NBA SAR (January 2026) subcriterion 5.4.4 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 5.4.4: Sponsored Projects/Consultancy Work/Testing. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 5, subcriterion 5.4.4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  },
+  {
+   "code": "C6",
+   "name": "Facilities and Technical Support",
+   "shortName": "Facilities and Technical Support",
+   "maxMarks": 100,
+   "kind": "program",
+   "description": "Official NBA SAR (January 2026) Criterion 6: Facilities and Technical Support. 100 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 6 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C6.1",
+     "label": "6.1 Availability of Adequate, Well-equipped Classrooms/Tutorial Rooms to Meet Curriculum Requirements in the Department",
+     "hint": "Official NBA SAR (January 2026) subcriterion 6.1",
+     "requiredEvidence": true,
+     "evidenceType": "Availability of Adequate, Well-equipped Classrooms/Tutorial Rooms to Meet Curriculum Requirements in the Department"
+    },
+    {
+     "code": "C6.2",
+     "label": "6.2 Availability of Adequate, Well-Equipped Laboratories, and Workshops in the Department",
+     "hint": "Official NBA SAR (January 2026) subcriterion 6.2",
+     "requiredEvidence": true,
+     "evidenceType": "Availability of Adequate, Well-Equipped Laboratories, and Workshops in the Department"
+    },
+    {
+     "code": "C6.3",
+     "label": "6.3 Maintenance and Overall Ambience in Laboratories and Workshops",
+     "hint": "Official NBA SAR (January 2026) subcriterion 6.3",
+     "requiredEvidence": true,
+     "evidenceType": "Maintenance and Overall Ambience in Laboratories and Workshops"
+    },
+    {
+     "code": "C6.4",
+     "label": "6.4 Safety Measures in Laboratories and Workshops",
+     "hint": "Official NBA SAR (January 2026) subcriterion 6.4",
+     "requiredEvidence": true,
+     "evidenceType": "Safety Measures in Laboratories and Workshops"
+    },
+    {
+     "code": "C6.5",
+     "label": "6.5 Availability of Computing Facilities and Language Laboratory",
+     "hint": "Official NBA SAR (January 2026) subcriterion 6.5",
+     "requiredEvidence": true,
+     "evidenceType": "Availability of Computing Facilities and Language Laboratory"
+    },
+    {
+     "code": "C6.6.1",
+     "label": "6.6.1 Availability of Adequate and Qualified Technical Support Staff in the Department",
+     "hint": "Official NBA SAR (January 2026) subcriterion 6.6.1",
+     "requiredEvidence": true,
+     "evidenceType": "Availability of Adequate and Qualified Technical Support Staff in the Department"
+    },
+    {
+     "code": "C6.6.2",
+     "label": "6.6.2 Facility for Skill Enhancement, and Opportunities for Professional Advancement",
+     "hint": "Official NBA SAR (January 2026) subcriterion 6.6.2",
+     "requiredEvidence": true,
+     "evidenceType": "Facility for Skill Enhancement, and Opportunities for Professional Advancement"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-6_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C6.1",
+     "maxMarks": 10,
+     "title": "Availability of Adequate, Well-equipped Classrooms/Tutorial Rooms to Meet Curriculum Requirements in the Department",
+     "description": "Official NBA SAR (January 2026) subcriterion 6.1 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 6.1: Availability of Adequate, Well-equipped Classrooms/Tutorial Rooms to Meet Curriculum Requirements in the Department. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 6, subcriterion 6.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-6_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C6.2",
+     "maxMarks": 30,
+     "title": "Availability of Adequate, Well-Equipped Laboratories, and Workshops in the Department",
+     "description": "Official NBA SAR (January 2026) subcriterion 6.2 (30 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 6.2: Availability of Adequate, Well-Equipped Laboratories, and Workshops in the Department. Record a justified score from 0 to 30 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 6, subcriterion 6.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-6_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C6.3",
+     "maxMarks": 10,
+     "title": "Maintenance and Overall Ambience in Laboratories and Workshops",
+     "description": "Official NBA SAR (January 2026) subcriterion 6.3 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 6.3: Maintenance and Overall Ambience in Laboratories and Workshops. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 6, subcriterion 6.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-6_4",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C6.4",
+     "maxMarks": 10,
+     "title": "Safety Measures in Laboratories and Workshops",
+     "description": "Official NBA SAR (January 2026) subcriterion 6.4 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 6.4: Safety Measures in Laboratories and Workshops. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 6, subcriterion 6.4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-6_5",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C6.5",
+     "maxMarks": 15,
+     "title": "Availability of Computing Facilities and Language Laboratory",
+     "description": "Official NBA SAR (January 2026) subcriterion 6.5 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 6.5: Availability of Computing Facilities and Language Laboratory. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 6, subcriterion 6.5 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-6_6_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C6.6.1",
+     "maxMarks": 20,
+     "title": "Availability of Adequate and Qualified Technical Support Staff in the Department",
+     "description": "Official NBA SAR (January 2026) subcriterion 6.6.1 (20 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 6.6.1: Availability of Adequate and Qualified Technical Support Staff in the Department. Record a justified score from 0 to 20 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 6, subcriterion 6.6.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-6_6_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C6.6.2",
+     "maxMarks": 5,
+     "title": "Facility for Skill Enhancement, and Opportunities for Professional Advancement",
+     "description": "Official NBA SAR (January 2026) subcriterion 6.6.2 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 6.6.2: Facility for Skill Enhancement, and Opportunities for Professional Advancement. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 6, subcriterion 6.6.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  },
+  {
+   "code": "C7",
+   "name": "Continuous Improvement",
+   "shortName": "Continuous Improvement",
+   "maxMarks": 75,
+   "kind": "program",
+   "description": "Official NBA SAR (January 2026) Criterion 7: Continuous Improvement. 75 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 7 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C7.1",
+     "label": "7.1 Improvement in Enrolment Ratio and Quality of Student Admitted",
+     "hint": "Official NBA SAR (January 2026) subcriterion 7.1",
+     "requiredEvidence": true,
+     "evidenceType": "Improvement in Enrolment Ratio and Quality of Student Admitted"
+    },
+    {
+     "code": "C7.2",
+     "label": "7.2 Improvement in Academic Performance in the Program",
+     "hint": "Official NBA SAR (January 2026) subcriterion 7.2",
+     "requiredEvidence": true,
+     "evidenceType": "Improvement in Academic Performance in the Program"
+    },
+    {
+     "code": "C7.3",
+     "label": "7.3 Improvement in Success Rate & Placement and Higher Studies",
+     "hint": "Official NBA SAR (January 2026) subcriterion 7.3",
+     "requiredEvidence": true,
+     "evidenceType": "Improvement in Success Rate & Placement and Higher Studies"
+    },
+    {
+     "code": "C7.4",
+     "label": "7.4 Actions Taken Based on the Results of Evaluation of the POs and PSOs Attainment",
+     "hint": "Official NBA SAR (January 2026) subcriterion 7.4",
+     "requiredEvidence": true,
+     "evidenceType": "Actions Taken Based on the Results of Evaluation of the POs and PSOs Attainment"
+    },
+    {
+     "code": "C7.5",
+     "label": "7.5 Academic Audit and Actions Taken thereof during the Period of Assessment",
+     "hint": "Official NBA SAR (January 2026) subcriterion 7.5",
+     "requiredEvidence": true,
+     "evidenceType": "Academic Audit and Actions Taken thereof during the Period of Assessment"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-7_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C7.1",
+     "maxMarks": 15,
+     "title": "Improvement in Enrolment Ratio and Quality of Student Admitted",
+     "description": "Official NBA SAR (January 2026) subcriterion 7.1 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 7.1: Improvement in Enrolment Ratio and Quality of Student Admitted. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 7, subcriterion 7.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-7_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C7.2",
+     "maxMarks": 15,
+     "title": "Improvement in Academic Performance in the Program",
+     "description": "Official NBA SAR (January 2026) subcriterion 7.2 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 7.2: Improvement in Academic Performance in the Program. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 7, subcriterion 7.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-7_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C7.3",
+     "maxMarks": 15,
+     "title": "Improvement in Success Rate & Placement and Higher Studies",
+     "description": "Official NBA SAR (January 2026) subcriterion 7.3 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 7.3: Improvement in Success Rate & Placement and Higher Studies. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 7, subcriterion 7.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-7_4",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C7.4",
+     "maxMarks": 15,
+     "title": "Actions Taken Based on the Results of Evaluation of the POs and PSOs Attainment",
+     "description": "Official NBA SAR (January 2026) subcriterion 7.4 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 7.4: Actions Taken Based on the Results of Evaluation of the POs and PSOs Attainment. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 7, subcriterion 7.4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-7_5",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C7.5",
+     "maxMarks": 15,
+     "title": "Academic Audit and Actions Taken thereof during the Period of Assessment",
+     "description": "Official NBA SAR (January 2026) subcriterion 7.5 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 7.5: Academic Audit and Actions Taken thereof during the Period of Assessment. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 7, subcriterion 7.5 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  },
+  {
+   "code": "C8",
+   "name": "Student Support Systems",
+   "shortName": "Student Support Systems",
+   "maxMarks": 75,
+   "kind": "institution",
+   "description": "Official NBA SAR (January 2026) Criterion 8: Student Support Systems. 75 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 8 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C8.1",
+     "label": "8.1 First Year Faculty Members (FYF)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.1",
+     "requiredEvidence": true,
+     "evidenceType": "First Year Faculty Members (FYF)"
+    },
+    {
+     "code": "C8.2",
+     "label": "8.2 Faculty Qualification",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.2",
+     "requiredEvidence": true,
+     "evidenceType": "Faculty Qualification"
+    },
+    {
+     "code": "C8.3",
+     "label": "8.3 Mentoring System",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.3",
+     "requiredEvidence": true,
+     "evidenceType": "Mentoring System"
+    },
+    {
+     "code": "C8.4.1",
+     "label": "8.4.1 Feedback on Teaching and Learning Process and Measures Taken for Improvement",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.4.1",
+     "requiredEvidence": true,
+     "evidenceType": "Feedback on Teaching and Learning Process and Measures Taken for Improvement"
+    },
+    {
+     "code": "C8.4.2",
+     "label": "8.4.2 Feedback on Academic Facilities",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.4.2",
+     "requiredEvidence": true,
+     "evidenceType": "Feedback on Academic Facilities"
+    },
+    {
+     "code": "C8.5",
+     "label": "8.5 Career Guidance, Training, and Placement",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.5",
+     "requiredEvidence": true,
+     "evidenceType": "Career Guidance, Training, and Placement"
+    },
+    {
+     "code": "C8.6",
+     "label": "8.6 Start-up/Business Incubator/Skill Development Centre/Entrepreneurship Activities",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.6",
+     "requiredEvidence": true,
+     "evidenceType": "Start-up/Business Incubator/Skill Development Centre/Entrepreneurship Activities"
+    },
+    {
+     "code": "C8.7",
+     "label": "8.7 Initiatives and Implementation of Sustainable Development Goals (SDGs)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.7",
+     "requiredEvidence": true,
+     "evidenceType": "Initiatives and Implementation of Sustainable Development Goals (SDGs)"
+    },
+    {
+     "code": "C8.8",
+     "label": "8.8 Innovative Educational Initiatives and Implementation",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.8",
+     "requiredEvidence": true,
+     "evidenceType": "Innovative Educational Initiatives and Implementation"
+    },
+    {
+     "code": "C8.9",
+     "label": "8.9 Outreach Activities",
+     "hint": "Official NBA SAR (January 2026) subcriterion 8.9",
+     "requiredEvidence": true,
+     "evidenceType": "Outreach Activities"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-8_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.1",
+     "maxMarks": 5,
+     "title": "First Year Faculty Members (FYF)",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.1 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.1: First Year Faculty Members (FYF). Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_2",
+     "type": "quantitative",
+     "scope": "subcriterion",
+     "target": "C8.2",
+     "maxMarks": 10,
+     "title": "Faculty Qualification (First Year)",
+     "description": "SAR 8.2: FQI = 3.5 × [2X + 3Y + 5Z] / RF, where X = Ph.D or equivalent, Y = M.Tech/ME or equivalent, Z = B.Tech/BE/MCA or equivalent and RF = faculty required for 1:20 ratio as specified in SAR 8.2. Marks are capped at 10.",
+     "inputs": [
+      {
+       "key": "phd_faculty",
+       "label": "X — faculty with Ph.D or equivalent",
+       "required": true
+      },
+      {
+       "key": "mtech_faculty",
+       "label": "Y — faculty with M.Tech/ME or equivalent",
+       "required": true
+      },
+      {
+       "key": "btech_faculty",
+       "label": "Z — faculty with B.Tech/BE/MCA or equivalent",
+       "required": true
+      },
+      {
+       "key": "required_faculty",
+       "label": "RF — faculty required as per SAR 8.2",
+       "required": true
+      }
+     ],
+     "calculation": {
+      "method": "weighted_ratio",
+      "factor": 3.5,
+      "target": 10,
+      "terms": [
+       {
+        "input": "phd_faculty",
+        "weight": 2
+       },
+       {
+        "input": "mtech_faculty",
+        "weight": 3
+       },
+       {
+        "input": "btech_faculty",
+        "weight": 5
+       }
+      ],
+      "denominatorInput": "required_faculty"
+     },
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.3",
+     "maxMarks": 5,
+     "title": "Mentoring System",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.3 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.3: Mentoring System. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_4_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.4.1",
+     "maxMarks": 10,
+     "title": "Feedback on Teaching and Learning Process and Measures Taken for Improvement",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.4.1 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.4.1: Feedback on Teaching and Learning Process and Measures Taken for Improvement. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.4.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_4_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.4.2",
+     "maxMarks": 5,
+     "title": "Feedback on Academic Facilities",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.4.2 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.4.2: Feedback on Academic Facilities. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.4.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_5",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.5",
+     "maxMarks": 10,
+     "title": "Career Guidance, Training, and Placement",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.5 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.5: Career Guidance, Training, and Placement. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.5 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_6",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.6",
+     "maxMarks": 5,
+     "title": "Start-up/Business Incubator/Skill Development Centre/Entrepreneurship Activities",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.6 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.6: Start-up/Business Incubator/Skill Development Centre/Entrepreneurship Activities. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.6 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_7",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.7",
+     "maxMarks": 5,
+     "title": "Initiatives and Implementation of Sustainable Development Goals (SDGs)",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.7 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.7: Initiatives and Implementation of Sustainable Development Goals (SDGs). Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.7 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_8",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.8",
+     "maxMarks": 10,
+     "title": "Innovative Educational Initiatives and Implementation",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.8 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.8: Innovative Educational Initiatives and Implementation. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.8 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-8_9",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C8.9",
+     "maxMarks": 10,
+     "title": "Outreach Activities",
+     "description": "Official NBA SAR (January 2026) subcriterion 8.9 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 8.9: Outreach Activities. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 8, subcriterion 8.9 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  },
+  {
+   "code": "C9",
+   "name": "Governance, Institutional Support and Financial Resources",
+   "shortName": "Governance, Institutional Support and Financia",
+   "maxMarks": 100,
+   "kind": "institution",
+   "description": "Official NBA SAR (January 2026) Criterion 9: Governance, Institutional Support and Financial Resources. 100 marks.",
+   "reference": "NBA SAR Diploma Engineering (January 2026), Criterion 9 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+   "subcriteria": [
+    {
+     "code": "C9.1.1",
+     "label": "9.1.1 Governing Body, Administrative Setup, and Functions of Various Bodies",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.1.1",
+     "requiredEvidence": true,
+     "evidenceType": "Governing Body, Administrative Setup, and Functions of Various Bodies"
+    },
+    {
+     "code": "C9.1.2",
+     "label": "9.1.2 Policy and Procedures",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.1.2",
+     "requiredEvidence": true,
+     "evidenceType": "Policy and Procedures"
+    },
+    {
+     "code": "C9.1.3",
+     "label": "9.1.3 Transparency",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.1.3",
+     "requiredEvidence": true,
+     "evidenceType": "Transparency"
+    },
+    {
+     "code": "C9.2.1",
+     "label": "9.2.1 Budget Allocation and Utilization at Institute Level",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.2.1",
+     "requiredEvidence": true,
+     "evidenceType": "Budget Allocation and Utilization at Institute Level"
+    },
+    {
+     "code": "C9.2.2",
+     "label": "9.2.2 Budget Allocation and Utilization at Program Level",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.2.2",
+     "requiredEvidence": true,
+     "evidenceType": "Budget Allocation and Utilization at Program Level"
+    },
+    {
+     "code": "C9.3.1",
+     "label": "9.3.1 Self-Learning",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.3.1",
+     "requiredEvidence": true,
+     "evidenceType": "Self-Learning"
+    },
+    {
+     "code": "C9.3.2",
+     "label": "9.3.2 Quality of Learning Resources (Hard/Soft)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.3.2",
+     "requiredEvidence": true,
+     "evidenceType": "Quality of Learning Resources (Hard/Soft)"
+    },
+    {
+     "code": "C9.3.3",
+     "label": "9.3.3 Library and Internet",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.3.3",
+     "requiredEvidence": true,
+     "evidenceType": "Library and Internet"
+    },
+    {
+     "code": "C9.3.4",
+     "label": "9.3.4 Faculty Performance Appraisal and Development System (FPADS)",
+     "hint": "Official NBA SAR (January 2026) subcriterion 9.3.4",
+     "requiredEvidence": true,
+     "evidenceType": "Faculty Performance Appraisal and Development System (FPADS)"
+    }
+   ],
+   "rules": [
+    {
+     "id": "NBA-9_1_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.1.1",
+     "maxMarks": 20,
+     "title": "Governing Body, Administrative Setup, and Functions of Various Bodies",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.1.1 (20 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.1.1: Governing Body, Administrative Setup, and Functions of Various Bodies. Record a justified score from 0 to 20 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.1.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-9_1_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.1.2",
+     "maxMarks": 10,
+     "title": "Policy and Procedures",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.1.2 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.1.2: Policy and Procedures. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.1.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-9_1_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.1.3",
+     "maxMarks": 5,
+     "title": "Transparency",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.1.3 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.1.3: Transparency. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.1.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-9_2_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.2.1",
+     "maxMarks": 10,
+     "title": "Budget Allocation and Utilization at Institute Level",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.2.1 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.2.1: Budget Allocation and Utilization at Institute Level. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.2.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-9_2_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.2.2",
+     "maxMarks": 5,
+     "title": "Budget Allocation and Utilization at Program Level",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.2.2 (5 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.2.2: Budget Allocation and Utilization at Program Level. Record a justified score from 0 to 5 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.2.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-9_3_1",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.3.1",
+     "maxMarks": 10,
+     "title": "Self-Learning",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.3.1 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.3.1: Self-Learning. Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.3.1 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-9_3_2",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.3.2",
+     "maxMarks": 10,
+     "title": "Quality of Learning Resources (Hard/Soft)",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.3.2 (10 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.3.2: Quality of Learning Resources (Hard/Soft). Record a justified score from 0 to 10 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.3.2 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-9_3_3",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.3.3",
+     "maxMarks": 15,
+     "title": "Library and Internet",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.3.3 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.3.3: Library and Internet. Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.3.3 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    },
+    {
+     "id": "NBA-9_3_4",
+     "type": "qualitative",
+     "scope": "subcriterion",
+     "target": "C9.3.4",
+     "maxMarks": 15,
+     "title": "Faculty Performance Appraisal and Development System (FPADS)",
+     "description": "Official NBA SAR (January 2026) subcriterion 9.3.4 (15 marks).",
+     "qualitativePrompt": "Review verified evidence for NBA SAR Criterion 9.3.4: Faculty Performance Appraisal and Development System (FPADS). Record a justified score from 0 to 15 marks. This is an internal readiness assessment, not an NBA decision.",
+     "reviewers": [
+      "coordinator",
+      "admin"
+     ],
+     "sourceReference": "NBA SAR Diploma Engineering (January 2026), Criterion 9, subcriterion 9.3.4 — https://www.nbaind.org/files/new-sar-diploma-eng-26-9-2025.pdf",
+     "validationStatus": "externally_validated"
+    }
+   ]
+  }
+ ]
+}

@@ -11,9 +11,9 @@ import re
 from typing import Any
 
 RULE_TYPES = {"evidence_requirement", "quantitative", "qualitative", "attainment"}
-CALC_METHODS = {"ratio_scaled", "linear_scale", "weighted_components"}
+CALC_METHODS = {"ratio_scaled", "linear_scale", "weighted_components", "weighted_ratio", "mean_ratio_product"}
 OPERATORS = {">=", "<=", ">", "<", "==", "!="}
-VALIDATION_STATUSES = {"demo_provisional", "source_declared", "externally_validated"}
+VALIDATION_STATUSES = {"demo_provisional", "source_declared", "official_source_verified", "externally_validated"}
 
 ALLOWED_KEYS = {
     "id", "type", "scope", "target", "title", "description", "maxMarks", "sourceReference",
@@ -54,12 +54,21 @@ def framework_validation_status(fw) -> dict:
         status = "unvalidated"
         label = "Not validated — no source reference"
         reason = "No official source reference is recorded. Calculations are provisional."
+    source_verified = getattr(fw, "validation_status", "") == "official_source_verified"
     externally = getattr(fw, "validation_status", "") == "externally_validated"
+    if source_verified:
+        status = "official_source_verified"
+        label = "Verified against official NBA source — internal estimate only"
+        reason = (
+            "Criteria, subcriteria and marks were verified against the official NBA source recorded on this framework. "
+            "Results remain internal readiness estimates and are never an official NBA accreditation decision."
+        )
     return {
         "status": "externally_validated" if externally else status,
         "label": "Externally validated configuration" if externally else label,
         "reason": reason if not externally else "Validation was recorded outside the self-service framework editor.",
-        "official": bool(externally),
+        "official": bool(externally or source_verified),
+        "sourceVerified": bool(source_verified),
         "officialDecision": None,
         "note": "Evident is an internal readiness assistant. It never issues an official NBA accreditation decision.",
     }
@@ -163,6 +172,60 @@ def _validate_calculation(calc: Any, declared: set[str]) -> dict:
         if hi == lo:
             raise ValueError("linear_scale min and max must differ.")
         out.update({"input": inp, "min": lo, "max": hi})
+    elif method == "weighted_ratio":
+        terms = calc.get("terms")
+        if not isinstance(terms, list) or not terms:
+            raise ValueError("weighted_ratio needs a non-empty 'terms' list.")
+        clean_terms, total_weight = [], 0.0
+        for term in terms:
+            if not isinstance(term, dict):
+                raise ValueError("Each weighted_ratio term must be an object.")
+            inp = str(term.get("input", "")).strip()
+            if inp not in declared:
+                raise ValueError(f"weighted_ratio term input '{inp}' is not declared in rule inputs.")
+            try:
+                weight = float(term.get("weight"))
+            except (TypeError, ValueError):
+                raise ValueError("weighted_ratio term weight must be numeric.")
+            if weight < 0:
+                raise ValueError("weighted_ratio term weight cannot be negative.")
+            total_weight += weight
+            clean_terms.append({"input": inp, "weight": weight})
+        if total_weight <= 0:
+            raise ValueError("weighted_ratio needs at least one positive term weight.")
+        den = str(calc.get("denominatorInput", "")).strip()
+        if den not in declared:
+            raise ValueError(f"weighted_ratio input '{den}' is not declared in rule inputs.")
+        try:
+            factor = float(calc.get("factor", 1))
+            target = float(calc.get("target", 100))
+        except (TypeError, ValueError):
+            raise ValueError("weighted_ratio factor/target must be numeric.")
+        if factor <= 0 or target <= 0:
+            raise ValueError("weighted_ratio factor and target must be greater than 0.")
+        out.update({"terms": clean_terms, "denominatorInput": den, "factor": factor, "target": target})
+    elif method == "mean_ratio_product":
+        comps = calc.get("components")
+        if not isinstance(comps, list) or not comps:
+            raise ValueError("mean_ratio_product needs a non-empty 'components' list.")
+        clean_comps = []
+        for comp in comps:
+            if not isinstance(comp, dict):
+                raise ValueError("Each mean_ratio_product component must be an object.")
+            keys = {}
+            for field in ("factorInput", "numeratorInput", "denominatorInput"):
+                key = str(comp.get(field, "")).strip()
+                if key not in declared:
+                    raise ValueError(f"mean_ratio_product input '{key}' is not declared in rule inputs.")
+                keys[field] = key
+            clean_comps.append(keys)
+        try:
+            target = float(calc.get("target", 10))
+        except (TypeError, ValueError):
+            raise ValueError("mean_ratio_product target must be numeric.")
+        if target <= 0:
+            raise ValueError("mean_ratio_product target must be greater than 0.")
+        out.update({"components": clean_comps, "target": target})
     return out
 
 
@@ -190,7 +253,7 @@ def _validate_eligibility(raw: Any, declared: set[str]) -> list[dict]:
 
 
 def normalise_rules(raw: Any, criterion_code: str, sub_codes: list[str], criterion_max: float,
-                    is_demo: bool) -> list[dict]:
+                    is_demo: bool, allow_external: bool = False) -> list[dict]:
     """Validate and clean typed scoring rules for one criterion. Raises ValueError on invalid input."""
     if raw is None:
         return []
@@ -236,7 +299,7 @@ def normalise_rules(raw: Any, criterion_code: str, sub_codes: list[str], criteri
         programmes = [str(p).strip() for p in (item.get("programmes") or []) if str(p).strip()]
         cycles = [str(c).strip() for c in (item.get("assessmentCycles") or []) if str(c).strip()]
         status = str(item.get("validationStatus", "") or ("demo_provisional" if is_demo else "source_declared"))
-        if status == "externally_validated":
+        if status == "externally_validated" and not allow_external:
             raise ValueError(
                 f"Rule '{rid}' cannot be marked externally validated through the framework editor. "
                 "Official validation requires verified official documentation and is recorded separately."
@@ -367,6 +430,57 @@ def evaluate_calculation(rule: dict, values: dict[str, float]) -> tuple[float | 
         marks = round(max_marks * total, 2)
         formula = f"maxMarks × Σ(weight × clamp(input/target, 0, 1)) = {max_marks:g} × ({' + '.join(parts)}) = {max_marks:g} × {total:.4f}"
         return marks, formula, {"method": method, "weighted_ratio": total}
+    if method == "weighted_ratio":
+        den = values.get(calc["denominatorInput"])
+        if den is None or den == 0:
+            return None, "maxMarks × clamp(factor × Σ(weight × input) / denominator / target, 0, 1)", {
+                "method": method, "error": "The denominator input is missing or zero.",
+            }
+        weighted = 0.0
+        parts = []
+        for term in calc.get("terms") or []:
+            val = values.get(term["input"])
+            if val is None:
+                return None, "maxMarks × clamp(factor × Σ(weight × input) / denominator / target, 0, 1)", {
+                    "method": method, "error": f"Input '{term['input']}' is missing.",
+                }
+            weighted += float(term["weight"]) * float(val)
+            parts.append(f"{term['weight']:g}×{term['input']} ({val:g})")
+        raw = float(calc.get("factor", 1)) * weighted / float(den)
+        ratio = clamp(raw / float(calc.get("target", 100)))
+        marks = round(max_marks * ratio, 2)
+        formula = (
+            f"maxMarks × clamp({calc.get('factor', 1):g} × ({' + '.join(parts)}) / {calc['denominatorInput']} ({den:g}) / "
+            f"{calc.get('target', 100):g}, 0, 1) = {max_marks:g} × {ratio:.4f}"
+        )
+        return marks, formula, {"method": method, "rawPoints": round(raw, 4), "ratio": ratio}
+    if method == "mean_ratio_product":
+        comps = calc.get("components") or []
+        if not comps:
+            return None, "maxMarks × clamp(mean(factor × numerator / denominator) / target, 0, 1)", {
+                "method": method, "error": "No components are configured.",
+            }
+        products = []
+        parts = []
+        for comp in comps:
+            factor = values.get(comp["factorInput"])
+            num = values.get(comp["numeratorInput"])
+            den = values.get(comp["denominatorInput"])
+            if factor is None or num is None or den is None or den == 0:
+                return None, "maxMarks × clamp(mean(factor × numerator / denominator) / target, 0, 1)", {
+                    "method": method, "error": f"A required input for {comp['factorInput']}/{comp['numeratorInput']}/{comp['denominatorInput']} is missing or the denominator is zero.",
+                }
+            product = float(factor) * (float(num) / float(den))
+            products.append(product)
+            parts.append(f"{comp['factorInput']}×{comp['numeratorInput']}/{comp['denominatorInput']} ({product:.3f})")
+        mean_product = sum(products) / len(products)
+        ratio = clamp(mean_product / float(calc.get("target", 10)))
+        marks = round(max_marks * ratio, 2)
+        formula = (
+            f"maxMarks × clamp(mean({', '.join(parts)}) / {calc.get('target', 10):g}, 0, 1) = "
+            f"{max_marks:g} × ({mean_product:.4f}/{calc.get('target', 10):g}) = {max_marks:g} × {ratio:.4f}"
+        )
+        return marks, formula, {"method": method, "meanProduct": round(mean_product, 4), "ratio": ratio, "components": products}
     return None, "Unsupported calculation method.", {"method": method, "error": "Unsupported calculation method."}
 
 

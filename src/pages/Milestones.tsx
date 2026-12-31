@@ -11,7 +11,8 @@ import {
   RotateCcw,
   TrendingUp,
 } from 'lucide-react';
-import { Badge, Btn, Callout, PageHead, SelectInput } from '../components/ui';
+import { Badge, Btn, Callout, PageHead, SelectInput, TextInput } from '../components/ui';
+import { api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cn, fmtDate, PRIORITY_ORDER } from '../lib/utils';
 
@@ -32,10 +33,15 @@ type Checkpoint = {
 };
 
 export default function Milestones() {
-  const { state, metrics, currentUser } = useStore();
+  const { state, metrics, currentUser, refresh, toast } = useStore();
   const navigate = useNavigate();
   const user = currentUser!;
   const isHod = user.role === 'hod';
+  const canSnapshot = user.role === 'admin' || user.role === 'coordinator';
+  const [snapType, setSnapType] = useState<'baseline' | 'month1' | 'month2' | 'month3' | 'manual'>('manual');
+  const [snapLabel, setSnapLabel] = useState('');
+  const [snapNote, setSnapNote] = useState('');
+  const [snapBusy, setSnapBusy] = useState(false);
 
   const checkpoints: Checkpoint[] = useMemo(() => {
     const base: Checkpoint[] = state.snapshots.map((s, i) => ({
@@ -98,6 +104,24 @@ export default function Milestones() {
     setToId(fromId);
   }
 
+  async function createSnapshot() {
+    if (snapBusy) return;
+    setSnapBusy(true);
+    try {
+      const res = await api<{ ok: boolean; snapshot: { id: string; label: string } }>('/api/snapshots', {
+        method: 'POST',
+        body: { type: snapType, label: snapLabel.trim() || undefined, note: snapNote.trim() || undefined },
+      });
+      await refresh();
+      setSnapLabel('');
+      setSnapNote('');
+      setToId(res.snapshot.id);
+      toast(`Snapshot saved: ${res.snapshot.label}. Earlier snapshots are unchanged.`);
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally { setSnapBusy(false); }
+  }
+
   return (
     <div className="space-y-5">
       <PageHead
@@ -108,8 +132,43 @@ export default function Milestones() {
       />
 
       <Callout tone="info" title="What is being compared">
-        Baseline, Month 1 and Month 2 are preserved snapshots. Month 3 is the live workspace and keeps changing as evidence is verified and gaps are resolved. Earlier snapshots are never overwritten.
+        Saved checkpoints are immutable server-side snapshots. The live row shows the current workspace and keeps changing as evidence is verified and gaps are resolved. Earlier snapshots are never overwritten.
       </Callout>
+
+      {canSnapshot && (
+        <section className="card p-4 sm:p-5" aria-labelledby="ms-create-title">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="eyebrow">Capture progress</p>
+              <h2 id="ms-create-title" className="section-title mt-0.5">Create a readiness snapshot</h2>
+              <p className="mt-1 text-[11.5px] text-muted">Stores readiness, estimated marks, evidence counts, gaps, tasks, attainment findings and eligibility for the selected <strong>From</strong> scope. The snapshot is frozen and appears in the register immediately.</p>
+            </div>
+            <Badge tone="olive">{user.role === 'admin' ? 'Administrator' : 'Coordinator'}</Badge>
+          </div>
+          <div className="mt-3 grid items-end gap-3 md:grid-cols-[170px_minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div>
+              <label htmlFor="ms-snap-type" className="field-label">Snapshot type</label>
+              <SelectInput id="ms-snap-type" value={snapType} onChange={(e) => setSnapType(e.target.value as typeof snapType)}>
+                <option value="baseline">Baseline</option>
+                <option value="month1">Month 1</option>
+                <option value="month2">Month 2</option>
+                <option value="month3">Month 3</option>
+                <option value="manual">Manual snapshot</option>
+              </SelectInput>
+            </div>
+            <div>
+              <label htmlFor="ms-snap-label" className="field-label">Label (optional)</label>
+              <TextInput id="ms-snap-label" value={snapLabel} onChange={(e) => setSnapLabel(e.target.value)} placeholder="e.g. Month 1 — CSE evidence review" maxLength={160} />
+            </div>
+            <div>
+              <label htmlFor="ms-snap-note" className="field-label">Note (optional)</label>
+              <TextInput id="ms-snap-note" value={snapNote} onChange={(e) => setSnapNote(e.target.value)} placeholder="What changed since the last checkpoint?" maxLength={300} />
+            </div>
+            <Btn variant="primary" icon={CalendarRange} onClick={() => void createSnapshot()} disabled={snapBusy}>{snapBusy ? 'Saving snapshot…' : 'Create snapshot'}</Btn>
+          </div>
+          <p className="mt-2 text-[10.5px] text-muted">Scope: {from?.phase} · {from?.title} selectable below. Snapshots are linked to institution, framework version, assessment cycle and timestamp.</p>
+        </section>
+      )}
 
       {/* Selectors */}
       <section className="card p-4 sm:p-5" aria-label="Choose checkpoints to compare">
@@ -253,7 +312,7 @@ export default function Milestones() {
           </div>
           <div className="flex items-start gap-2 border-t border-stone/60 bg-cream/35 px-5 py-3 text-[11px] leading-relaxed text-muted">
             <Info size={13} className="mt-[2px] shrink-0" aria-hidden="true" />
-            <span>Snapshots are immutable. New uploads change only the live Month 3 values and the current readiness, marks and gap indicators.</span>
+            <span>Saved snapshots are stored in the server database and are immutable from this page. New uploads change only the live values and current indicators.</span>
           </div>
         </section>
 
@@ -291,7 +350,7 @@ export default function Milestones() {
           </div>
           <p className="mt-3 flex items-start gap-1.5 text-[10.5px] leading-snug text-muted">
             <ArrowUpRight size={12} className="mt-[1px] shrink-0" aria-hidden="true" />
-            Milestones are configurable in the preparation cycle. Dates and values shown are synthetic demonstration data.
+            Snapshot values come from the live scoring engine and stored records at capture time.
           </p>
         </section>
       </div>

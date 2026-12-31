@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CircleHelp,
   Clock,
   Command,
   FileText,
@@ -17,7 +16,9 @@ import {
   Globe2,
   Info,
   Landmark,
+  LifeBuoy,
   Loader2,
+  KeyRound,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -33,7 +34,8 @@ import {
 import { NAV_GROUPS, pageTitle } from '../lib/navigation';
 import { LANGUAGES, useI18n, type Language } from '../lib/i18n';
 import { useStore, visibleDeptIds } from '../lib/store';
-import { cn, fmtRelative, roleLabel } from '../lib/utils';
+import { api, errorMessage, setToken } from '../lib/api';
+import { cn, fmtRelative } from '../lib/utils';
 import { BrandLockup, BrandMark } from './Brand';
 import { Avatar, Badge, Btn, DocStatusBadge, Drawer, Modal, SearchInput } from './ui';
 import type { Notification, Role } from '../types';
@@ -47,18 +49,62 @@ const NOTIF_ICON: Record<Notification['type'], typeof Bell> = {
 };
 
 export default function Shell() {
-  const { state, metrics, currentUser, toasts, dismissToast, setAcademicYear, setProgram, toggleSidebar, logout, loginAs, markNotificationRead, markAllNotificationsRead } = useStore();
+  const { state, metrics, currentUser, toasts, dismissToast, setAcademicYear, setProgram, toggleSidebar, logout, markNotificationRead, markAllNotificationsRead } = useStore();
   const { t, lang, setLang } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const mainRef = useRef<HTMLElement>(null);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('evident-nav-groups');
+      return saved ? (JSON.parse(saved) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
 
   const collapsed = state.sidebarCollapsed;
+  const role: Role = currentUser?.role ?? 'hod';
+  const activeNavGroup = NAV_GROUPS.find((g) =>
+    g.items.some((i) => {
+      if (!i.roles.includes(role)) return false;
+      if (i.to === '/') return location.pathname === '/';
+      return location.pathname === i.to || location.pathname.startsWith(`${i.to}/`);
+    }),
+  )?.label;
+
+  useEffect(() => {
+    if (!activeNavGroup) return;
+    setOpenGroups((prev) => {
+      if (prev[activeNavGroup] === true) return prev;
+      const next = { ...prev, [activeNavGroup]: true };
+      try {
+        localStorage.setItem('evident-nav-groups', JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, [activeNavGroup]);
+
+  function toggleNavGroup(label: string) {
+    setOpenGroups((prev) => {
+      const current = prev[label] ?? (label === 'Overview' || label === activeNavGroup);
+      const next = { ...prev, [label]: !current };
+      try {
+        localStorage.setItem('evident-nav-groups', JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
   const unread = state.notifications.filter((n) => !n.readAt).length;
   const openConflicts = state.conflictGroups.filter((g) => g.status === 'open').length;
   const queueCount = state.docs.filter((d) => d.status === 'processing' || d.status === 'review').length;
@@ -98,8 +144,6 @@ export default function Shell() {
     if (currentUser?.role === 'admin') return { label: 'Open reports', icon: FileText, to: '/reports' };
     return { label: 'Upload evidence', icon: UploadCloud, to: '/upload' };
   }, [location.pathname, currentUser?.role]);
-
-  const role: Role = currentUser?.role ?? 'hod';
 
   return (
     <div className={cn('app-bg min-h-screen', state.settings.compactTables && 'compact-table')}>
@@ -165,58 +209,69 @@ export default function Shell() {
           {NAV_GROUPS.map((group) => {
             const items = group.items.filter((i) => i.roles.includes(role));
             if (items.length === 0) return null;
+            const open = collapsed || (openGroups[group.label] ?? (group.label === 'Overview' || group.label === activeNavGroup));
             return (
-              <div key={group.label} className="mb-4 last:mb-1">
-                {!collapsed ? (
-                  <p className="mb-1.5 px-3 font-display text-[9.5px] font-bold uppercase tracking-[0.19em] text-ivory/35">{t(group.label)}</p>
-                ) : (
+              <div key={group.label} className={cn('mb-2.5 last:mb-1', collapsed && 'mb-1.5')}>
+                {collapsed ? (
                   <div className="mx-auto mb-2 h-px w-6 bg-ivory/15" aria-hidden="true" />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleNavGroup(group.label)}
+                    aria-expanded={open}
+                    className="group flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left font-display text-[9.5px] font-bold uppercase tracking-[0.19em] text-ivory/45 transition-colors hover:bg-white/[0.05] hover:text-ivory/80"
+                  >
+                    <span className="truncate">{t(group.label)}</span>
+                    <ChevronDown size={13} className={cn('shrink-0 transition-transform duration-200', open && 'rotate-180')} aria-hidden="true" />
+                  </button>
                 )}
-                <ul className="space-y-[3px]">
-                  {items.map((item) => {
-                    const count = item.badge ? badgeValue[item.badge] : 0;
-                    return (
-                      <li key={item.to}>
-                        <NavLink
-                          to={item.to}
-                          end={item.end}
-                          title={collapsed ? t(item.label) : undefined}
-                          className={({ isActive }) =>
-                            cn(
-                              'nav-item group',
-                              isActive && 'nav-item-active',
-                              collapsed && 'lg:justify-center lg:px-0',
-                            )
-                          }
-                        >
-                          {({ isActive }) => (
-                            <>
-                              <span className={cn('relative flex h-5 w-5 shrink-0 items-center justify-center', isActive ? 'text-olive-700' : 'text-ivory/55 group-hover:text-ivory')}>
-                                <item.icon size={18} strokeWidth={isActive ? 2.2 : 1.85} />
-                                {collapsed && count > 0 && (
-                                  <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-olive-900 lg:block" aria-hidden="true" />
-                                )}
-                              </span>
-                              <span className={cn('min-w-0 flex-1 truncate', collapsed && 'lg:hidden')}>{t(item.label)}</span>
-                              {count > 0 && (
-                                <span
-                                  className={cn(
-                                    'inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 font-display text-[10px] font-bold tabular',
-                                    collapsed && 'lg:hidden',
-                                    isActive ? 'bg-olive-100 text-olive-900' : 'bg-white/[0.09] text-ivory/70',
+                {open && (
+                  <ul className={cn('space-y-[3px]', !collapsed && 'mt-0.5')}>
+                    {items.map((item) => {
+                      const count = item.badge ? badgeValue[item.badge] : 0;
+                      return (
+                        <li key={item.to}>
+                          <NavLink
+                            to={item.to}
+                            end={item.end}
+                            title={collapsed ? t(item.label) : undefined}
+                            className={({ isActive }) =>
+                              cn(
+                                'nav-item group',
+                                isActive && 'nav-item-active',
+                                collapsed && 'lg:justify-center lg:px-0',
+                              )
+                            }
+                          >
+                            {({ isActive }) => (
+                              <>
+                                <span className={cn('relative flex h-5 w-5 shrink-0 items-center justify-center', isActive ? 'text-olive-700' : 'text-ivory/55 group-hover:text-ivory')}>
+                                  <item.icon size={18} strokeWidth={isActive ? 2.2 : 1.85} />
+                                  {collapsed && count > 0 && (
+                                    <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-olive-900 lg:block" aria-hidden="true" />
                                   )}
-                                >
-                                  {count}
                                 </span>
-                              )}
-                              {isActive && !collapsed && <span className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" aria-hidden="true" />}
-                            </>
-                          )}
-                        </NavLink>
-                      </li>
-                    );
-                  })}
-                </ul>
+                                <span className={cn('min-w-0 flex-1 truncate', collapsed && 'lg:hidden')}>{t(item.label)}</span>
+                                {count > 0 && (
+                                  <span
+                                    className={cn(
+                                      'inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 font-display text-[10px] font-bold tabular',
+                                      collapsed && 'lg:hidden',
+                                      isActive ? 'bg-olive-100 text-olive-900' : 'bg-white/[0.09] text-ivory/70',
+                                    )}
+                                  >
+                                    {count}
+                                  </span>
+                                )}
+                                {isActive && !collapsed && <span className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" aria-hidden="true" />}
+                              </>
+                            )}
+                          </NavLink>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
             );
           })}
@@ -250,7 +305,7 @@ export default function Shell() {
           )}
           {!collapsed && (
             <p className="mt-3 px-1 text-[10px] leading-relaxed text-ivory/30">
-              Internal readiness workspace. Demo data only. Not an official NBA tool.
+              Internal readiness workspace. Not an official NBA tool.
             </p>
           )}
         </div>
@@ -259,7 +314,7 @@ export default function Shell() {
       {/* Main column */}
       <div className={cn('flex min-h-screen min-w-0 flex-col transition-[padding] duration-300', collapsed ? 'lg:pl-[84px]' : 'lg:pl-[272px]')}>
         <header className="sticky top-0 z-30 border-b border-stone/55 bg-cream/85 backdrop-blur-xl">
-          <div className="flex h-[66px] items-center gap-2 px-3 sm:gap-3 sm:px-5 lg:px-7">
+          <div className="flex h-[66px] items-center gap-1.5 px-3 sm:gap-3 sm:px-5 lg:px-7">
             <button
               type="button"
               aria-label="Open navigation"
@@ -271,7 +326,7 @@ export default function Shell() {
 
             <Link to="/" className="flex items-center gap-2 lg:hidden" aria-label="Evident home">
               <BrandMark size={30} />
-              <span className="font-display text-[17px] font-extrabold tracking-[-0.03em] text-olive-900">Evident</span>
+              <span className="hidden font-display text-[17px] font-extrabold tracking-[-0.03em] text-olive-900 sm:inline">Evident</span>
             </Link>
 
             {/* Institution */}
@@ -280,7 +335,7 @@ export default function Shell() {
                 <Landmark size={16} strokeWidth={1.9} aria-hidden="true" />
               </span>
               <span className="hidden min-w-0 xl:block">
-                <span className="block truncate font-display text-[12.5px] font-extrabold leading-tight text-charcoal">Demo Polytechnic</span>
+                <span className="block truncate font-display text-[12.5px] font-extrabold leading-tight text-charcoal">{state.settings.institutionName?.trim() || 'Institution'}</span>
                 <span className="block truncate text-[10.5px] leading-tight text-muted">Accreditation workspace</span>
               </span>
             </div>
@@ -403,6 +458,17 @@ export default function Shell() {
                           className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
                           onClick={() => {
                             setProfileOpen(false);
+                            setPwOpen(true);
+                          }}
+                        >
+                          <KeyRound size={15} className="text-muted" /> {t('Change password')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
+                          onClick={() => {
+                            setProfileOpen(false);
                             navigate('/settings');
                           }}
                         >
@@ -414,37 +480,11 @@ export default function Shell() {
                           className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
                           onClick={() => {
                             setProfileOpen(false);
-                            navigate('/design-system');
+                            navigate('/help');
                           }}
                         >
-                          <CircleHelp size={15} className="text-muted" /> {t('Design system')}
+                          <LifeBuoy size={15} className="text-muted" /> {t('Help & support')}
                         </button>
-                      </div>
-                      <div className="border-t border-stone/60 p-1.5">
-                        <p className="px-3 pb-1 pt-1.5 font-display text-[9.5px] font-bold uppercase tracking-[0.15em] text-muted">Switch demonstration account</p>
-                        {state.users.filter((u) => ['u-coord', 'u-hod', 'u-admin'].includes(u.id)).map((u) => (
-                          <button
-                            key={u.id}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              loginAs(u.id);
-                              setProfileOpen(false);
-                              navigate('/');
-                            }}
-                            className={cn(
-                              'flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left transition-colors hover:bg-olive-50',
-                              u.id === currentUser?.id && 'bg-olive-50/70',
-                            )}
-                          >
-                            <Avatar initials={u.initials} accent={u.accent} size={26} />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[12px] font-semibold text-charcoal">{u.name}</span>
-                              <span className="block truncate text-[10.5px] text-muted">{roleLabel(u.role)}</span>
-                            </span>
-                            {u.id === currentUser?.id && <Check size={14} className="text-olive-700" aria-label="Current account" />}
-                          </button>
-                        ))}
                       </div>
                       <div className="border-t border-stone/60 p-1.5">
                         <button
@@ -487,8 +527,8 @@ export default function Shell() {
         </main>
 
         <footer className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-2 px-4 pb-7 text-[10.5px] text-muted/75 sm:px-6 lg:px-8">
-          <span>Evident · NBA Accreditation Intelligence · Demo Polytechnic synthetic workspace</span>
-          <span>Illustrative estimates only · Not an official NBA evaluation</span>
+          <span>Evident — Accreditation Readiness Platform</span>
+          <span>Authorized institutional access only · Not an official NBA evaluation</span>
         </footer>
       </div>
 
@@ -519,7 +559,7 @@ export default function Shell() {
       >
         <div className="mb-3 flex items-center justify-between">
           <p className="text-[12px] text-muted">{unread} unread · {state.notifications.length} total</p>
-          <Badge tone="olive">Demo events</Badge>
+          <Badge tone="olive">Recent</Badge>
         </div>
         <ul className="space-y-2">
           {state.notifications.slice(0, 8).map((n) => {
@@ -559,6 +599,8 @@ export default function Shell() {
       {/* Global search */}
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} query={query} setQuery={setQuery} onNavigate={(to) => { setSearchOpen(false); setQuery(''); navigate(to); }} />
 
+      <ChangePasswordModal open={pwOpen} onClose={() => setPwOpen(false)} />
+
       {/* Toasts */}
       <div className="pointer-events-none fixed bottom-4 right-4 z-[120] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2" aria-live="polite">
         {toasts.map((t) => (
@@ -581,6 +623,72 @@ export default function Shell() {
         ))}
       </div>
     </div>
+  );
+}
+
+function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useStore();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  function close() {
+    if (busy) return;
+    setCurrent(''); setNext(''); setConfirm(''); setError('');
+    onClose();
+  }
+
+  async function submit() {
+    setError('');
+    if (!current) { setError('Enter your current password.'); return; }
+    if (next.length < 8) { setError('Use a new password with at least 8 characters.'); return; }
+    if (next !== confirm) { setError('The new passwords do not match.'); return; }
+    setBusy(true);
+    try {
+      const res = await api<{ ok: boolean; token: string }>('/api/auth/change-password', {
+        method: 'POST', body: { currentPassword: current, newPassword: next },
+      });
+      if (res.token) setToken(res.token);
+      toast('Password changed.');
+      setBusy(false);
+      close();
+    } catch (err) {
+      setBusy(false);
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title="Change password"
+      description="Confirm your current password, then set a new password of at least 8 characters. Other sessions will be signed out."
+      footer={
+        <>
+          <Btn variant="ghost" onClick={close} disabled={busy}>Cancel</Btn>
+          <Btn variant="primary" onClick={submit} disabled={busy}>{busy ? 'Saving…' : 'Update password'}</Btn>
+        </>
+      }
+    >
+      <div className="space-y-3.5">
+        <div>
+          <label className="field-label" htmlFor="pw-current">Current password</label>
+          <input id="pw-current" type="password" autoComplete="current-password" className="input" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="pw-new">New password</label>
+          <input id="pw-new" type="password" autoComplete="new-password" className="input" value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 8 characters" />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="pw-confirm">Confirm new password</label>
+          <input id="pw-confirm" type="password" autoComplete="new-password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        </div>
+        {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      </div>
+    </Modal>
   );
 }
 
@@ -701,7 +809,7 @@ function GlobalSearch({
       <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-stone/60 pt-3 text-[10.5px] text-muted">
         <span className="inline-flex items-center gap-1"><Command size={11} /> K to open search</span>
         <span>·</span>
-        <span>Search is local to this demonstration dataset.</span>
+        <span>Searches evidence, gaps, criteria and pages in your workspace.</span>
       </p>
     </Modal>
   );

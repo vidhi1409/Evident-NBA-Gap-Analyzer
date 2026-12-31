@@ -74,7 +74,7 @@ interface StoreValue {
   activateFramework: (id: string) => void;
   toggleUserStatus: (userId: string) => void;
   updateUserRole: (userId: string, role: Role) => void;
-  addUser: (input: { name: string; email: string; role: Role; title: string; departmentId?: string }) => void;
+  addUser: (input: { name: string; email: string; role: Role; title: string; departmentId?: string; password?: string }) => void;
   addDepartment: (input: { name: string; shortName: string; hod: string; intake: number }) => void;
   addProgram: (input: { name: string; departmentId: string; level: string }) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
@@ -411,7 +411,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       action(() => api<ApiStateResponse>(`/api/frameworks/${id}/activate`, { method: 'POST', body: {} }), 'Framework activated for the current cycle.'),
     toggleUserStatus: (userId) => action(() => api<ApiStateResponse>(`/api/admin/users/${userId}/toggle`, { method: 'POST' }), 'Account status updated.'),
     updateUserRole: (userId, role) => action(() => api<ApiStateResponse>(`/api/admin/users/${userId}/role`, { method: 'POST', body: { role } }), 'Role updated.'),
-    addUser: (input) => action(() => api<ApiStateResponse>('/api/admin/users', { method: 'POST', body: input }), 'Account created. Default demonstration password: evident2026.'),
+    addUser: (input) => action(() => api<ApiStateResponse>('/api/admin/users', { method: 'POST', body: input }), 'Account created. Share the sign-in details privately with the user.'),
     addDepartment: (input) => action(() => api<ApiStateResponse>('/api/admin/departments', { method: 'POST', body: input }), 'Department created.'),
     addProgram: (input) => action(() => api<ApiStateResponse>('/api/admin/programs', { method: 'POST', body: input }), 'Programme created.'),
     updateSettings: (patch) => {

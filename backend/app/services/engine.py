@@ -31,6 +31,7 @@ from ..models import (
 )
 from . import get_setting, log_audit, notify, set_setting
 from .documents import framework_criteria, storage_root
+from .eligibility import evaluate_eligibility
 from .rules import (
     doc_sub_code, eligibility_ok, evaluate_calculation, framework_validation_status, rule_applies_to_cycle,
 )
@@ -314,7 +315,8 @@ def _evaluate_rule_for_dept(db: Session, rule: dict, crit: FrameworkCriterion, d
 
 
 def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True, created_by: str = "system",
-                   scenario_resolved_gap_ids: list[str] | None = None, programme_id: str | None = None) -> dict:
+                   scenario_resolved_gap_ids: list[str] | None = None, programme_id: str | None = None,
+                   department_id: str | None = None) -> dict:
     """Deterministic scoring under the active working framework.
 
     Separate representations are returned: evidence completeness, internal readiness, provisional marks,
@@ -330,13 +332,17 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
                 "cycleLabel": cycle_label, "programmeId": programme_id, "mode": "none",
                 "officialDecision": None, "error": "No framework is configured."}
     criteria = framework_criteria(db, fw.id)
+    if department_id:
+        # Department snapshots cover programme-level criteria only. Shared institution-level
+        # criteria C8-C9 are reported at institution/programme scope and are not attributed here.
+        criteria = [c for c in criteria if c.kind != "institution"]
     fw_status = framework_validation_status(fw)
     mode = "provisional_baseline" if not any(c.rules for c in criteria) else (
         "rule_based" if all(c.rules for c in criteria) else "hybrid")
     provisional = mode == "provisional_baseline" or not fw_status["official"]
 
     all_depts = [d.id for d in db.query(Department).all()]
-    dept_scope = _dept_scope(db, programme_id)
+    dept_scope = [department_id] if department_id else _dept_scope(db, programme_id)
     if not dept_scope:
         dept_scope = all_depts
     cells = {(c.department_id, c.criterion_id): c.value for c in db.query(CoverageCell).all()}
@@ -414,6 +420,7 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
                     "explanation": " ".join(d.get("explanation", "") for d in per_dept[:4]),
                     "departments": per_dept,
                     "evidenceRefs": [r for d in per_dept for r in d.get("evidenceRefs", [])][:20],
+                    "evidenceItems": [it for d in per_dept for it in d.get("evidenceItems", [])][:40],
                     "pendingVerification": [p for d in per_dept for p in d.get("pendingVerification", [])][:20],
                     "evidenceRequired": sum(d.get("evidenceRequired", 0) for d in per_dept),
                     "evidenceSatisfied": sum(d.get("evidenceSatisfied", 0) for d in per_dept),
@@ -424,7 +431,7 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
                 })
                 applicable_rule_max += float(rule.get("maxMarks", 0))
                 rule_marks_total += marks_mean
-                if rr["validationStatus"] == "externally_validated":
+                if rr["validationStatus"] in ("externally_validated", "official_source_verified"):
                     validated_marks_total += marks_mean
                 else:
                     provisional_marks_total += marks_mean
@@ -446,7 +453,8 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
                 f"Rule-based calculation: sum of configured typed rules ({len(crit.rules)} rule(s), "
                 f"applicable rule maximum {applicable_rule_max:g}). "
                 + ("At least one rule is provisional/not officially validated; results are provisional." if any(
-                    r["validationStatus"] != "externally_validated" for r in rule_results if r["status"] != "not_applicable") else "")
+                    r["validationStatus"] not in ("externally_validated", "official_source_verified")
+                    for r in rule_results if r["status"] != "not_applicable") else "")
             )
             breakdown.append({
                 "criterionId": code, "name": crit.name, "maxMarks": crit.max_marks, "coverage": coverage,
@@ -510,6 +518,37 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
             "manualVerificationPending": pending > 0, "frameworkId": fw.id, "frameworkLabel": fw.label,
         })
 
+    actual_criterion_scores = dict(criterion_scores)
+    scenario_adjustments: list[dict] = []
+    if kind == "what_if" and scenario_ids and mode != "provisional_baseline":
+        # Planning overlay for rule-based frameworks: selected gaps add their recorded planning
+        # estimate, capped at each criterion maximum. Actual verified records are never changed.
+        for g in gaps:
+            if g.id not in scenario_ids or g.status == "resolved" or g.marks_potential <= 0:
+                continue
+            crit = next((c for c in criteria if c.code == g.criterion_id), None)
+            if crit is None:
+                continue
+            if crit.kind != "institution" and g.department_id not in dept_scope:
+                continue
+            before = float(criterion_scores.get(crit.code, 0.0))
+            applied = round(min(max(float(g.marks_potential), 0.0), max(float(crit.max_marks) - before, 0.0)), 2)
+            if applied <= 0:
+                continue
+            after = round(before + applied, 2)
+            criterion_scores[crit.code] = after
+            scenario_adjustments.append({
+                "gapId": g.id, "criterionId": crit.code, "departmentId": g.department_id,
+                "requested": g.marks_potential, "applied": applied, "capped": applied < g.marks_potential,
+                "assumption": "Hypothetical planner estimate only; requires verified evidence under the active framework.",
+            })
+            item = next((b for b in breakdown if b.get("criterionId") == crit.code), None)
+            if item is not None:
+                item["score"] = after
+                item.setdefault("scenarioAdjustments", []).append(
+                    {"gapId": g.id, "requested": g.marks_potential, "applied": applied}
+                )
+
     total_max = sum(c.max_marks for c in criteria)
     weighted = sum(criterion_coverage.get(c.code, 0) * c.max_marks for c in criteria)
     readiness = round(weighted / total_max) if total_max else 0
@@ -542,12 +581,67 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
             projected += min(max(criterion_scores[c.code] + extra, 0), c.max_marks)
     projected = round(projected, 2)
 
+    # Framework-level eligibility inputs (if the active framework defines eligibility rules).
+    eligibility_inputs: dict[str, float | None] = {}
+    for inp in (fw.eligibility_rules or {}).get("requiredInputs") or []:
+        key = str(inp.get("key") or "")
+        if not key:
+            continue
+        row = db.query(ScoreInput).filter(
+            ScoreInput.framework_id == fw.id, ScoreInput.cycle_id == cycle_label,
+            ScoreInput.programme_id == (programme_id if programme_id != "all" else "ALL"), ScoreInput.key == key,
+        ).first()
+        if row is None and programme_id != "all":
+            row = db.query(ScoreInput).filter(
+                ScoreInput.framework_id == fw.id, ScoreInput.cycle_id == cycle_label,
+                ScoreInput.programme_id == "ALL", ScoreInput.key == key,
+            ).first()
+        eligibility_inputs[key] = float(row.value) if row is not None else None
+    if department_id:
+        eligibility = {
+            "status": "not_applicable", "outcomeCode": "department_scope",
+            "expectedOutcome": "Eligibility is not evaluated for a department-only scope",
+            "label": "Eligibility is not evaluated for a department-only scope",
+            "reason": "Eligibility conditions apply to the full programme/institution score out of 1000. This snapshot covers department programme-level criteria only, excluding shared institution criteria C8-C9.",
+            "missingInputs": [], "requiredInputs": (fw.eligibility_rules or {}).get("requiredInputs") or [],
+            "inputs": eligibility_inputs, "outcomes": [], "selectedOutcomeId": None,
+            "totalMarks": marks, "source": "Framework eligibility configuration",
+            "officialDecision": None,
+            "provisionalDisclaimer": "Department-scope view only. Use the institution/programme scope for eligibility simulation.",
+        }
+    else:
+        eligibility = evaluate_eligibility(
+            fw.eligibility_rules or {}, total_marks=marks, criterion_scores=criterion_scores,
+            criterion_max={c.code: float(c.max_marks) for c in criteria}, inputs=eligibility_inputs,
+        )
+    if kind == "what_if":
+        eligibility["hypothetical"] = True
+        if eligibility.get("status") == "evaluated":
+            eligibility["reason"] = (
+                "Based on the hypothetical scenario marks and recorded eligibility inputs. Not a current or official outcome. "
+                + eligibility.get("reason", "")
+            )
+
+    marks_percent = round((marks / total_max * 100), 2) if total_max else 0.0
+    if marks_percent >= 75:
+        band = ("High internal readiness", "Estimated marks are at least 75% of the framework maximum.")
+    elif marks_percent >= 60:
+        band = ("Moderate internal readiness", "Estimated marks are 60% to below 75% of the framework maximum.")
+    elif marks_percent >= 40:
+        band = ("Developing internal readiness", "Estimated marks are 40% to below 60% of the framework maximum.")
+    else:
+        band = ("Early internal readiness", "Estimated marks are below 40% of the framework maximum.")
     result = {
         "frameworkId": fw.id,
         "frameworkLabel": fw.label,
+        "readinessBand": {"label": band[0], "basis": band[1], "marksPercent": marks_percent,
+                          "official": False, "note": "Internal preparation band derived from estimated marks. It is not an NBA grade, rating or accreditation decision."},
         "cycleLabel": cycle_label,
         "cycleId": cycle_label,
         "programmeId": programme_id,
+        "scope": "department" if department_id else "institution_or_programme",
+        "departmentId": department_id,
+        "excludedCriteria": [c.code for c in framework_criteria(db, fw.id) if c.kind == "institution"] if department_id else [],
         "mode": mode,
         "provisional": provisional,
         "provisionalReason": (
@@ -565,6 +659,14 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
         "validatedMarks": validated_marks,
         "officialDecision": None,
         "officialDecisionNote": "Evident never issues an official NBA accreditation decision. Use validated SAR results for official purposes.",
+        "eligibility": eligibility,
+        "expectedSimulatedOutcome": {
+            "code": eligibility.get("outcomeCode"),
+            "label": eligibility.get("expectedOutcome"),
+            "status": eligibility.get("status"),
+            "hypothetical": bool(eligibility.get("hypothetical")),
+            "disclaimer": eligibility.get("provisionalDisclaimer"),
+        },
         "maxMarks": total_max,
         "projectedMax": projected,
         "criterionScores": criterion_scores,
@@ -572,12 +674,16 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
         "breakdown": breakdown,
         "calculatedAt": now_iso(),
     }
+    if kind == "what_if" and mode != "provisional_baseline":
+        result["actualMarks"] = round(sum(actual_criterion_scores.values()), 2)
+        result["actualCriterionScores"] = actual_criterion_scores
+        result["scenarioAdjustments"] = scenario_adjustments
     if kind == "what_if":
         result["kind"] = "what_if"
         result["scenarioGapIds"] = sorted(scenario_ids)
         result["note"] = (
             "Hypothetical what-if projection only. Actual readiness, marks and stored assessments are not changed. "
-            + ("For rule-based frameworks, unresolved gaps do not add marks; only verified evidence can satisfy evidence rules."
+            + ("For rule-based frameworks, scenario marks are planning estimates capped at criterion maxima; verified evidence is still required to make them real."
                if mode != "provisional_baseline" else "The projection assumes the selected gaps are resolved with verified evidence.")
         )
     if persist:
@@ -646,6 +752,51 @@ def resolve_gap_record(db: Session, gap: Gap, actor: User) -> dict:
     result = compute_scores(db, kind="readiness", persist=True, created_by=actor.name)
     db.commit()
     return result
+
+
+def automatic_reanalysis(db: Session, *, trigger: str, actor: User | None = None, doc: Document | None = None,
+                         auto_resolve: bool = True) -> dict:
+    """One automatic re-analysis path after upload processing, review, metadata edits or replacement.
+
+    Re-checks linked gap eligibility, synchronises reminders, recalculates provisional readiness/marks
+    and records the change in the audit trail. Unverified evidence is never treated as validated.
+    """
+    actor_name = actor.name if actor else "Evident automatic re-analysis"
+    resolved: list[str] = []
+    if auto_resolve and actor is not None and doc is not None and doc.status == "verified" and doc.supports_gap_id:
+        gap = db.get(Gap, doc.supports_gap_id)
+        if gap is not None and gap.status != "resolved":
+            ok, _reason, _linked = gap_can_resolve(db, gap)
+            if ok and gap.assigned_to:
+                try:
+                    resolve_gap_record(db, gap, actor)
+                    resolved.append(gap.id)
+                except ValueError:
+                    pass
+    try:
+        reminder_result = generate_reminders(db)
+    except Exception:
+        db.rollback()
+        reminder_result = {"error": "reminder synchronization failed"}
+    # Recalculate without writing a duplicate history row when nothing moved.
+    scores = compute_scores(db, kind="readiness", persist=False)
+    last_calc = db.query(ScoreCalculation).filter(ScoreCalculation.kind == "readiness").order_by(
+        ScoreCalculation.created_at.desc(), ScoreCalculation.id.desc()).first()
+    if last_calc is None or float(last_calc.marks) != float(scores.get("marks") or 0) or float(last_calc.readiness) != float(scores.get("readiness") or 0):
+        scores = compute_scores(db, kind="readiness", persist=True, created_by=actor_name)
+    log_audit(
+        db, actor, "Automatic re-analysis completed", "Evidence" if doc else "Scoring",
+        doc.file_name if doc else (trigger or "workspace"),
+        f"Trigger: {trigger}. Document: {doc.file_name if doc else 'n/a'} ({doc.status if doc else 'n/a'}). "
+        f"Gaps auto-resolved: {', '.join(resolved) if resolved else 'none'}. "
+        f"Reminders created {reminder_result.get('created', 0)}, reopened {reminder_result.get('reopened', 0)}, "
+        f"resolved {reminder_result.get('resolved', 0)}. Provisional readiness {scores.get('readiness')}%, "
+        f"marks {scores.get('marks')}/{scores.get('maxMarks')}. Unverified evidence is excluded from validated marks.",
+        doc.department_id if doc else None,
+    )
+    db.commit()
+    return {"trigger": trigger, "resolvedGaps": resolved, "reminders": reminder_result,
+            "readiness": scores.get("readiness"), "marks": scores.get("marks"), "maxMarks": scores.get("maxMarks")}
 
 
 # ===========================================================================

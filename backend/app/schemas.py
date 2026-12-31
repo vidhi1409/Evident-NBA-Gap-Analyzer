@@ -60,6 +60,7 @@ class UserCreateIn(BaseModel):
     role: str = "faculty"
     title: str = ""
     departmentId: str | None = None
+    password: str | None = None
 
 
 class UserRoleIn(BaseModel):
@@ -123,6 +124,7 @@ class FrameworkCreateIn(BaseModel):
     notes: str = ""
     isDemoConfiguration: bool = True
     cloneFromId: str | None = None
+    eligibilityRules: dict[str, Any] | None = None
     criteria: list[CriterionIn] | None = None
 
 
@@ -135,6 +137,7 @@ class FrameworkUpdateIn(BaseModel):
     publicationInfo: str | None = None
     notes: str | None = None
     isDemoConfiguration: bool | None = None
+    eligibilityRules: dict[str, Any] | None = None
     criteria: list[CriterionIn] | None = None
 
 
@@ -217,6 +220,11 @@ class RetrainIn(BaseModel):
     minSamples: int | None = None
 
 
+class ModelRollbackIn(BaseModel):
+    version: str = "1.0.0"
+    confirm: bool = False
+
+
 # ---- Backup ---------------------------------------------------------------
 
 class BackupSettingsIn(BaseModel):
@@ -284,3 +292,21 @@ class ErpSyncIn(BaseModel):
     entity: str = "students"
     mode: Literal["full", "incremental"] = "full"
     mapping: dict[str, str] | None = None
+
+
+# ---- Attainment validator -------------------------------------------------
+
+class AttainmentRecordUpdateIn(BaseModel):
+    name: str | None = None
+    internalScore: float | str | None = None
+    endSemScore: float | str | None = None
+    indirectScore: float | str | None = None
+    reportedScore: float | str | None = None
+    target: float | str | None = None
+    note: str | None = None
+
+
+class AttainmentMappingIn(BaseModel):
+    coCode: str
+    outcomeCode: str
+    strength: int = 0

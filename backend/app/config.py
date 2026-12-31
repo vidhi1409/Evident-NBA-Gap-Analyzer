@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     demo_date: str = "2026-12-15"
     scheduler_enabled: bool = True
     demo_accounts: bool = True
+    # ClamAV malware scanning. Production requires this to be enabled (see validate_production_settings).
+    malware_scan_enabled: bool = False
+    clamav_host: str = "127.0.0.1"
+    clamav_port: int = 3310
+    clamav_timeout_seconds: int = 20
     erp_allow_private_hosts: bool = False
     ocr_max_pages: int = 100
     ocr_page_timeout_seconds: int = 45

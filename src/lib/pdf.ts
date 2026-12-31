@@ -68,12 +68,31 @@ export interface PdfResult {
   pages: number;
 }
 
-export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, config: ReportConfig, user: User): PdfResult {
+export interface PdfSupplementary {
+  attainment?: {
+    datasets: {
+      id: string; departmentId: string; courseCode: string; courseName: string; semester: string; academicYear: string;
+      methodName: string; internalWeight: number; endSemWeight: number; indirectWeight: number; target: number;
+      sourceFileName: string; status: string;
+      records: { id: string; code: string; kind: string; internalScore: number | null; endSemScore: number | null; reportedScore: number | null; calculatedScore: number | null }[];
+      findings: { id: string; outcomeCode: string; category: string; severity: string; message: string; recommendation: string }[];
+    }[];
+    totals: { datasets: number; outcomes: number; findings: number; highSeverity: number; needsCorrection: number; consistent: number };
+  } | null;
+  scoring?: {
+    marks: number; maxMarks: number; readiness: number; frameworkId: string; frameworkLabel: string; mode: string;
+    eligibility?: { status: string; expectedOutcome: string; reason: string; missingInputs: string[]; receivedInputs?: string[] };
+  } | null;
+}
+
+export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, config: ReportConfig, user: User, supplementary?: PdfSupplementary): PdfResult {
+  const supp = supplementary ?? {};
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   const title = ascii(reportTitle(config.type));
   const framework = state.frameworkVersions.find((f) => f.id === config.frameworkId) ?? state.frameworkVersions[0] ?? null;
   const scopeDeptId = config.departmentId !== 'all' ? config.departmentId : config.programId !== 'all' ? state.programs.find((p) => p.id === config.programId)?.departmentId ?? 'all' : 'all';
   const scopeLabel = scopeDeptId === 'all' ? 'All departments | institution-wide readiness' : scopeDeptId === 'INST' ? 'Institution-wide criteria' : `${deptName(state, scopeDeptId)} (${scopeDeptId})`;
+  const institution = state.settings.institutionName?.trim() || 'Institution';
   const openGapsAll = state.gaps.filter((g) => g.status !== 'resolved');
   const scopeOpenGaps = openGapsAll.filter((g) => scopeDeptId === 'all' || g.departmentId === scopeDeptId);
   const scopeGapsSorted = [...scopeOpenGaps].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || b.marksPotential - a.marksPotential);
@@ -139,7 +158,7 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
 
   setText(GOLD_LIGHT);
   doc.setFontSize(7.2);
-  doc.text('INTERNAL READINESS ASSESSMENT  |  SYNTHETIC DEMONSTRATION DATA', M, 47);
+  doc.text('INTERNAL READINESS ASSESSMENT  |  PROVISIONAL ESTIMATES', M, 47);
 
   setText(IVORY);
   doc.setFont('times', 'bold');
@@ -153,7 +172,7 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
   y += 3.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11.5);
-  doc.text('Demo Polytechnic', M, y);
+  doc.text(ascii(institution), M, y, { maxWidth: W });
   y += 6;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.6);
@@ -197,7 +216,7 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
   doc.setLineWidth(0.3);
   doc.line(M, 195, M + W, 195);
   const details: [string, string][] = [
-    ['Institution', 'Demo Polytechnic (fictional demonstration institution)'],
+    ['Institution', institution],
     ['Scope', scopeLabel],
     ['Academic year / program', `${config.academicYear}  |  ${config.programId === 'all' ? 'All programs' : state.programs.find((p) => p.id === config.programId)?.name ?? 'Selected program'}`],
     ['Framework version', `${framework?.label ?? 'Not configured'} (${framework?.status ?? 'not configured'})`],
@@ -228,14 +247,14 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.6);
   const noteLines = doc.splitTextToSize(
-    ascii('This document is an internal accreditation readiness assessment generated from a synthetic demonstration dataset. It uses a provisional reference framework. Simulated marks are illustrative estimates, eligibility is not confirmed, and this report must not be submitted as an official Self-Assessment Report or treated as an NBA decision.'),
+    ascii('This document is an internal accreditation readiness assessment generated from stored workspace records. It uses a provisional reference framework. Simulated marks are illustrative estimates, eligibility is not confirmed, and this report must not be submitted as an official Self-Assessment Report or treated as an NBA decision.'),
     W - 12,
   ) as string[];
   noteLines.forEach((line, i) => doc.text(line, M + 6, 261.2 + i * 4.1));
 
   setText(MUTED);
   doc.setFontSize(7);
-  doc.text(ascii('Evident - NBA Accreditation Intelligence  |  XMEGA Internship Program - Team B'), M, 286);
+  doc.text(ascii('Evident - Accreditation Readiness Platform'), M, 286);
   doc.text(ascii('Internal readiness assessment'), M + W, 286, { align: 'right' });
 
   /* ---------------------------------------------------------------- */
@@ -459,20 +478,20 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
       const weakest = [...state.departments].sort((a, b) => (metrics.deptReadiness[a.id] ?? 0) - (metrics.deptReadiness[b.id] ?? 0))[0];
       if (scopeDeptId !== 'all') {
         if (scopeDeptId === 'INST') {
-          paragraph(`This report focuses on institution-wide criteria C8 and C9 for Demo Polytechnic. Institution-level verified coverage is ${metrics.criterionCoverage.C8}% for Student Support Systems and ${metrics.criterionCoverage.C9}% for Governance, Institutional Support and Financial Resources. These criteria are shared across programs and are counted once in overall readiness.`);
+          paragraph(`This report focuses on institution-wide criteria C8 and C9 for ${institution}. Institution-level verified coverage is ${metrics.criterionCoverage.C8}% for Student Support Systems and ${metrics.criterionCoverage.C9}% for Governance, Institutional Support and Financial Resources. These criteria are shared across programs and are counted once in overall readiness.`);
           paragraph(`The institution is at ${metrics.readiness}% overall evidence readiness with an illustrative estimate of ${metrics.marks} out of ${metrics.maxMarks} marks. ${metrics.openGaps} gaps are open, of which ${metrics.urgentGaps} are critical or high priority, and ${metrics.pendingReviews} evidence records await human classification review.`);
         } else {
           const d = state.departments.find((x) => x.id === scopeDeptId);
           const dr = metrics.deptReadiness[scopeDeptId] ?? 0;
           const deptOpen = openGapsAll.filter((g) => g.departmentId === scopeDeptId);
-          paragraph(`This report focuses on ${d?.name ?? scopeDeptId} at Demo Polytechnic. The department is at ${dr}% evidence readiness across program-level criteria C1 to C7, with an illustrative program-level estimate of ${metrics.deptScores[scopeDeptId] ?? 0} out of 875 marks.`);
+          paragraph(`This report focuses on ${d?.name ?? scopeDeptId} at ${institution}. The department is at ${dr}% evidence readiness across program-level criteria C1 to C7, with an illustrative program-level estimate of ${metrics.deptScores[scopeDeptId] ?? 0} out of 875 marks.`);
           paragraph(`${deptOpen.length} gaps are open for this department, of which ${deptOpen.filter((g) => g.priority === 'critical' || g.priority === 'high').length} are critical or high priority. ${scopeDocs.filter((x) => x.status === 'review').length} evidence records from this scope await human review. Institution-wide criteria C8 and C9 are shared and are not attributed to the department in this estimate.`);
         }
       } else {
-        paragraph(`Demo Polytechnic is at ${metrics.readiness}% evidence readiness for the three-month preparation cycle ending ${pdfDate(state.settings.deadline)}. The illustrative estimate is ${metrics.marks} out of ${metrics.maxMarks} marks across nine reference criteria. Evidence readiness measures verified coverage and is kept separate from the marks estimate.`);
+        paragraph(`${institution} is at ${metrics.readiness}% evidence readiness for the three-month preparation cycle ending ${pdfDate(state.settings.deadline)}. The illustrative estimate is ${metrics.marks} out of ${metrics.maxMarks} marks across nine reference criteria. Evidence readiness measures verified coverage and is kept separate from the marks estimate.`);
         paragraph(`Strongest department: ${strongest?.name ?? '-'} at ${metrics.deptReadiness[strongest?.id ?? ''] ?? 0}%. Departments needing most attention: ${weakest?.name ?? '-'} at ${metrics.deptReadiness[weakest?.id ?? ''] ?? 0}%. ${metrics.openGaps} gaps remain open, including ${metrics.urgentGaps} critical or high-priority gaps, and ${metrics.pendingReviews} evidence records still await human review.`);
       }
-      paragraph('This is an internal readiness assessment generated from synthetic demonstration records. It supports preparation and prioritisation; it is not an official NBA evaluation, score or eligibility decision.');
+      paragraph('This is an internal readiness assessment generated from stored workspace records. It supports preparation and prioritisation; it is not an official NBA evaluation, score or eligibility decision.');
     }
 
     if (key === 'indicators') {
@@ -596,35 +615,44 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
       if (pending.length > 0) {
         callout('Awaiting human review', `${pending.length} records are not yet verified and do not count toward readiness: ${pending.slice(0, 5).map((d) => d.fileName).join('; ')}${pending.length > 5 ? '; and others' : ''}.`, 'gold');
       }
-      paragraph('Similarity values are deterministic demonstration scores, not calibrated probabilities. Review status is shown as recorded in the workspace at the reporting date.', { size: 7.8, color: MUTED });
+      paragraph('Similarity values are deterministic model scores, not calibrated probabilities. Review status is shown as recorded in the workspace at the reporting date.', { size: 7.8, color: MUTED });
     }
 
     if (key === 'attainment') {
       heading(sectionIndex++, label);
-      const gap = state.gaps.find((g) => g.id === 'G-001');
-      const correctedDoc = state.docs.find((d) => d.supportsGapId === 'G-001' && d.status === 'verified');
-      const corrected = Boolean(correctedDoc) || gap?.status === 'resolved';
-      paragraph('Demonstration validation for Computer Engineering, Semester 4, Data Structures & Algorithms (22317). Configured rule set: DEMO-WEIGHTED-30-70 v1 - CO attainment = 0.30 x internal weighted average + 0.70 x end-semester weighted average, rounded to the nearest whole percent. Target: 65%. This rule set and the synthetic workbook values must be replaced by approved institutional rules before production use.', { size: 8.5 });
-      const rows = [
-        ['CO1', '78%', '78%', 'Consistent'],
-        ['CO2', '82%', corrected ? '82%' : '68%', corrected ? 'Consistent (corrected)' : 'Review required - overstated by 14 points'],
-        ['CO3', '74%', '74%', 'Consistent'],
-        ['CO4', '69%', '69%', 'Consistent'],
-      ];
-      table(['Outcome', 'Reported', 'Recalculated', 'Status'], rows, [35, 30, 35, 78], ['L', 'R', 'R', 'L']);
-      callout(
-        corrected ? 'Corrective action status' : 'Required corrective action',
-        corrected
-          ? `CO2 now reconciles at 82%. ${correctedDoc ? `Verified replacement evidence: ${correctedDoc.fileName}.` : ''} Gap G-001 is ${gap?.status === 'resolved' ? 'resolved' : 'ready to resolve in Gap analysis'}.`
-          : 'Gap G-001: recompute CO2 using the approved weighted method, add a signed calculation note, upload the corrected workbook linked to G-001, then verify it in Classification Review and resolve the gap.',
-        corrected ? 'sage' : 'gold',
-      );
+      const att = supp.attainment;
+      if (!att || att.datasets.length === 0) {
+        paragraph('No attainment datasets are stored in the server for this scope, or attainment data could not be loaded. Import a CO-PO-PSO workbook in the Attainment validator to include calculated findings in this report.', { size: 8.5 });
+      } else {
+        paragraph(`${att.datasets.length} dataset(s) calculated from stored attainment records, ${att.totals.outcomes} outcomes and ${att.totals.findings} validation finding(s) (${att.totals.highSeverity} high severity). Method weights and data must be approved institutional rules before official use.`, { size: 8.5 });
+        const flat = att.datasets.flatMap((ds) => ds.findings.map((f) => ({ ds, f })));
+        if (flat.length > 0) {
+          table(
+            ['Course', 'Outcome', 'Severity', 'Finding', 'Recommended action'],
+            flat.slice(0, 12).map(({ ds, f }) => [ds.courseCode || ds.id, f.outcomeCode || '-', f.severity, f.message, f.recommendation]),
+            [22, 16, 16, 62, 62], ['L', 'L', 'L', 'L', 'L'],
+          );
+          if (flat.length > 12) paragraph(`Plus ${flat.length - 12} further attainment findings stored in the workspace.`, { size: 8, color: MUTED });
+        } else {
+          paragraph('No attainment consistency findings are recorded for these datasets.', { size: 8.5, color: MUTED });
+        }
+        for (const ds of att.datasets.slice(0, 3)) {
+          const co = ds.records.filter((r) => r.kind === 'CO');
+          if (co.length === 0) continue;
+          paragraph(`${ds.courseName || ds.courseCode || ds.id} (${deptName(state, ds.departmentId)}), semester ${ds.semester || '-'}, AY ${ds.academicYear}, ${ds.sourceFileName || 'manual entry'}, status ${ds.status.replace(/_/g, ' ')}.`, { size: 8, color: MUTED, bold: true });
+          table(
+            ['Outcome', 'Internal', 'End sem', 'Reported', 'Calculated'],
+            co.map((r) => [r.code, r.internalScore === null ? '-' : `${r.internalScore}%`, r.endSemScore === null ? '-' : `${r.endSemScore}%`, r.reportedScore === null ? '-' : `${r.reportedScore}%`, r.calculatedScore === null ? '-' : `${r.calculatedScore}%`]),
+            [40, 32, 32, 32, 42], ['L', 'R', 'R', 'R', 'R'],
+          );
+        }
+      }
     }
 
     if (key === 'progress') {
       heading(sectionIndex++, label);
       const rows = state.snapshots.map((s) => [s.label, pdfDate(s.date), `${s.readiness}%`, String(s.marks), String(s.evidenceCount), String(s.gapsOpen), String(s.gapsResolved)]);
-      rows.push(['Month 3 - Final preparation review (live)', pdfDate('2026-12-15'), `${metrics.readiness}%`, String(metrics.marks), String(metrics.totalDocs), String(metrics.openGaps), String(metrics.resolvedGaps)]);
+      rows.push(['Live workspace at reporting date', pdfDate(config.reportingDate), `${metrics.readiness}%`, String(metrics.marks), String(metrics.totalDocs), String(metrics.openGaps), String(metrics.resolvedGaps)]);
       table(['Checkpoint', 'Date', 'Readiness', 'Marks', 'Evidence', 'Open', 'Resolved'], rows, [64, 25, 20, 17, 18, 16, 18], ['L', 'L', 'R', 'R', 'R', 'R', 'R']);
       paragraph(`Movement from baseline to live workspace: readiness +${metrics.readiness - (state.snapshots[0]?.readiness ?? 0)} percentage points, illustrative marks +${metrics.marks - (state.snapshots[0]?.marks ?? 0)}, evidence records +${metrics.totalDocs - (state.snapshots[0]?.evidenceCount ?? metrics.totalDocs)}, open gaps ${metrics.openGaps - (state.snapshots[0]?.gapsOpen ?? metrics.openGaps)}. Preserved snapshots are never overwritten by new uploads.`, { size: 8.4, color: MUTED });
     }
@@ -642,17 +670,26 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
 
     if (key === 'limitations') {
       heading(sectionIndex++, label);
-      callout('Eligibility not confirmed', 'Total illustrative marks do not determine accreditation eligibility. Mandatory eligibility conditions and approved evaluation rules for the applicable NBA framework are not configured in this prototype. Eligibility is therefore not evaluated.', 'gold');
+      const elig = supp.scoring?.eligibility;
+      callout(
+        elig?.status === 'evaluated' ? `Expected simulated outcome: ${elig.expectedOutcome}` : 'Eligibility not confirmed',
+        elig?.status === 'evaluated'
+          ? `${elig.reason} Official decision: not issued. This internal simulation is not an accreditation decision.`
+          : elig?.status === 'insufficient_information'
+            ? `Insufficient information to estimate eligibility. Missing inputs: ${elig.missingInputs.join(', ')}. Missing inputs are never assumed satisfied.`
+            : 'Total estimated marks do not determine accreditation eligibility. Eligibility rules or required inputs are not available for the active framework, so eligibility is not evaluated.',
+        'gold',
+      );
       bullets([
-        'Framework status: the nine-criterion, 1000-mark structure is a historical diploma engineering reference configuration. It is provisional and is not confirmed as the currently applicable official SAR or evaluation framework.',
-        'Synthetic data: all institutions, departments, people, evidence, scores and audit events are fictional demonstration records. No real student or institutional data is included.',
-        'Illustrative marks: the simulated score out of 1000 is an internal estimate, not an official NBA score. Criterion scores are capped at configured maximum marks in scenario modelling.',
-        'Readiness vs marks: evidence readiness is weighted verified coverage and is kept separate from the marks estimate. Neither measure proves eligibility.',
-        'Simulated processing: OCR, text extraction, classification and the evidence-linked assistant are deterministic demonstrations. No live AI model, OCR engine or external AI provider is used.',
-        'Attainment validation: CO attainment uses the illustrative DEMO-WEIGHTED-30-70 rule set and synthetic workbook values. Approved institutional rules and real spreadsheet parsing are not implemented.',
-        'Audit and access: this prototype stores demonstration state in the browser. The intended production architecture requires server-side role-based authorization, private storage, secure sessions and backup controls.',
+        `Framework status: active framework is ${supp.scoring?.frameworkLabel ?? framework?.label ?? 'not configured'} (${supp.scoring?.frameworkId ?? config.frameworkId}). The 2019 and 2026 frameworks are versioned separately and are not silently mixed.`,
+        'Data basis: this report uses the institution name and records stored in the server database, including uploaded evidence, classifications, gaps, attainment workbooks, tasks, snapshots and scoring inputs.',
+        'Estimated marks: the score out of 1000 is an internal provisional or rule-based estimate, not an official NBA score. Criterion scores are capped at configured maximum marks.',
+        'Readiness vs marks: evidence readiness is weighted verified coverage and is kept separate from the marks estimate. Neither measure alone proves eligibility.',
+        'Document processing: text extraction, OCR where language data is installed, TF-IDF and Logistic Regression classification with human verification, quality checks and the evidence-linked assistant run on the server. No external LLM is required.',
+        'Attainment validation: attainment datasets are parsed from uploaded XLSX/CSV workbooks or edited manually, stored in the database, recalculated with the configured method and checked for inconsistencies. Method weights must be approved by the institution before official use.',
+        'Audit and access: documents, reviews, metadata edits, tasks, scoring inputs, framework changes, reports and snapshots are recorded in the server audit trail with user, action and time. Role and department permissions are enforced by the backend API.',
       ]);
-      paragraph('For any official submission, replace demonstration evidence, framework settings and calculation rules with approved institutional records and obtain human sign-off on the final Self-Assessment Report.', { size: 8.2, color: MUTED, bold: true });
+      paragraph('For any official submission, confirm evidence, framework settings and calculation rules against approved institutional records and obtain human sign-off on the final Self-Assessment Report.', { size: 8.2, color: MUTED, bold: true });
     }
   };
 
@@ -671,7 +708,7 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
     setText(MUTED);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.8);
-    doc.text('Evident  |  Internal readiness assessment  |  Synthetic demonstration data  |  Not an official NBA submission', M, 288.2);
+    doc.text('Evident  |  Internal readiness assessment  |  Provisional estimates  |  Not an official NBA submission', M, 288.2);
     doc.text(`Page ${p} of ${totalPages}`, M + W, 288.2, { align: 'right' });
   }
 

@@ -32,6 +32,20 @@ interface SearchResponse {
   suggestions?: { categories: string[]; criteria: string[] };
 }
 
+interface ReliabilityProfile {
+  documentId: string; composite: null; compositeNote: string; recommendations: string[]; disclaimer: string;
+  components: {
+    readability: { status: string; qualityIssues: { severity: string; message: string }[]; wordCount: number; characterCount: number; pages: number; extractionNote: string; note: string };
+    extractionQuality: { status: string; method: string; hasStoredFile: boolean; fileType: string; ocrConfidence: number | null; ocrConfidenceNote: string };
+    requiredInformationCompleteness: { percent: number; missingFields: string[] };
+    criterionRelevance: { suggestedCriterion: string; confidence: number; confidenceKind: string; classificationMethod: string | null; note: string };
+    academicYearValidity: { academicYear: string; selectedCycle: string; valid: boolean | null; note: string | null };
+    expiry: { status: string; date?: string; daysRemaining?: number | null; note?: string };
+    duplicateOrVersionConflict: { sha256: string | null; sameHashRecords: number; version: number; flagged: string | null; note: string };
+    humanVerification: { status: string; reviewer: string | null; verifiedAt: string | null; note: string };
+  };
+}
+
 interface VersionRow {
   id: string;
   version: number;
@@ -95,6 +109,7 @@ export default function EvidenceLibrary() {
   const [openId, setOpenId] = useState<string | null>(searchParams.get('doc'));
   const [detail, setDetail] = useState<(EvidenceDoc & { extractedText?: string; extractedTextLength?: number }) | null>(null);
   const [versions, setVersions] = useState<VersionRow[]>([]);
+  const [reliability, setReliability] = useState<ReliabilityProfile | null>(null);
   const [detailBusy, setDetailBusy] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [editTitle, setEditTitle] = useState('');
@@ -179,6 +194,8 @@ export default function EvidenceLibrary() {
       setEditNote('');
       const v = await api<{ items: VersionRow[] }>(`/api/evidence/${id}/versions`);
       setVersions(v.items ?? []);
+      const rel = await api<ReliabilityProfile>(`/api/evidence/${id}/reliability`).catch(() => null);
+      setReliability(rel);
     } catch (err) {
       setDetailError(errorMessage(err));
       setDetail(null);
@@ -192,6 +209,7 @@ export default function EvidenceLibrary() {
     else {
       setDetail(null);
       setVersions([]);
+      setReliability(null);
     }
   }, [openId, loadDetail]);
 
@@ -523,6 +541,34 @@ export default function EvidenceLibrary() {
               <div className="rounded-[12px] border border-stone/70 bg-cream/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
                 <strong className="text-charcoal">Suggested classification:</strong> {detail.criterionId}{detail.subItem ? ` · ${detail.subItem}` : ''} with {detail.confidenceKind === 'model_probability_uncalibrated' ? 'an uncalibrated model probability' : 'a keyword match score'} of {detail.confidence}% ({String((detail.classification as Record<string, unknown> | undefined)?.method ?? detail.confidenceKind ?? 'keyword baseline')}). Human review is required. Review it in <a href="/classification" className="link">Classification review</a>.
               </div>
+            )}
+
+            {reliability && (
+              <details className="rounded-[12px] border border-olive-100 bg-olive-50/35 px-3 py-2.5" open>
+                <summary className="cursor-pointer font-display text-[12px] font-bold text-charcoal">Evidence reliability profile</summary>
+                <p className="mt-1.5 text-[10.5px] leading-snug text-muted">{reliability.compositeNote}</p>
+                <dl className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Readability</dt><dd className="text-muted">{reliability.components.readability.status} · {reliability.components.readability.wordCount} words · {reliability.components.readability.characterCount} chars · {reliability.components.readability.pages} page(s)</dd></div>
+                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Extraction quality</dt><dd className="text-muted">{reliability.components.extractionQuality.status} · {reliability.components.extractionQuality.method} · OCR confidence: {reliability.components.extractionQuality.ocrConfidence === null ? 'not reported' : `${reliability.components.extractionQuality.ocrConfidence}%`}</dd></div>
+                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Required metadata</dt><dd className="text-muted">{reliability.components.requiredInformationCompleteness.percent}% complete{reliability.components.requiredInformationCompleteness.missingFields.length ? ` · missing: ${reliability.components.requiredInformationCompleteness.missingFields.join(', ')}` : ''}</dd></div>
+                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Criterion relevance</dt><dd className="text-muted">{reliability.components.criterionRelevance.suggestedCriterion} · {reliability.components.criterionRelevance.confidence}% ({reliability.components.criterionRelevance.confidenceKind.replace(/_/g, ' ')})</dd></div>
+                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Academic year</dt><dd className="text-muted">{reliability.components.academicYearValidity.academicYear} vs cycle {reliability.components.academicYearValidity.selectedCycle} · {reliability.components.academicYearValidity.valid === null ? 'unknown' : reliability.components.academicYearValidity.valid ? 'matches' : 'differs'}</dd></div>
+                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Expiry</dt><dd className="text-muted">{reliability.components.expiry.status.replace(/_/g, ' ')}{reliability.components.expiry.date ? ` · ${reliability.components.expiry.date}` : ''}</dd></div>
+                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Duplicate / version</dt><dd className="text-muted">v{reliability.components.duplicateOrVersionConflict.version} · {reliability.components.duplicateOrVersionConflict.sameHashRecords} other record(s) with same hash</dd></div>
+                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Human verification</dt><dd className="text-muted">{reliability.components.humanVerification.status} · {reliability.components.humanVerification.reviewer || 'no reviewer recorded'}</dd></div>
+                </dl>
+                {reliability.components.readability.qualityIssues.length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {reliability.components.readability.qualityIssues.slice(0, 3).map((q, i) => <li key={i} className="text-[10.5px] leading-snug text-[#8a452f]"><span className="font-bold uppercase">{q.severity}</span> · {q.message}</li>)}
+                  </ul>
+                )}
+                {reliability.recommendations.length > 0 && (
+                  <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[10.5px] leading-snug text-charcoal/80">
+                    {reliability.recommendations.map((r) => <li key={r}>{r}</li>)}
+                  </ul>
+                )}
+                <p className="mt-2 text-[9.5px] leading-snug text-muted">{reliability.disclaimer}</p>
+              </details>
             )}
 
             <div>

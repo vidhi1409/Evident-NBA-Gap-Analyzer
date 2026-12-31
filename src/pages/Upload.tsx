@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
+  Camera,
   FileUp,
   Info,
   Loader2,
@@ -57,6 +58,7 @@ export default function Upload() {
   const [description, setDescription] = useState('');
   const [gapId, setGapId] = useState('');
   const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const [optimizePhotos, setOptimizePhotos] = useState(false);
   const [items, setItems] = useState<QueueItem[]>([]);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchProgress, setBatchProgress] = useState(0);
@@ -65,6 +67,28 @@ export default function Upload() {
   const [dragOver, setDragOver] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const cameraRef = useRef<HTMLInputElement | null>(null);
+
+  async function optimizeImage(file: File): Promise<File> {
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size < 1.5 * 1024 * 1024) return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxEdge = 2400;
+      const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], file.name, { type: 'image/jpeg', lastModified: file.lastModified });
+    } catch {
+      return file;
+    }
+  }
 
   const deptGaps = state.gaps.filter((g) => g.departmentId === departmentId && g.status !== 'resolved');
 
@@ -111,7 +135,7 @@ export default function Upload() {
       setError('Choose a department before uploading.');
       return;
     }
-    const files = targets.map((t) => t.file);
+    const files = optimizePhotos ? await Promise.all(targets.map((t) => optimizeImage(t.file))) : targets.map((t) => t.file);
     const targetIds = new Set(targets.map((t) => t.id));
     setError('');
     setBatchBusy(true);
@@ -270,9 +294,17 @@ export default function Upload() {
                 <h2 className="section-title">2 · Choose files</h2>
                 <p className="mt-1 text-[12px] text-muted">Drag and drop multiple files or use the file picker. Supported: PDF, DOCX, XLSX, CSV, PNG, JPG. Maximum {MAX_MB} MB per file.</p>
               </div>
-              <Btn variant="secondary" size="sm" icon={FileUp} onClick={() => inputRef.current?.click()} disabled={batchBusy}>Browse files</Btn>
+              <div className="flex flex-wrap gap-2">
+                <Btn variant="secondary" size="sm" icon={FileUp} onClick={() => inputRef.current?.click()} disabled={batchBusy}>Browse files</Btn>
+                <Btn variant="secondary" size="sm" icon={Camera} onClick={() => cameraRef.current?.click()} disabled={batchBusy}>Take photo</Btn>
+              </div>
             </div>
             <input ref={inputRef} type="file" multiple accept={ACCEPT} className="sr-only" onChange={onPick} aria-label="Choose evidence files" />
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPick} aria-label="Take a photo of evidence with the device camera" />
+            <label className="mt-3 flex items-start gap-2 text-[11.5px] text-charcoal">
+              <input type="checkbox" checked={optimizePhotos} onChange={(e) => setOptimizePhotos(e.target.checked)} className="mt-0.5" />
+              <span>Optimise large photos for slow connections. Images over 1.5 MB are resized to a maximum 2400 px edge as a high-quality JPEG (90%) before upload. The original file stays on your device. Leave this off when you need to upload the original scan unchanged.</span>
+            </label>
             <div
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}

@@ -11,13 +11,19 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
+import time
+import unicodedata
 from functools import lru_cache
 from datetime import datetime
 from pathlib import Path
 
 from ..config import get_settings
-from .classification_corpus import HELDOUT_SAMPLES, TRAIN_SAMPLES
+from .classification_corpus_v2 import (
+    CORPUS_VERSION, HELDOUT_GROUPS, HELDOUT_SAMPLES, OOD_HELDOUT_SAMPLES, OOD_TRAIN_SAMPLES,
+    PROVENANCE, TRAIN_GROUPS, TRAIN_SAMPLES, corpus_stats,
+)
 
 CATEGORY_CUES: dict[str, list[str]] = {
     "Attainment sheet": ["co po", "attainment", "co po pso", "co attainment"],
@@ -40,14 +46,33 @@ MODEL_FEEDBACK_VERSION = "2.0.0-feedback"
 CORPUS_NAME = "synthetic_curated_v1"
 FEEDBACK_CORPUS_NAME = "synthetic_curated_v1+approved_reviewer_feedback"
 ARTIFACT_FILENAME = "active_classifier.joblib"
+HISTORY_FILENAME = "model_history.json"
+HISTORY_DIR = "history"
 
 
 def _artifact_path() -> Path:
     return get_settings().model_path / ARTIFACT_FILENAME
 
 
+def normalize_text(text: str) -> str:
+    """Shared text normalisation for training, evaluation and inference.
+
+    Unicode NFC, control-character removal, dash/quote folding and whitespace collapse.
+    Devanagari characters and numerical values are preserved.
+    """
+    raw = unicodedata.normalize("NFC", str(text or ""))
+    raw = raw.replace("\u200b", "").replace("\ufeff", "").replace("\u00ad", "")
+    raw = re.sub(r"[\u2010-\u2015\u2212]", "-", raw)
+    raw = raw.replace("\u2018", "'").replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')
+    raw = raw.replace("\ufb01", "fi").replace("\ufb02", "fl")
+    raw = "".join(ch if (ch.isprintable() or ch in "\n\t") else " " for ch in raw)
+    raw = re.sub(r"[ \t]+", " ", raw)
+    raw = re.sub(r"\n{3,}", "\n\n", raw)
+    return raw.strip()
+
+
 def tokenize(text: str) -> list[str]:
-    raw = re.findall(r"[a-zA-Z\u0900-\u097F][a-zA-Z\u0900-\u097F0-9]{1,}", (text or "").lower())
+    raw = re.findall(r"[a-zA-Z\u0900-\u097F][a-zA-Z\u0900-\u097F0-9]{1,}", normalize_text(text).lower())
     out: list[str] = []
     for t in raw:
         if t in STOPWORDS or len(t) < 3:
@@ -173,31 +198,42 @@ def _criteria_from_key(criteria_key: tuple) -> list[dict]:
     ]
 
 
-def _fit_models(texts: list[str], labels: list[str], cats: list[str]):
+def _make_vectorizer(max_word: int = 12000, max_char: int = 16000):
     from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.pipeline import FeatureUnion
+    return FeatureUnion([
+        ("word", TfidfVectorizer(preprocessor=normalize_text, ngram_range=(1, 2), sublinear_tf=True,
+                                 lowercase=False, stop_words="english", max_features=max_word)),
+        ("char", TfidfVectorizer(preprocessor=normalize_text, analyzer="char_wb", ngram_range=(3, 5),
+                                 sublinear_tf=True, lowercase=False, max_features=max_char)),
+    ])
+
+
+def _fit_models(texts: list[str], labels: list[str], cats: list[str], ood_texts: list[str] | None = None):
     from sklearn.linear_model import LogisticRegression
-    from sklearn.pipeline import FeatureUnion, Pipeline
+    from sklearn.pipeline import Pipeline
 
     if len(set(labels)) < 2:
         raise RuntimeError("Need at least two criteria with training samples to fit the classifier.")
-    vectorizer = FeatureUnion([
-        ("word", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, lowercase=True, stop_words="english", max_features=6000)),
-        ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, lowercase=True, max_features=8000)),
-    ])
     criterion_model = Pipeline([
-        ("features", vectorizer),
-        ("clf", LogisticRegression(max_iter=2000, C=6.0, random_state=42)),
+        ("features", _make_vectorizer()),
+        ("clf", LogisticRegression(max_iter=2000, C=6.0, class_weight="balanced", random_state=42)),
     ])
     criterion_model.fit(texts, labels)
     category_model = Pipeline([
-        ("features", FeatureUnion([
-            ("word", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, lowercase=True, stop_words="english", max_features=3000)),
-            ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, lowercase=True, max_features=3000)),
-        ])),
+        ("features", _make_vectorizer(4000, 4000)),
         ("clf", LogisticRegression(max_iter=1500, C=6.0, random_state=42)),
     ])
     category_model.fit(texts, cats)
-    return criterion_model, category_model
+    domain_model = None
+    ood = list(ood_texts if ood_texts is not None else OOD_TRAIN_SAMPLES) + [""]
+    if ood and len(set(labels)) >= 2:
+        domain_model = Pipeline([
+            ("features", _make_vectorizer(10000, 10000)),
+            ("clf", LogisticRegression(max_iter=1500, C=4.0, class_weight="balanced", random_state=42)),
+        ])
+        domain_model.fit(texts + ood, ["relevant"] * len(texts) + ["out_of_domain"] * len(ood))
+    return criterion_model, category_model, domain_model
 
 
 def _synthetic_training_data(criteria: list[dict]) -> tuple[list[str], list[str], list[str]]:
@@ -256,8 +292,137 @@ def clear_active_artifact() -> bool:
     path = _artifact_path()
     if path.exists():
         path.unlink(missing_ok=True)
+        _train_model.cache_clear()
         return True
     return False
+
+
+def _history_path() -> Path:
+    return get_settings().model_path / HISTORY_FILENAME
+
+
+def _read_history() -> dict:
+    path = _history_path()
+    if not path.is_file():
+        return {"activeVersion": MODEL_VERSION, "versions": [], "archived": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            data.setdefault("activeVersion", MODEL_VERSION)
+            data.setdefault("versions", [])
+            data.setdefault("archived", {})
+            return data
+    except Exception:
+        pass
+    return {"activeVersion": MODEL_VERSION, "versions": [], "archived": {}}
+
+
+def _write_history(data: dict) -> None:
+    path = _history_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def record_evaluation(version: str, evaluation: dict) -> None:
+    """Persist the latest evaluation summary for a model version in model history."""
+    history = _read_history()
+    summary = {
+        "evaluatedAt": evaluation.get("evaluatedAt"),
+        "accuracy": (evaluation.get("metrics") or {}).get("accuracy"),
+        "macroF1": (evaluation.get("metrics") or {}).get("macroF1"),
+        "baselineAccuracy": (evaluation.get("baselineComparison") or {}).get("accuracy"),
+        "retrainedWithFeedback": evaluation.get("retrainedWithFeedback"),
+    }
+    for item in history.get("versions", []):
+        if item.get("modelVersion") == version:
+            item["evaluation"] = summary
+    history.setdefault("evaluations", []).append({"modelVersion": version, **summary})
+    _write_history(history)
+
+
+def get_model_history() -> dict:
+    """Return persisted model version and activation history (file-backed, transparent)."""
+    history = _read_history()
+    active = _load_active_artifact_for_any()
+    active_version = active.get("modelVersion") if active else MODEL_VERSION
+    return {
+        "activeVersion": active_version,
+        "baseVersion": MODEL_VERSION,
+        "versions": list(reversed(history.get("versions", []))),
+        "archivedVersions": sorted(history.get("archived", {}).keys()),
+        "historyFile": HISTORY_FILENAME,
+        "rollbackSupported": True,
+    }
+
+
+def _load_active_artifact_for_any() -> dict | None:
+    path = _artifact_path()
+    if not path.is_file():
+        return None
+    try:
+        import joblib
+        data = joblib.load(path)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def rollback_model(version: str) -> dict:
+    """Activate an archived artifact or restore the base synthetic model. Caller logs/audits."""
+    import joblib
+    history = _read_history()
+    target = str(version or "").strip()
+    if target in (MODEL_VERSION, "base", "default"):
+        current = _load_active_artifact_for_any()
+        if current is not None:
+            cur_version = str(current.get("modelVersion") or "previous")
+            hist_dir = get_settings().model_path / HISTORY_DIR
+            hist_dir.mkdir(parents=True, exist_ok=True)
+            archive = hist_dir / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', cur_version)}.joblib"
+            if not archive.exists():
+                joblib.dump(current, archive)
+            history.setdefault("archived", {})[cur_version] = archive.name
+        clear_active_artifact()
+        history["activeVersion"] = MODEL_VERSION
+        history.setdefault("activations", []).append({
+            "at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "modelVersion": MODEL_VERSION, "action": "rollback_to_base",
+        })
+        _write_history(history)
+        return {"activeVersion": MODEL_VERSION, "restored": "base"}
+    archive_name = (history.get("archived") or {}).get(target)
+    if not archive_name:
+        raise ValueError("That model version is not archived and cannot be rolled back to.")
+    archive = get_settings().model_path / HISTORY_DIR / archive_name
+    if not archive.is_file():
+        raise ValueError("The archived artifact file is missing on disk.")
+    data = joblib.load(archive)
+    if not isinstance(data, dict) or data.get("modelVersion") != target:
+        raise ValueError("The archived artifact is invalid or does not match the requested version.")
+    current = _load_active_artifact_for_any()
+    if current is not None and current.get("modelVersion") not in (None, target):
+        cur_version = str(current.get("modelVersion"))
+        hist_dir = get_settings().model_path / HISTORY_DIR
+        hist_dir.mkdir(parents=True, exist_ok=True)
+        cur_archive = hist_dir / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', cur_version)}.joblib"
+        if not cur_archive.exists():
+            joblib.dump(current, cur_archive)
+        history.setdefault("archived", {})[cur_version] = cur_archive.name
+    path = _artifact_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".joblib.tmp")
+    joblib.dump(data, tmp)
+    tmp.replace(path)
+    history["activeVersion"] = target
+    history.setdefault("activations", []).append({
+        "at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "modelVersion": target, "action": "rollback_to_archived",
+    })
+    _write_history(history)
+    _train_model.cache_clear()
+    return {"activeVersion": target, "restored": archive_name}
 
 
 def retrain_from_feedback(criteria: list[dict], feedback_samples: list[dict]) -> dict:
@@ -290,19 +455,40 @@ def retrain_from_feedback(criteria: list[dict], feedback_samples: list[dict]) ->
         added += 1
     if added == 0:
         raise ValueError("No approved feedback samples have usable text and a valid criterion.")
-    criterion_model, category_model = _fit_models(texts, labels, cats)
+    criterion_model, category_model, domain_model = _fit_models(texts, labels, cats)
     trained_at = datetime.now().astimezone().isoformat(timespec="seconds")
-    version = f"{MODEL_FEEDBACK_VERSION}-{len(used_ids)}"
+    version = f"{MODEL_FEEDBACK_VERSION}-{len(used_ids)}-{hashlib.sha1((trained_at + ','.join(used_ids)).encode()).hexdigest()[:6]}"
     artifact = {
         "signature": signature, "criteria_key": criteria_key, "criterion_model": criterion_model,
-        "category_model": category_model, "modelVersion": version, "trainedAt": trained_at,
-        "feedbackIds": used_ids, "feedbackSamples": added, "trainingSamples": len(texts),
+        "category_model": category_model, "domain_model": domain_model, "modelVersion": version,
+        "trainedAt": trained_at, "feedbackIds": used_ids, "feedbackSamples": added,
+        "trainingSamples": len(texts), "corpusVersion": CORPUS_VERSION, "method": "tfidf_logreg_feedback_v2",
     }
     path = _artifact_path()
     path.parent.mkdir(parents=True, exist_ok=True)
+    history = _read_history()
+    if path.is_file():
+        try:
+            old = joblib.load(path)
+            old_version = str(old.get("modelVersion") or "previous")
+            hist = get_settings().model_path / HISTORY_DIR
+            hist.mkdir(parents=True, exist_ok=True)
+            archive = hist / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', old_version)}.joblib"
+            if not archive.exists():
+                joblib.dump(old, archive)
+            history.setdefault("archived", {})[old_version] = archive.name
+        except Exception:
+            pass
     tmp = path.with_suffix(".joblib.tmp")
     joblib.dump(artifact, tmp)
     tmp.replace(path)
+    history["activeVersion"] = version
+    history.setdefault("versions", []).append({
+        "modelVersion": version, "trainedAt": trained_at, "feedbackSamples": added,
+        "feedbackIds": used_ids, "trainingSamples": len(texts), "corpusVersion": CORPUS_VERSION,
+        "method": "tfidf_logreg_feedback_v2", "signature": signature, "status": "active",
+    })
+    _write_history(history)
     _train_model.cache_clear()
     return {
         "modelVersion": version, "trainedAt": trained_at, "feedbackSamples": added,
@@ -322,7 +508,7 @@ def _get_models(criteria: list[dict]):
     criteria_key = _criteria_key(criteria)
     artifact = _load_active_artifact(criteria_signature(criteria), criteria_key)
     if artifact is not None:
-        return artifact["criterion_model"], artifact["category_model"]
+        return artifact["criterion_model"], artifact["category_model"], artifact.get("domain_model")
     return _train_model(criteria_signature(criteria), criteria_key)
 
 
@@ -344,12 +530,13 @@ def _sub_for(text: str, subs: list[dict], fallback_name: str, code: str) -> tupl
 def classify_with_model(text: str, file_name: str, category: str, criteria: list[dict],
                         threshold: float = 0.50, margin_threshold: float = 0.08) -> dict:
     """Classify extracted content. Model suggestions always require human review."""
-    combined = f"{file_name}\n{text[:40_000]}"
+    clean_text = normalize_text(text)[:40_000]
+    combined = normalize_text(f"{file_name}\n{clean_text}")
     if not criteria:
         return _baseline_classification(combined, criteria, "No active framework criteria.")
     try:
         artifact = _load_active_artifact(criteria_signature(criteria), _criteria_key(criteria))
-        criterion_model, category_model = _get_models(criteria)
+        criterion_model, category_model, domain_model = _get_models(criteria)
     except Exception as exc:
         result = _baseline_classification(combined, criteria, f"Model unavailable, keyword baseline used ({exc.__class__.__name__}).")
         result["fallback_reason"] = f"{exc.__class__.__name__}: {str(exc)[:160]}"
@@ -357,6 +544,8 @@ def classify_with_model(text: str, file_name: str, category: str, criteria: list
 
     baseline = baseline_scores(combined, criteria)
     baseline_by_code = {b["criterion_id"]: b for b in baseline}
+    meaningful_chars = len(re.sub(r"\s+", "", clean_text))
+    insufficient_text = meaningful_chars < 40
     model_input = combined.strip() or "empty document"
     probs = criterion_model.predict_proba([model_input])[0]
     classes = list(criterion_model.classes_)
@@ -399,17 +588,36 @@ def classify_with_model(text: str, file_name: str, category: str, criteria: list
             "supporting_terms": b["matched_terms"][:8] if b else [],
         })
 
-    using_feedback = artifact is not None
-    uncertain = bool(top_prob < threshold or margin < margin_threshold)
+    using_feedback = artifact is not None and int(artifact.get("feedbackSamples") or 0) > 0
+    domain_probability = None
+    ood_prediction = None
+    if domain_model is not None:
+        try:
+            dprobs = domain_model.predict_proba([model_input])[0]
+            dclasses = list(domain_model.classes_)
+            dmap = {str(c): float(p) for c, p in zip(dclasses, dprobs)}
+            domain_probability = round(dmap.get("relevant", max(dmap.values())), 4)
+            ood_prediction = "out_of_domain" if dmap.get("out_of_domain", 0.0) >= 0.70 else "relevant"
+        except Exception:
+            domain_probability, ood_prediction = None, None
     top_baseline = baseline[0]
+    # OOD is a review routing signal only; human review is always required.
+    irrelevant_likely = bool(
+        (domain_probability is not None and domain_probability < 0.45)
+        or (top_prob < threshold and top_baseline["score"] < 25 and insufficient_text is False)
+    )
+    uncertain = bool(top_prob < threshold or margin < margin_threshold)
     supporting_terms = ranked[0]["supporting_terms"]
-    snippet = re.sub(r"\s+", " ", text[:500]).strip()
+    snippet = re.sub(r"\s+", " ", clean_text[:500]).strip()
     explanation = (
         f"Trained TF-IDF + logistic-regression model selected {top_code} with an uncalibrated model probability of "
         f"{top_prob * 100:.1f}% (margin over next criterion {margin * 100:.1f}%). "
         f"Leading supporting terms in the extracted content: {', '.join(supporting_terms[:6]) or 'none'}. "
         f"Predicted document category: {pred_cat}. "
         + ("The model is uncertain; human classification is required. " if uncertain else "")
+        + ("The extracted text is very short; manual classification is required. " if insufficient_text else "")
+        + (f"The out-of-domain detector rates this text relevant to accreditation evidence at {domain_probability * 100:.1f}% "
+           f"and flags it as {ood_prediction}. " if domain_probability is not None else "")
         + f"Keyword baseline independently suggested {top_baseline['criterion_id']} at {top_baseline['score']}% overlap. "
         + ("The model was retrained on the synthetic labelled corpus plus approved reviewer feedback; this is a suggestion, not an accuracy guarantee. "
            if using_feedback else
@@ -447,6 +655,18 @@ def classify_with_model(text: str, file_name: str, category: str, criteria: list
         "candidates": [{"criterion_id": r["criterion_id"], "score": r["score"], "sub_item": r["sub_item"]} for r in ranked],
         "human_review_required": True,
         "uncertain": uncertain,
+        "insufficient_text": insufficient_text,
+        "meaningful_characters": meaningful_chars,
+        "domain_probability": domain_probability,
+        "domain_prediction": ood_prediction,
+        "irrelevant_likely": irrelevant_likely,
+        "review_reason": (
+            "insufficient_text" if insufficient_text else
+            "out_of_domain_likely" if irrelevant_likely else
+            "low_confidence_or_margin" if uncertain else "model_suggestion"
+        ),
+        "subcriterion_method": "deterministic_tfidf_cosine_checklist_match",
+        "preprocessing": "unicode_nfc_whitespace_normalisation",
         "classification_status": "uncertain" if uncertain else "suggested",
         "tie": margin < 0.02,
         "baseline_top": {
@@ -468,12 +688,13 @@ def evaluate_model(criteria: list[dict]) -> dict:
         return {"available": False, "reason": "No active criteria with held-out evaluation samples."}
     try:
         artifact = _load_active_artifact(criteria_signature(criteria), _criteria_key(criteria))
-        criterion_model, _ = _get_models(criteria)
+        criterion_model, _, domain_model = _get_models(criteria)
     except Exception as exc:
         return {"available": False, "reason": f"Model unavailable: {exc.__class__.__name__}: {str(exc)[:160]}"}
-    using_feedback = artifact is not None
+    using_feedback = artifact is not None and int(artifact.get("feedbackSamples") or 0) > 0
+    texts = [normalize_text(t) for _, t in held]
     y_true = [code for code, _ in held]
-    y_pred_model = list(criterion_model.predict([t for _, t in held]))
+    y_pred_model = list(criterion_model.predict(texts))
     y_pred_base = []
     for _, text in held:
         scored = baseline_scores(text, criteria)
@@ -490,9 +711,71 @@ def evaluate_model(criteria: list[dict]) -> dict:
     weighted = precision_recall_fscore_support(y_true, y_pred_model, average="weighted", zero_division=0)
     cm = confusion_matrix(y_true, y_pred_model, labels=labels)
     base_acc = float(accuracy_score(y_true, y_pred_base))
+
+    # Probabilities, top-k, rejection and calibration diagnostics on the held-out split.
+    classes = list(criterion_model.classes_)
+    probs = criterion_model.predict_proba(texts)
+    max_probs = [float(max(row)) for row in probs]
+    order = [sorted(range(len(classes)), key=lambda i: -row[i]) for row in probs]
+    top3 = sum(1 for t, o in zip(y_true, order) if t in [classes[i] for i in o[:3]]) / len(y_true)
+    top2 = sum(1 for t, o in zip(y_true, order) if t in [classes[i] for i in o[:2]]) / len(y_true)
+    thresholds = {}
+    for thr in (0.40, 0.50, 0.60, 0.70):
+        accepted = [i for i, p in enumerate(max_probs) if p >= thr]
+        correct = sum(1 for i in accepted if y_pred_model[i] == y_true[i])
+        thresholds[str(thr)] = {
+            "accepted": len(accepted), "coverage": round(len(accepted) / len(y_true), 3),
+            "acceptedAccuracy": round(correct / len(accepted), 3) if accepted else None,
+            "rejectedForReview": len(y_true) - len(accepted),
+        }
+    # Expected calibration error (10 bins) and Brier score. Reported as diagnostics only.
+    bins: list[list[float]] = [[] for _ in range(10)]
+    for p, yp, yt in zip(max_probs, y_pred_model, y_true):
+        bins[min(9, int(p * 10))].append((p, 1.0 if yp == yt else 0.0))
+    ece = 0.0
+    for bucket in bins:
+        if bucket:
+            ece += len(bucket) / len(y_true) * abs(sum(p for p, _ in bucket) / len(bucket) - sum(c for _, c in bucket) / len(bucket))
+    brier = sum((p - (1.0 if yp == yt else 0.0)) ** 2 for p, yp, yt in zip(max_probs, y_pred_model, y_true)) / len(y_true)
+
+    ood_info = {"available": False, "reason": "Out-of-domain model not loaded."}
+    if domain_model is not None:
+        ood_texts = [normalize_text(t) for t in OOD_HELDOUT_SAMPLES]
+        dprob = domain_model.predict_proba(ood_texts + texts)
+        dcls = list(domain_model.classes_)
+        ood_idx = dcls.index("out_of_domain") if "out_of_domain" in dcls else None
+        if ood_idx is not None:
+            ood_scores = [float(row[ood_idx]) for row in dprob]
+            ood_flagged = sum(1 for p in ood_scores[:len(ood_texts)] if p >= 0.70)
+            false_pos = sum(1 for p in ood_scores[len(ood_texts):] if p >= 0.70)
+            ood_info = {
+                "available": True,
+                "heldOutOodSamples": len(ood_texts),
+                "oodDetectionRate": round(ood_flagged / len(ood_texts), 3),
+                "relevantFalsePositiveRate": round(false_pos / len(texts), 3),
+                "threshold": 0.70,
+                "note": "Binary TF-IDF + logistic regression relevance detector trained on synthetic out-of-domain text. Routing signal only.",
+            }
+
+    # Inference latency: mean and p95 per document (single-threaded, local CPU).
+    import statistics
+    timings = []
+    for t in texts[:40]:
+        start = time.perf_counter()
+        criterion_model.predict_proba([t])
+        timings.append((time.perf_counter() - start) * 1000.0)
+    latency = {
+        "samplesMeasured": len(timings),
+        "meanMs": round(statistics.mean(timings), 2) if timings else None,
+        "p95Ms": round(sorted(timings)[max(0, int(len(timings) * 0.95) - 1)], 2) if timings else None,
+    }
+    errors = [
+        {"true": yt, "predicted": yp, "confidence": round(max(p, 0.0), 3)}
+        for yt, yp, p in zip(y_true, y_pred_model, max_probs) if yt != yp
+    ]
     return {
         "available": True,
-        "evaluatedAt": __import__("datetime").datetime.now().astimezone().isoformat(timespec="seconds"),
+        "evaluatedAt": datetime.now().astimezone().isoformat(timespec="seconds"),
         "model": "evident-tfidf-logreg-feedback" if using_feedback else MODEL_NAME,
         "modelVersion": artifact["modelVersion"] if using_feedback else MODEL_VERSION,
         "method": "tfidf_logreg_feedback_v2" if using_feedback else "tfidf_logreg_hybrid_v1",
@@ -501,13 +784,16 @@ def evaluate_model(criteria: list[dict]) -> dict:
         "dataset": {
             "name": FEEDBACK_CORPUS_NAME if using_feedback else CORPUS_NAME,
             "type": "synthetic_curated_templates_plus_approved_feedback" if using_feedback else "synthetic_curated_templates",
+            "corpusVersion": CORPUS_VERSION,
             "trainingSamples": len([1 for c, _, _ in TRAIN_SAMPLES if c in code_set]) + len(criteria)
                               + (int(artifact.get("feedbackSamples", 0)) if using_feedback else 0),
             "heldOutSamples": len(held),
-            "split": "disjoint wording templates; no document appears in both splits",
+            "split": "disjoint wording phrase pools; no document appears in both splits",
             "realInstitutionalData": False,
             "approvedFeedbackIncluded": bool(using_feedback),
             "feedbackReviewedOutOfSample": True,
+            "provenance": PROVENANCE,
+            "distribution": corpus_stats(),
         },
         "metrics": {
             "accuracy": round(acc, 4),
@@ -524,12 +810,27 @@ def evaluate_model(criteria: list[dict]) -> dict:
             "delta": round(acc - base_acc, 4),
             "note": "Both classifiers were scored on the same held-out synthetic split.",
         },
+        "topKAccuracy": {"top1": round(acc, 4), "top2": round(top2, 4), "top3": round(top3, 4)},
+        "confidenceAnalysis": {
+            "reviewThreshold": 0.5,
+            "marginThreshold": 0.08,
+            "thresholdSweep": thresholds,
+            "calibration": {
+                "expectedCalibrationError": round(ece, 4), "brierScore": round(brier, 4),
+                "calibrated": False,
+                "note": "Uncalibrated logistic-regression outputs. Diagnostics only; no post-hoc calibration is applied.",
+            },
+        },
+        "outOfDomainDetection": ood_info,
+        "inferenceLatency": latency,
+        "misclassifiedSamples": errors[:20],
         "limitations": [
             ("The model includes approved reviewer feedback, but held-out evaluation samples are still author-written synthetic wording, not an independent real institutional test set."
              if using_feedback else
-             "Training and evaluation use small, author-written synthetic samples, not real institutional documents."),
-            "Held-out samples test wording variation only; they do not estimate accuracy on scanned or multilingual records.",
+             "Training and evaluation use author-written synthetic samples, not real institutional documents."),
+            "Held-out samples test wording variation only; they do not estimate accuracy on real scanned or multilingual institutional records.",
             "Probabilities are uncalibrated logistic-regression outputs and are not an accuracy guarantee.",
             "Criterion metadata from the active framework was added to training, so results are version-specific.",
+            "The out-of-domain detector is a synthetic binary relevance model, not a guarantee that an irrelevant file will be rejected.",
         ],
     }

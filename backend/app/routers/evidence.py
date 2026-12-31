@@ -24,6 +24,7 @@ from ..services.documents import (
     save_bytes, sha256_hex, sniff_type, storage_path,
 )
 from ..services.engine import compute_scores, generate_reminders
+from ..services.malware import scan_bytes
 
 router = APIRouter(prefix="/api/evidence", tags=["evidence"], dependencies=[Depends(get_current_user)])
 
@@ -50,6 +51,9 @@ def _bg_process():
 
 def start_processing():
     """Start one background drain worker; repeated uploads reuse the running worker."""
+    import os
+    if os.environ.get("EVIDENT_SYNC_PROCESSING") == "1":
+        return
     global _process_thread
     with _process_thread_lock:
         if _process_thread is not None and _process_thread.is_alive():
@@ -113,6 +117,22 @@ async def upload_evidence(
             entry["error"] = err or "Unsupported file format."
             results.append(entry)
             continue
+        # Malware scan happens after size/signature checks and before the file is stored or processed.
+        verdict, scan_detail = scan_bytes(data)
+        if verdict == "infected":
+            entry["error"] = f"The file was rejected by malware scanning ({scan_detail}). It was not stored."
+            entry["malwareScan"] = "infected"
+            log_audit(db, user, "Upload blocked by malware scan", "Evidence", safe_name(file_name),
+                      f"File rejected by malware scanning ({scan_detail}). Not stored or processed.", departmentId)
+            db.commit()
+            results.append(entry)
+            continue
+        if verdict == "unavailable":
+            entry["error"] = "Malware scanning is enabled but the scanner is unavailable. The file was not accepted. Try again later."
+            entry["malwareScan"] = "unavailable"
+            results.append(entry)
+            continue
+        entry["malwareScan"] = verdict
         sha = sha256_hex(data)
         dup = db.query(Document).filter(Document.sha256 == sha, Document.deleted_at.is_(None)).first()
         if dup and not allowDuplicate:
@@ -158,7 +178,7 @@ async def upload_evidence(
         if gap and gap.department_id == departmentId:
             doc.supports_gap_id = gap.id
         log_audit(db, user, "Evidence uploaded", "Evidence", doc.file_name,
-                  f"Uploaded as version {version} for {departmentId} ({category}). File validated and stored in protected storage; extraction and classification queued.",
+                  f"Uploaded as version {version} for {departmentId} ({category}). File validated, malware scan {verdict}, and stored in protected storage; extraction and classification queued.",
                   departmentId)
         enqueue(db, "process_document", {"doc_id": doc_id})
         db.commit()

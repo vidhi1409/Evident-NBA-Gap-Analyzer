@@ -4,22 +4,118 @@ export function cn(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(' ');
 }
 
-export function fmtDate(iso: string, opts?: Intl.DateTimeFormatOptions) {
-  const d = new Date(iso);
+/* ------------------------------------------------------------------ */
+/* Locale-aware formatting (presentation only)                          */
+/* ------------------------------------------------------------------ */
+
+export type FmtLang = 'en' | 'hi' | 'mr';
+
+let fmtLang: FmtLang = 'en';
+
+export const LOCALE_BY_LANG: Record<FmtLang, string> = {
+  en: 'en-IN-u-nu-latn',
+  hi: 'hi-IN-u-nu-deva',
+  mr: 'mr-IN-u-nu-deva',
+};
+
+export function setFormatLanguage(lang: FmtLang) {
+  fmtLang = lang;
+}
+
+export function getFormatLanguage(): FmtLang {
+  return fmtLang;
+}
+
+const DEVANAGARI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+const DEVANAGARI_TO_LATIN: Record<string, string> = Object.fromEntries(
+  DEVANAGARI_DIGITS.map((d, i) => [d, String(i)]),
+);
+
+/** Convert Devanagari (or Arabic-Indic) digits typed by a user to canonical ASCII digits. */
+export function normalizeDigits(input: string) {
+  return input
+    .replace(/[०-९]/g, (ch) => DEVANAGARI_TO_LATIN[ch] ?? ch)
+    .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (ch) => String(ch.charCodeAt(0) - 0x06f0));
+}
+
+/** Parse a user numeric input that may use localized digits. Returns NaN when not numeric. */
+export function parseLocalizedNumber(input: string): number {
+  const clean = normalizeDigits(String(input)).replace(/[,٬\s]/g, '').replace(/[٫]/g, '.');
+  if (!clean) return NaN;
+  return Number(clean);
+}
+
+export function toLocalizedDigits(input: string, lang: FmtLang = fmtLang) {
+  if (lang === 'en') return input;
+  return input.replace(/[0-9]/g, (d) => DEVANAGARI_DIGITS[Number(d)]);
+}
+
+/**
+ * Presentation-layer digit localization. Identifiers, filenames, URLs, emails and
+ * criterion codes keep their canonical form; dates, counts, marks and percentages
+ * use the selected language's numeral script.
+ */
+export function localizeDigitsInText(text: string, lang: FmtLang = fmtLang) {
+  if (lang === 'en' || !/[0-9]/.test(text)) return text;
+  const protect =
+    /(?:https?:\/\/[^\s]+|www\.[^\s]+|[\w.+-]+@[\w-]+\.[\w.-]+|[\w-]+\.(?:pdf|docx?|xlsx?|csv|png|jpe?g|webp|pptx?|zip|json|txt)|\bC\d+(?:\.\d+)*\b|\b[A-Z]{1,5}-[A-Z0-9][\w-]*\b|\b[a-z]+-[a-z0-9-]+\b|\bv\d+(?:\.\d+)*\b)/g;
+  let out = '';
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = protect.exec(text))) {
+    out += toLocalizedDigits(text.slice(last, m.index), lang);
+    out += m[0];
+    last = m.index + m[0].length;
+  }
+  out += toLocalizedDigits(text.slice(last), lang);
+  return out;
+}
+
+function parseDate(iso: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  return new Date(iso);
+}
+
+export function fmtDate(iso: string, opts?: Intl.DateTimeFormatOptions, lang: FmtLang = fmtLang) {
+  const d = parseDate(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-IN', opts ?? { day: 'numeric', month: 'short', year: 'numeric' });
+  try {
+    return new Intl.DateTimeFormat(LOCALE_BY_LANG[lang], opts ?? { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+  } catch {
+    return d.toLocaleDateString(LOCALE_BY_LANG[lang]);
+  }
 }
 
 export function fmtDateTime(iso: string) {
-  const d = new Date(iso);
+  const d = parseDate(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  try {
+    return new Intl.DateTimeFormat(LOCALE_BY_LANG[fmtLang], {
+      day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+    }).format(d);
+  } catch {
+    return d.toLocaleString(LOCALE_BY_LANG[fmtLang]);
+  }
 }
 
 export function fmtRelative(iso: string, now: Date = new Date('2026-12-15T10:30:00+05:30')) {
   const d = new Date(iso);
   const diff = now.getTime() - d.getTime();
   const mins = Math.floor(diff / 60000);
+  if (fmtLang !== 'en') {
+    const rtf = new Intl.RelativeTimeFormat(LOCALE_BY_LANG[fmtLang], { numeric: 'auto' });
+    if (mins < 1) return rtf.format(0, 'second');
+    if (mins < 60) return rtf.format(-mins, 'minute');
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return rtf.format(-hrs, 'hour');
+    const days = Math.floor(hrs / 24);
+    if (days < 7) return rtf.format(-days, 'day');
+    return fmtDate(iso);
+  }
   if (mins < 1) return 'just now';
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
@@ -30,14 +126,22 @@ export function fmtRelative(iso: string, now: Date = new Date('2026-12-15T10:30:
 }
 
 export function fmtFileSize(sizeKb: number) {
-  if (sizeKb >= 1024) return `${(sizeKb / 1024).toFixed(sizeKb >= 10240 ? 0 : 1)} MB`;
-  return `${sizeKb} KB`;
+  const locale = LOCALE_BY_LANG[fmtLang];
+  if (sizeKb >= 1024) {
+    const v = new Intl.NumberFormat(locale, { maximumFractionDigits: sizeKb >= 10240 ? 0 : 1, minimumFractionDigits: sizeKb >= 10240 ? 0 : 1 }).format(sizeKb / 1024);
+    return `${v} MB`;
+  }
+  return `${new Intl.NumberFormat(locale).format(sizeKb)} KB`;
 }
 
 export function fmtBytes(bytes: number) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const locale = LOCALE_BY_LANG[fmtLang];
+  if (!Number.isFinite(bytes) || bytes <= 0) return `${new Intl.NumberFormat(locale).format(0)} KB`;
+  if (bytes >= 1024 * 1024) {
+    const v = new Intl.NumberFormat(locale, { maximumFractionDigits: bytes >= 10 * 1024 * 1024 ? 0 : 1, minimumFractionDigits: bytes >= 10 * 1024 * 1024 ? 0 : 1 }).format(bytes / (1024 * 1024));
+    return `${v} MB`;
+  }
+  return `${new Intl.NumberFormat(locale).format(Math.max(1, Math.round(bytes / 1024)))} KB`;
 }
 
 export function nowIso() {

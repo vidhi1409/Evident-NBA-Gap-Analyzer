@@ -32,6 +32,20 @@ class User(Base):
     initials: Mapped[str] = mapped_column(String(6), default="")
     accent: Mapped[str] = mapped_column(String(20), default="#556B2F")
     language: Mapped[str] = mapped_column(String(8), default="en")
+    password_changed_at: Mapped[str] = mapped_column(String(40), default="")
+
+
+class PasswordResetToken(Base):
+    """One-time, hashed, time-limited account recovery token."""
+    __tablename__ = "password_reset_tokens"
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(40), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), index=True)
+    purpose: Mapped[str] = mapped_column(String(20), default="recovery")  # email | recovery
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+    expires_at: Mapped[str] = mapped_column(String(40))
+    used_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(120), default="")
 
 
 class Department(Base):
@@ -71,6 +85,7 @@ class FrameworkVersion(Base):
     is_demo_configuration: Mapped[bool] = mapped_column(Boolean, default=True)
     validation_status: Mapped[str] = mapped_column(String(40), default="demo_provisional")
     programme_scope: Mapped[list] = mapped_column(JSON, default=list)
+    eligibility_rules: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
     created_by: Mapped[str] = mapped_column(String(120), default="")
     approved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -231,6 +246,16 @@ class Snapshot(Base):
     gaps_resolved: Mapped[int] = mapped_column(Integer, default=0)
     note: Mapped[str] = mapped_column(Text, default="")
     state: Mapped[str] = mapped_column(String(20), default="complete")
+    # Rolling progress association fields (added 2026-12-27).
+    snake_type: Mapped[str] = mapped_column("snapshot_type", String(30), default="manual")
+    institution_id: Mapped[str] = mapped_column(String(40), default="INST")
+    programme_id: Mapped[str] = mapped_column(String(60), default="all")
+    department_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    framework_id: Mapped[str] = mapped_column(String(60), default="")
+    cycle_label: Mapped[str] = mapped_column(String(30), default="2025-26")
+    created_by: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class Milestone(Base):
@@ -269,6 +294,7 @@ class AuditEvent(Base):
     record_type: Mapped[str] = mapped_column(String(60), default="")
     record_label: Mapped[str] = mapped_column(String(260), default="")
     department_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    cycle_label: Mapped[str] = mapped_column(String(60), default="")
     details: Mapped[str] = mapped_column(Text, default="")
 
 
@@ -546,6 +572,78 @@ class ClassificationFeedback(Base):
     review_status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | approved | rejected
     reviewed_by: Mapped[str] = mapped_column(String(120), default="")
     reviewed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class AttainmentDataset(Base):
+    """Parsed and persisted CO/PO/PSO attainment workbook or manual dataset."""
+    __tablename__ = "attainment_datasets"
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    department_id: Mapped[str] = mapped_column(String(40), index=True)
+    programme_id: Mapped[str] = mapped_column(String(60), default="")
+    course_code: Mapped[str] = mapped_column(String(40), default="")
+    course_name: Mapped[str] = mapped_column(String(200), default="")
+    semester: Mapped[str] = mapped_column(String(40), default="")
+    academic_year: Mapped[str] = mapped_column(String(20), default="2025-26", index=True)
+    framework_id: Mapped[str] = mapped_column(String(50), default="")
+    method_name: Mapped[str] = mapped_column(String(160), default="Weighted 30% internal + 70% end-semester")
+    internal_weight: Mapped[float] = mapped_column(Float, default=0.30)
+    end_sem_weight: Mapped[float] = mapped_column(Float, default=0.70)
+    indirect_weight: Mapped[float] = mapped_column(Float, default=0.0)
+    target: Mapped[float] = mapped_column(Float, default=65.0)
+    rounding: Mapped[str] = mapped_column(String(30), default="nearest_integer")
+    source_file_name: Mapped[str] = mapped_column(String(255), default="")
+    source_file_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    evidence_doc_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    status: Mapped[str] = mapped_column(String(30), default="needs_review", index=True)
+    validation_summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    uploaded_by: Mapped[str] = mapped_column(String(120), default="")
+    updated_by: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+    updated_at: Mapped[str] = mapped_column(String(40), default=now_iso)
+
+
+class AttainmentRecord(Base):
+    __tablename__ = "attainment_records"
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    dataset_id: Mapped[str] = mapped_column(String(50), ForeignKey("attainment_datasets.id", ondelete="CASCADE"), index=True)
+    code: Mapped[str] = mapped_column(String(30))
+    kind: Mapped[str] = mapped_column(String(10), default="CO")  # CO | PO | PSO
+    name: Mapped[str] = mapped_column(String(300), default="")
+    target: Mapped[float | None] = mapped_column(Float, nullable=True)
+    internal_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    end_sem_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    indirect_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    reported_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    calculated_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source_ref: Mapped[str] = mapped_column(String(200), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class AttainmentMapping(Base):
+    __tablename__ = "attainment_mappings"
+    __table_args__ = (UniqueConstraint("dataset_id", "co_code", "outcome_code", name="uq_attainment_mapping"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dataset_id: Mapped[str] = mapped_column(String(50), ForeignKey("attainment_datasets.id", ondelete="CASCADE"), index=True)
+    co_code: Mapped[str] = mapped_column(String(30))
+    outcome_code: Mapped[str] = mapped_column(String(30))
+    outcome_kind: Mapped[str] = mapped_column(String(10), default="PO")
+    strength: Mapped[int] = mapped_column(Integer, default=1)
+    source_ref: Mapped[str] = mapped_column(String(120), default="")
+
+
+class AttainmentFinding(Base):
+    __tablename__ = "attainment_findings"
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    dataset_id: Mapped[str] = mapped_column(String(50), ForeignKey("attainment_datasets.id", ondelete="CASCADE"), index=True)
+    outcome_code: Mapped[str] = mapped_column(String(30), default="")
+    category: Mapped[str] = mapped_column(String(50), default="")
+    severity: Mapped[str] = mapped_column(String(20), default="medium")
+    message: Mapped[str] = mapped_column(Text, default="")
+    recommendation: Mapped[str] = mapped_column(Text, default="")
+    field: Mapped[str] = mapped_column(String(80), default="")
     created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
 
 

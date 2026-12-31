@@ -1,0 +1,1877 @@
+{
+  "id": "fw-nba-2019",
+  "label": "NBA Diploma Engineering Manual (November 2019) — Official Framework",
+  "sarVersion": "NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Sections 3.4 and 4.2; SAR January 2019",
+  "effectiveCycle": "2025-26",
+  "effectiveDate": "2019-11-30",
+  "status": "published",
+  "sourceReference": "NBA Manual for Accreditation – Diploma Engineering Programs, November 2019 (https://www.nbaind.org/files/NBA_Diploma_Engineering_Manual-30-10-2019.pdf); NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019 (https://www.nbaind.org/files/diploma-sar-final-v1.pdf)",
+  "publicationInfo": "Criteria marks and award conditions were extracted from the official NBA Manual for Accreditation – Diploma Engineering Programs (November 2019). Subcriterion names and marks were extracted from the official NBA SAR format for Diploma Engineering Programs (January 2019). Criteria marks: 50+200+100+200+150+100+75+50+75 = 1000. All subcriterion marks sum to their criterion maximum. Evident never issues an NBA accreditation decision.",
+  "notes": "Separate version-controlled framework. It is not mixed with fw-nba-2026 or the demonstration configuration. Activation is an explicit administrator action. An administrator can clone this version to create a draft update.",
+  "isDemoConfiguration": false,
+  "validationStatus": "official_source_verified",
+  "validationLabel": "Verified against official NBA Manual (November 2019) and SAR (January 2019)",
+  "createdAt": "2026-12-27",
+  "createdBy": "Evident official source import",
+  "officialSources": [
+    {
+      "title": "Manual for Accreditation – Diploma Engineering Programs, November 2019",
+      "url": "https://www.nbaind.org/files/NBA_Diploma_Engineering_Manual-30-10-2019.pdf"
+    },
+    {
+      "title": "Self Assessment Report (SAR) Format, Diploma Engineering Programs, January 2019",
+      "url": "https://www.nbaind.org/files/diploma-sar-final-v1.pdf"
+    }
+  ],
+  "totalMarks": 1000,
+  "eligibilityRules": {
+    "version": "NBA-2019-4.2",
+    "source": "NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 4.2 — https://www.nbaind.org/files/NBA_Diploma_Engineering_Manual-30-10-2019.pdf",
+    "note": "Company-specified simulation rules for the 2019 framework. Eligibility is an internal estimate only and never an official NBA decision.",
+    "requiredInputs": [
+      {
+        "key": "admissions_percent_3yr",
+        "label": "Admissions percentage (three-year average, including lateral entry)",
+        "unit": "%",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "faculty_student_ratio",
+        "label": "Faculty-student ratio (students per faculty, three-year average)",
+        "unit": "students per faculty",
+        "min": 0.1,
+        "max": 200
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "six_year",
+        "label": "6-Year Accreditation estimate",
+        "minScore": 750,
+        "rank": 2,
+        "conditions": [
+          {
+            "id": "total_750",
+            "type": "total_score",
+            "operator": ">=",
+            "value": 750,
+            "label": "Total score at least 750/1000"
+          },
+          {
+            "id": "c4_c5_c6_60",
+            "type": "criterion_percent_min",
+            "criteria": [
+              "C4",
+              "C5",
+              "C6"
+            ],
+            "value": 60,
+            "label": "At least 60% in each of Criteria 4, 5 and 6"
+          },
+          {
+            "id": "admissions_50",
+            "type": "input",
+            "key": "admissions_percent_3yr",
+            "operator": ">=",
+            "value": 50,
+            "label": "Admissions at least 50% (three-year average)"
+          },
+          {
+            "id": "fsr_30",
+            "type": "input",
+            "key": "faculty_student_ratio",
+            "operator": "<=",
+            "value": 30,
+            "label": "Faculty-student ratio 1:30 or better"
+          }
+        ]
+      },
+      {
+        "id": "three_year",
+        "label": "3-Year Accreditation estimate",
+        "minScore": 600,
+        "rank": 1,
+        "conditions": [
+          {
+            "id": "total_600",
+            "type": "total_score",
+            "operator": ">=",
+            "value": 600,
+            "label": "Total score at least 600/1000"
+          },
+          {
+            "id": "admissions_50",
+            "type": "input",
+            "key": "admissions_percent_3yr",
+            "operator": ">=",
+            "value": 50,
+            "label": "Admissions at least 50% (three-year average)"
+          },
+          {
+            "id": "fsr_30",
+            "type": "input",
+            "key": "faculty_student_ratio",
+            "operator": "<=",
+            "value": 30,
+            "label": "Faculty-student ratio 1:30 or better"
+          }
+        ]
+      }
+    ],
+    "fallbackLabel": "Not Accredited estimate",
+    "fallbackCode": "not_accredited"
+  },
+  "criteria": [
+    {
+      "code": "C1",
+      "name": "Vision, Mission and Program Educational Objectives",
+      "shortName": "Vision & PEOs",
+      "maxMarks": 50,
+      "kind": "program",
+      "description": "Vision, mission, programme educational objectives and their consistency and deployment.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 1",
+      "subcriteria": [
+        {
+          "code": "C1.1",
+          "label": "State the Vision and Mission of the Department & Institution",
+          "hint": "Official NBA 2019 SAR subcriterion C1.1 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "State the Vision and Mission of the Department & Institution"
+        },
+        {
+          "code": "C1.2",
+          "label": "State the Program Educational Objectives (PEOs)",
+          "hint": "Official NBA 2019 SAR subcriterion C1.2 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "State the Program Educational Objectives (PEOs)"
+        },
+        {
+          "code": "C1.3",
+          "label": "Indicate where and how the Vision, Mission and PEOs are published and disseminated among stakeholders",
+          "hint": "Official NBA 2019 SAR subcriterion C1.3 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Indicate where and how the Vision, Mission and PEOs are published and disseminated among stakeholders"
+        },
+        {
+          "code": "C1.4",
+          "label": "State the process for defining the Vision and Mission of the Department and PEOs of the program",
+          "hint": "Official NBA 2019 SAR subcriterion C1.4 (15 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "State the process for defining the Vision and Mission of the Department and PEOs of the program"
+        },
+        {
+          "code": "C1.5",
+          "label": "Establish consistency of PEOs with Mission of the Department",
+          "hint": "Official NBA 2019 SAR subcriterion C1.5 (15 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Establish consistency of PEOs with Mission of the Department"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C1_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C1.1",
+          "maxMarks": 5,
+          "title": "State the Vision and Mission of the Department & Institution",
+          "description": "Official NBA 2019 SAR subcriterion C1.1 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C1.1 (5 marks): State the Vision and Mission of the Department & Institution. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 1, subcriterion C1.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C1_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C1.2",
+          "maxMarks": 5,
+          "title": "State the Program Educational Objectives (PEOs)",
+          "description": "Official NBA 2019 SAR subcriterion C1.2 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C1.2 (5 marks): State the Program Educational Objectives (PEOs). Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 1, subcriterion C1.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C1_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C1.3",
+          "maxMarks": 10,
+          "title": "Indicate where and how the Vision, Mission and PEOs are published and disseminated among stakeholders",
+          "description": "Official NBA 2019 SAR subcriterion C1.3 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C1.3 (10 marks): Indicate where and how the Vision, Mission and PEOs are published and disseminated among stakeholders. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 1, subcriterion C1.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C1_4",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C1.4",
+          "maxMarks": 15,
+          "title": "State the process for defining the Vision and Mission of the Department and PEOs of the program",
+          "description": "Official NBA 2019 SAR subcriterion C1.4 (15 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C1.4 (15 marks): State the process for defining the Vision and Mission of the Department and PEOs of the program. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 1, subcriterion C1.4; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C1_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C1.5",
+          "maxMarks": 15,
+          "title": "Establish consistency of PEOs with Mission of the Department",
+          "description": "Official NBA 2019 SAR subcriterion C1.5 (15 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C1.5 (15 marks): Establish consistency of PEOs with Mission of the Department. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 1, subcriterion C1.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    },
+    {
+      "code": "C2",
+      "name": "Program Curriculum and Teaching–Learning Processes",
+      "shortName": "Curriculum & teaching",
+      "maxMarks": 200,
+      "kind": "program",
+      "description": "Programme curriculum, contents beyond the syllabus, teaching-learning processes, quality of experiments, projects and industry interaction.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 2",
+      "subcriteria": [
+        {
+          "code": "C2.1.1",
+          "label": "Process used to identify compliance of curriculum for attaining POs and PSOs, and curricular gaps",
+          "hint": "Official NBA 2019 SAR subcriterion C2.1.1 (25 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Process used to identify compliance of curriculum for attaining POs and PSOs, and curricular gaps"
+        },
+        {
+          "code": "C2.1.2",
+          "label": "Contents beyond the Syllabus",
+          "hint": "Official NBA 2019 SAR subcriterion C2.1.2 (15 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Contents beyond the Syllabus"
+        },
+        {
+          "code": "C2.2.1",
+          "label": "Processes followed to ensure/improve quality of Teaching & Learning",
+          "hint": "Official NBA 2019 SAR subcriterion C2.2.1 (25 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Processes followed to ensure/improve quality of Teaching & Learning"
+        },
+        {
+          "code": "C2.2.2",
+          "label": "Initiatives to improve the quality of semester tests and assignments",
+          "hint": "Official NBA 2019 SAR subcriterion C2.2.2 (15 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Initiatives to improve the quality of semester tests and assignments"
+        },
+        {
+          "code": "C2.2.3",
+          "label": "Quality of Experiments",
+          "hint": "Official NBA 2019 SAR subcriterion C2.2.3 (15 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Quality of Experiments"
+        },
+        {
+          "code": "C2.2.4",
+          "label": "Quality of Students Projects and Report Writing",
+          "hint": "Official NBA 2019 SAR subcriterion C2.2.4 (35 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Quality of Students Projects and Report Writing"
+        },
+        {
+          "code": "C2.2.5",
+          "label": "Industry interaction and Community Services",
+          "hint": "Official NBA 2019 SAR subcriterion C2.2.5 (30 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Industry interaction and Community Services"
+        },
+        {
+          "code": "C2.2.6",
+          "label": "Information Access Facilities and Student Centric Learning Initiatives",
+          "hint": "Official NBA 2019 SAR subcriterion C2.2.6 (15 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Information Access Facilities and Student Centric Learning Initiatives"
+        },
+        {
+          "code": "C2.2.7",
+          "label": "New Initiatives for embedding Professional Skills",
+          "hint": "Official NBA 2019 SAR subcriterion C2.2.7 (15 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "New Initiatives for embedding Professional Skills"
+        },
+        {
+          "code": "C2.2.8",
+          "label": "Co-curricular & Extra-Curricular Activities",
+          "hint": "Official NBA 2019 SAR subcriterion C2.2.8 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Co-curricular & Extra-Curricular Activities"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C2_1_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.1.1",
+          "maxMarks": 25,
+          "title": "Process used to identify compliance of curriculum for attaining POs and PSOs, and curricular gaps",
+          "description": "Official NBA 2019 SAR subcriterion C2.1.1 (25 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.1.1 (25 marks): Process used to identify compliance of curriculum for attaining POs and PSOs, and curricular gaps. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.1.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_1_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.1.2",
+          "maxMarks": 15,
+          "title": "Contents beyond the Syllabus",
+          "description": "Official NBA 2019 SAR subcriterion C2.1.2 (15 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.1.2 (15 marks): Contents beyond the Syllabus. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.1.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_2_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.2.1",
+          "maxMarks": 25,
+          "title": "Processes followed to ensure/improve quality of Teaching & Learning",
+          "description": "Official NBA 2019 SAR subcriterion C2.2.1 (25 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.2.1 (25 marks): Processes followed to ensure/improve quality of Teaching & Learning. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.2.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_2_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.2.2",
+          "maxMarks": 15,
+          "title": "Initiatives to improve the quality of semester tests and assignments",
+          "description": "Official NBA 2019 SAR subcriterion C2.2.2 (15 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.2.2 (15 marks): Initiatives to improve the quality of semester tests and assignments. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.2.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_2_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.2.3",
+          "maxMarks": 15,
+          "title": "Quality of Experiments",
+          "description": "Official NBA 2019 SAR subcriterion C2.2.3 (15 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.2.3 (15 marks): Quality of Experiments. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.2.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_2_4",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.2.4",
+          "maxMarks": 35,
+          "title": "Quality of Students Projects and Report Writing",
+          "description": "Official NBA 2019 SAR subcriterion C2.2.4 (35 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.2.4 (35 marks): Quality of Students Projects and Report Writing. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.2.4; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_2_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.2.5",
+          "maxMarks": 30,
+          "title": "Industry interaction and Community Services",
+          "description": "Official NBA 2019 SAR subcriterion C2.2.5 (30 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.2.5 (30 marks): Industry interaction and Community Services. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.2.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_2_6",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.2.6",
+          "maxMarks": 15,
+          "title": "Information Access Facilities and Student Centric Learning Initiatives",
+          "description": "Official NBA 2019 SAR subcriterion C2.2.6 (15 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.2.6 (15 marks): Information Access Facilities and Student Centric Learning Initiatives. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.2.6; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_2_7",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.2.7",
+          "maxMarks": 15,
+          "title": "New Initiatives for embedding Professional Skills",
+          "description": "Official NBA 2019 SAR subcriterion C2.2.7 (15 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.2.7 (15 marks): New Initiatives for embedding Professional Skills. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.2.7; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C2_2_8",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C2.2.8",
+          "maxMarks": 10,
+          "title": "Co-curricular & Extra-Curricular Activities",
+          "description": "Official NBA 2019 SAR subcriterion C2.2.8 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C2.2.8 (10 marks): Co-curricular & Extra-Curricular Activities. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 2, subcriterion C2.2.8; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    },
+    {
+      "code": "C3",
+      "name": "Course Outcomes and Program Outcomes",
+      "shortName": "COs & POs",
+      "maxMarks": 100,
+      "kind": "program",
+      "description": "CO-PO-PSO mapping, attainment of course outcomes, and attainment of programme outcomes and programme specific outcomes.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 3",
+      "subcriteria": [
+        {
+          "code": "C3.1.1",
+          "label": "Course Outcomes of courses from each semester of study",
+          "hint": "Official NBA 2019 SAR subcriterion C3.1.1 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Course Outcomes of courses from each semester of study"
+        },
+        {
+          "code": "C3.1.3",
+          "label": "CO-PO/PSO matrices of courses selected in 3.1.1",
+          "hint": "Official NBA 2019 SAR subcriterion C3.1.3 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "CO-PO/PSO matrices of courses selected in 3.1.1"
+        },
+        {
+          "code": "C3.1.4",
+          "label": "Program level Course-PO/PSO matrix of all courses including first year courses",
+          "hint": "Official NBA 2019 SAR subcriterion C3.1.4 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Program level Course-PO/PSO matrix of all courses including first year courses"
+        },
+        {
+          "code": "C3.2.1",
+          "label": "Assessment processes used to evaluate Course Outcomes",
+          "hint": "Official NBA 2019 SAR subcriterion C3.2.1 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Assessment processes used to evaluate Course Outcomes"
+        },
+        {
+          "code": "C3.2.2",
+          "label": "Record the attainment of Course Outcomes of all courses with respect to set attainment levels",
+          "hint": "Official NBA 2019 SAR subcriterion C3.2.2 (30 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Record the attainment of Course Outcomes of all courses with respect to set attainment levels"
+        },
+        {
+          "code": "C3.3.1",
+          "label": "Assessment tools and processes used for assessing attainment of each PO and PSO",
+          "hint": "Official NBA 2019 SAR subcriterion C3.3.1 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Assessment tools and processes used for assessing attainment of each PO and PSO"
+        },
+        {
+          "code": "C3.3.2",
+          "label": "Results of evaluation of each PO and PSO",
+          "hint": "Official NBA 2019 SAR subcriterion C3.3.2 (30 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Results of evaluation of each PO and PSO"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C3_1_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C3.1.1",
+          "maxMarks": 5,
+          "title": "Course Outcomes of courses from each semester of study",
+          "description": "Official NBA 2019 SAR subcriterion C3.1.1 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C3.1.1 (5 marks): Course Outcomes of courses from each semester of study. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 3, subcriterion C3.1.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C3_1_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C3.1.3",
+          "maxMarks": 5,
+          "title": "CO-PO/PSO matrices of courses selected in 3.1.1",
+          "description": "Official NBA 2019 SAR subcriterion C3.1.3 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C3.1.3 (5 marks): CO-PO/PSO matrices of courses selected in 3.1.1. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 3, subcriterion C3.1.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C3_1_4",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C3.1.4",
+          "maxMarks": 10,
+          "title": "Program level Course-PO/PSO matrix of all courses including first year courses",
+          "description": "Official NBA 2019 SAR subcriterion C3.1.4 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C3.1.4 (10 marks): Program level Course-PO/PSO matrix of all courses including first year courses. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 3, subcriterion C3.1.4; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C3_2_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C3.2.1",
+          "maxMarks": 10,
+          "title": "Assessment processes used to evaluate Course Outcomes",
+          "description": "Official NBA 2019 SAR subcriterion C3.2.1 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C3.2.1 (10 marks): Assessment processes used to evaluate Course Outcomes. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 3, subcriterion C3.2.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C3_2_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C3.2.2",
+          "maxMarks": 30,
+          "title": "Record the attainment of Course Outcomes of all courses with respect to set attainment levels",
+          "description": "Official NBA 2019 SAR subcriterion C3.2.2 (30 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C3.2.2 (30 marks): Record the attainment of Course Outcomes of all courses with respect to set attainment levels. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 3, subcriterion C3.2.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C3_3_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C3.3.1",
+          "maxMarks": 10,
+          "title": "Assessment tools and processes used for assessing attainment of each PO and PSO",
+          "description": "Official NBA 2019 SAR subcriterion C3.3.1 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C3.3.1 (10 marks): Assessment tools and processes used for assessing attainment of each PO and PSO. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 3, subcriterion C3.3.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C3_3_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C3.3.2",
+          "maxMarks": 30,
+          "title": "Results of evaluation of each PO and PSO",
+          "description": "Official NBA 2019 SAR subcriterion C3.3.2 (30 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C3.3.2 (30 marks): Results of evaluation of each PO and PSO. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 3, subcriterion C3.3.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    },
+    {
+      "code": "C4",
+      "name": "Students' Performance",
+      "shortName": "Students' performance",
+      "maxMarks": 200,
+      "kind": "program",
+      "description": "Enrolment ratio, success rate, academic performance across years, placement and higher studies, and professional activities.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 4",
+      "subcriteria": [
+        {
+          "code": "C4.1",
+          "label": "Enrolment Ratio",
+          "hint": "Official NBA 2019 SAR subcriterion C4.1 (20 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Enrolment Ratio"
+        },
+        {
+          "code": "C4.2.1",
+          "label": "Success rate without backlogs in any year of study",
+          "hint": "Official NBA 2019 SAR subcriterion C4.2.1 (40 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Success rate without backlogs in any year of study"
+        },
+        {
+          "code": "C4.2.2",
+          "label": "Success rate in stipulated period of study",
+          "hint": "Official NBA 2019 SAR subcriterion C4.2.2 (20 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Success rate in stipulated period of study"
+        },
+        {
+          "code": "C4.3",
+          "label": "Academic Performance in First Year",
+          "hint": "Official NBA 2019 SAR subcriterion C4.3 (25 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Academic Performance in First Year"
+        },
+        {
+          "code": "C4.4",
+          "label": "Academic Performance in Second Year",
+          "hint": "Official NBA 2019 SAR subcriterion C4.4 (20 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Academic Performance in Second Year"
+        },
+        {
+          "code": "C4.5",
+          "label": "Academic Performance in Final Year",
+          "hint": "Official NBA 2019 SAR subcriterion C4.5 (15 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Academic Performance in Final Year"
+        },
+        {
+          "code": "C4.6",
+          "label": "Placement, Higher Studies and Entrepreneurship",
+          "hint": "Official NBA 2019 SAR subcriterion C4.6 (40 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Placement, Higher Studies and Entrepreneurship"
+        },
+        {
+          "code": "C4.7.1",
+          "label": "Professional societies / student chapters and organizing technical events",
+          "hint": "Official NBA 2019 SAR subcriterion C4.7.1 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Professional societies / student chapters and organizing technical events"
+        },
+        {
+          "code": "C4.7.2",
+          "label": "Publication of technical magazines, newsletters, etc.",
+          "hint": "Official NBA 2019 SAR subcriterion C4.7.2 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Publication of technical magazines, newsletters, etc."
+        },
+        {
+          "code": "C4.7.3",
+          "label": "Participation in inter-institute / state / national events by students",
+          "hint": "Official NBA 2019 SAR subcriterion C4.7.3 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Participation in inter-institute / state / national events by students"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C4_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.1",
+          "maxMarks": 20,
+          "title": "Enrolment Ratio",
+          "description": "Official NBA 2019 SAR subcriterion C4.1 (20 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.1 (20 marks): Enrolment Ratio. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_2_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.2.1",
+          "maxMarks": 40,
+          "title": "Success rate without backlogs in any year of study",
+          "description": "Official NBA 2019 SAR subcriterion C4.2.1 (40 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.2.1 (40 marks): Success rate without backlogs in any year of study. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.2.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_2_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.2.2",
+          "maxMarks": 20,
+          "title": "Success rate in stipulated period of study",
+          "description": "Official NBA 2019 SAR subcriterion C4.2.2 (20 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.2.2 (20 marks): Success rate in stipulated period of study. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.2.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.3",
+          "maxMarks": 25,
+          "title": "Academic Performance in First Year",
+          "description": "Official NBA 2019 SAR subcriterion C4.3 (25 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.3 (25 marks): Academic Performance in First Year. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_4",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.4",
+          "maxMarks": 20,
+          "title": "Academic Performance in Second Year",
+          "description": "Official NBA 2019 SAR subcriterion C4.4 (20 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.4 (20 marks): Academic Performance in Second Year. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.4; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.5",
+          "maxMarks": 15,
+          "title": "Academic Performance in Final Year",
+          "description": "Official NBA 2019 SAR subcriterion C4.5 (15 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.5 (15 marks): Academic Performance in Final Year. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_6",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.6",
+          "maxMarks": 40,
+          "title": "Placement, Higher Studies and Entrepreneurship",
+          "description": "Official NBA 2019 SAR subcriterion C4.6 (40 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.6 (40 marks): Placement, Higher Studies and Entrepreneurship. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.6; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_7_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.7.1",
+          "maxMarks": 10,
+          "title": "Professional societies / student chapters and organizing technical events",
+          "description": "Official NBA 2019 SAR subcriterion C4.7.1 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.7.1 (10 marks): Professional societies / student chapters and organizing technical events. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.7.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_7_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.7.2",
+          "maxMarks": 5,
+          "title": "Publication of technical magazines, newsletters, etc.",
+          "description": "Official NBA 2019 SAR subcriterion C4.7.2 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.7.2 (5 marks): Publication of technical magazines, newsletters, etc.. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.7.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C4_7_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C4.7.3",
+          "maxMarks": 5,
+          "title": "Participation in inter-institute / state / national events by students",
+          "description": "Official NBA 2019 SAR subcriterion C4.7.3 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C4.7.3 (5 marks): Participation in inter-institute / state / national events by students. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 4, subcriterion C4.7.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    },
+    {
+      "code": "C5",
+      "name": "Faculty Information and Contributions",
+      "shortName": "Faculty information",
+      "maxMarks": 150,
+      "kind": "program",
+      "description": "Student-faculty ratio, faculty qualification and retention, faculty development, product development/consultancy, and faculty appraisal.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 5",
+      "subcriteria": [
+        {
+          "code": "C5.1",
+          "label": "Student-Faculty Ratio (SFR)",
+          "hint": "Official NBA 2019 SAR subcriterion C5.1 (25 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Student-Faculty Ratio (SFR)"
+        },
+        {
+          "code": "C5.2.1",
+          "label": "Faculty Qualification Index",
+          "hint": "Official NBA 2019 SAR subcriterion C5.2.1 (20 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Faculty Qualification Index"
+        },
+        {
+          "code": "C5.2.2",
+          "label": "Availability of Faculty/principal of that discipline with PhD qualification",
+          "hint": "Official NBA 2019 SAR subcriterion C5.2.2 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Availability of Faculty/principal of that discipline with PhD qualification"
+        },
+        {
+          "code": "C5.3",
+          "label": "Faculty Retention",
+          "hint": "Official NBA 2019 SAR subcriterion C5.3 (20 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Faculty Retention"
+        },
+        {
+          "code": "C5.4.1",
+          "label": "Faculty as participants in FDPs/STTPs conducted by other organizations",
+          "hint": "Official NBA 2019 SAR subcriterion C5.4.1 (30 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Faculty as participants in FDPs/STTPs conducted by other organizations"
+        },
+        {
+          "code": "C5.4.2",
+          "label": "Organized/conducted FDPs and STTP by this department at State / National Level",
+          "hint": "Official NBA 2019 SAR subcriterion C5.4.2 (12 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Organized/conducted FDPs and STTP by this department at State / National Level"
+        },
+        {
+          "code": "C5.5",
+          "label": "Product development, Consultancy, Manufacturing contracts, testing contracts",
+          "hint": "Official NBA 2019 SAR subcriterion C5.5 (8 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Product development, Consultancy, Manufacturing contracts, testing contracts"
+        },
+        {
+          "code": "C5.6",
+          "label": "Faculty Performance Appraisal and Development System (FPADS)",
+          "hint": "Official NBA 2019 SAR subcriterion C5.6 (30 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Faculty Performance Appraisal and Development System (FPADS)"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C5_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C5.1",
+          "maxMarks": 25,
+          "title": "Student-Faculty Ratio (SFR)",
+          "description": "Official NBA 2019 SAR subcriterion C5.1 (25 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C5.1 (25 marks): Student-Faculty Ratio (SFR). Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 5, subcriterion C5.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C5_2_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C5.2.1",
+          "maxMarks": 20,
+          "title": "Faculty Qualification Index",
+          "description": "Official NBA 2019 SAR subcriterion C5.2.1 (20 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C5.2.1 (20 marks): Faculty Qualification Index. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 5, subcriterion C5.2.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C5_2_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C5.2.2",
+          "maxMarks": 5,
+          "title": "Availability of Faculty/principal of that discipline with PhD qualification",
+          "description": "Official NBA 2019 SAR subcriterion C5.2.2 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C5.2.2 (5 marks): Availability of Faculty/principal of that discipline with PhD qualification. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 5, subcriterion C5.2.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C5_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C5.3",
+          "maxMarks": 20,
+          "title": "Faculty Retention",
+          "description": "Official NBA 2019 SAR subcriterion C5.3 (20 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C5.3 (20 marks): Faculty Retention. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 5, subcriterion C5.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C5_4_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C5.4.1",
+          "maxMarks": 30,
+          "title": "Faculty as participants in FDPs/STTPs conducted by other organizations",
+          "description": "Official NBA 2019 SAR subcriterion C5.4.1 (30 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C5.4.1 (30 marks): Faculty as participants in FDPs/STTPs conducted by other organizations. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 5, subcriterion C5.4.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C5_4_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C5.4.2",
+          "maxMarks": 12,
+          "title": "Organized/conducted FDPs and STTP by this department at State / National Level",
+          "description": "Official NBA 2019 SAR subcriterion C5.4.2 (12 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C5.4.2 (12 marks): Organized/conducted FDPs and STTP by this department at State / National Level. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 5, subcriterion C5.4.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C5_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C5.5",
+          "maxMarks": 8,
+          "title": "Product development, Consultancy, Manufacturing contracts, testing contracts",
+          "description": "Official NBA 2019 SAR subcriterion C5.5 (8 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C5.5 (8 marks): Product development, Consultancy, Manufacturing contracts, testing contracts. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 5, subcriterion C5.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C5_6",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C5.6",
+          "maxMarks": 30,
+          "title": "Faculty Performance Appraisal and Development System (FPADS)",
+          "description": "Official NBA 2019 SAR subcriterion C5.6 (30 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C5.6 (30 marks): Faculty Performance Appraisal and Development System (FPADS). Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 5, subcriterion C5.6; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    },
+    {
+      "code": "C6",
+      "name": "Facilities and Technical Support",
+      "shortName": "Facilities & support",
+      "maxMarks": 100,
+      "kind": "program",
+      "description": "Classrooms, workshops and laboratories, additional learning facilities, maintenance, computing facilities and language lab.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 6",
+      "subcriteria": [
+        {
+          "code": "C6.1",
+          "label": "Availability of adequate, well-equipped classrooms to meet curriculum requirements",
+          "hint": "Official NBA 2019 SAR subcriterion C6.1 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Availability of adequate, well-equipped classrooms to meet curriculum requirements"
+        },
+        {
+          "code": "C6.2",
+          "label": "Availability of adequate and well-equipped workshops, Laboratories and Technical manpower",
+          "hint": "Official NBA 2019 SAR subcriterion C6.2 (40 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Availability of adequate and well-equipped workshops, Laboratories and Technical manpower"
+        },
+        {
+          "code": "C6.3",
+          "label": "Additional facilities created for improving the quality of learning experience in laboratories",
+          "hint": "Official NBA 2019 SAR subcriterion C6.3 (20 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Additional facilities created for improving the quality of learning experience in laboratories"
+        },
+        {
+          "code": "C6.4",
+          "label": "Laboratories: Maintenance and overall ambiance",
+          "hint": "Official NBA 2019 SAR subcriterion C6.4 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Laboratories: Maintenance and overall ambiance"
+        },
+        {
+          "code": "C6.5",
+          "label": "Availability of computing facility in the department",
+          "hint": "Official NBA 2019 SAR subcriterion C6.5 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Availability of computing facility in the department"
+        },
+        {
+          "code": "C6.6",
+          "label": "Language lab",
+          "hint": "Official NBA 2019 SAR subcriterion C6.6 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Language lab"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C6_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C6.1",
+          "maxMarks": 10,
+          "title": "Availability of adequate, well-equipped classrooms to meet curriculum requirements",
+          "description": "Official NBA 2019 SAR subcriterion C6.1 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C6.1 (10 marks): Availability of adequate, well-equipped classrooms to meet curriculum requirements. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 6, subcriterion C6.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C6_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C6.2",
+          "maxMarks": 40,
+          "title": "Availability of adequate and well-equipped workshops, Laboratories and Technical manpower",
+          "description": "Official NBA 2019 SAR subcriterion C6.2 (40 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C6.2 (40 marks): Availability of adequate and well-equipped workshops, Laboratories and Technical manpower. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 6, subcriterion C6.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C6_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C6.3",
+          "maxMarks": 20,
+          "title": "Additional facilities created for improving the quality of learning experience in laboratories",
+          "description": "Official NBA 2019 SAR subcriterion C6.3 (20 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C6.3 (20 marks): Additional facilities created for improving the quality of learning experience in laboratories. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 6, subcriterion C6.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C6_4",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C6.4",
+          "maxMarks": 10,
+          "title": "Laboratories: Maintenance and overall ambiance",
+          "description": "Official NBA 2019 SAR subcriterion C6.4 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C6.4 (10 marks): Laboratories: Maintenance and overall ambiance. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 6, subcriterion C6.4; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C6_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C6.5",
+          "maxMarks": 10,
+          "title": "Availability of computing facility in the department",
+          "description": "Official NBA 2019 SAR subcriterion C6.5 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C6.5 (10 marks): Availability of computing facility in the department. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 6, subcriterion C6.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C6_6",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C6.6",
+          "maxMarks": 10,
+          "title": "Language lab",
+          "description": "Official NBA 2019 SAR subcriterion C6.6 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C6.6 (10 marks): Language lab. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 6, subcriterion C6.6; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    },
+    {
+      "code": "C7",
+      "name": "Continuous Improvement",
+      "shortName": "Continuous improvement",
+      "maxMarks": 75,
+      "kind": "program",
+      "description": "Actions based on evaluation of POs and PSOs, improvements in success index, placement, final-year performance, internal audits and new facilities.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 7",
+      "subcriteria": [
+        {
+          "code": "C7.1",
+          "label": "Actions taken based on the results of evaluation of each of the POs & PSOs",
+          "hint": "Official NBA 2019 SAR subcriterion C7.1 (25 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Actions taken based on the results of evaluation of each of the POs & PSOs"
+        },
+        {
+          "code": "C7.2",
+          "label": "Improvement in Success Index of Students without the backlog",
+          "hint": "Official NBA 2019 SAR subcriterion C7.2 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Improvement in Success Index of Students without the backlog"
+        },
+        {
+          "code": "C7.3",
+          "label": "Improvement in Placement and Higher Studies",
+          "hint": "Official NBA 2019 SAR subcriterion C7.3 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Improvement in Placement and Higher Studies"
+        },
+        {
+          "code": "C7.4",
+          "label": "Improvement in Academic Performance in Final Year",
+          "hint": "Official NBA 2019 SAR subcriterion C7.4 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Improvement in Academic Performance in Final Year"
+        },
+        {
+          "code": "C7.5",
+          "label": "Internal Academic Audits to Review Complete Academics & Implement Corrective Actions",
+          "hint": "Official NBA 2019 SAR subcriterion C7.5 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Internal Academic Audits to Review Complete Academics & Implement Corrective Actions"
+        },
+        {
+          "code": "C7.6",
+          "label": "New Facility created in the program",
+          "hint": "Official NBA 2019 SAR subcriterion C7.6 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "New Facility created in the program"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C7_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C7.1",
+          "maxMarks": 25,
+          "title": "Actions taken based on the results of evaluation of each of the POs & PSOs",
+          "description": "Official NBA 2019 SAR subcriterion C7.1 (25 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C7.1 (25 marks): Actions taken based on the results of evaluation of each of the POs & PSOs. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 7, subcriterion C7.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C7_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C7.2",
+          "maxMarks": 10,
+          "title": "Improvement in Success Index of Students without the backlog",
+          "description": "Official NBA 2019 SAR subcriterion C7.2 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C7.2 (10 marks): Improvement in Success Index of Students without the backlog. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 7, subcriterion C7.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C7_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C7.3",
+          "maxMarks": 10,
+          "title": "Improvement in Placement and Higher Studies",
+          "description": "Official NBA 2019 SAR subcriterion C7.3 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C7.3 (10 marks): Improvement in Placement and Higher Studies. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 7, subcriterion C7.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C7_4",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C7.4",
+          "maxMarks": 10,
+          "title": "Improvement in Academic Performance in Final Year",
+          "description": "Official NBA 2019 SAR subcriterion C7.4 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C7.4 (10 marks): Improvement in Academic Performance in Final Year. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 7, subcriterion C7.4; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C7_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C7.5",
+          "maxMarks": 10,
+          "title": "Internal Academic Audits to Review Complete Academics & Implement Corrective Actions",
+          "description": "Official NBA 2019 SAR subcriterion C7.5 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C7.5 (10 marks): Internal Academic Audits to Review Complete Academics & Implement Corrective Actions. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 7, subcriterion C7.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C7_6",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C7.6",
+          "maxMarks": 10,
+          "title": "New Facility created in the program",
+          "description": "Official NBA 2019 SAR subcriterion C7.6 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C7.6 (10 marks): New Facility created in the program. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 7, subcriterion C7.6; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    },
+    {
+      "code": "C8",
+      "name": "Student Support Systems",
+      "shortName": "Student support",
+      "maxMarks": 50,
+      "kind": "institution",
+      "description": "Mentoring, feedback analysis, facilities feedback, career guidance and entrepreneurship support.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 8",
+      "subcriteria": [
+        {
+          "code": "C8.1",
+          "label": "Mentoring system to help at individual level",
+          "hint": "Official NBA 2019 SAR subcriterion C8.1 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Mentoring system to help at individual level"
+        },
+        {
+          "code": "C8.2",
+          "label": "Feedback analysis and reward / corrective measures taken, if any",
+          "hint": "Official NBA 2019 SAR subcriterion C8.2 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Feedback analysis and reward / corrective measures taken, if any"
+        },
+        {
+          "code": "C8.3",
+          "label": "Feedback on facilities",
+          "hint": "Official NBA 2019 SAR subcriterion C8.3 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Feedback on facilities"
+        },
+        {
+          "code": "C8.4",
+          "label": "Career Guidance, Training, Placement",
+          "hint": "Official NBA 2019 SAR subcriterion C8.4 (20 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Career Guidance, Training, Placement"
+        },
+        {
+          "code": "C8.5",
+          "label": "Entrepreneurship Cell / Technology Business Incubator",
+          "hint": "Official NBA 2019 SAR subcriterion C8.5 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Entrepreneurship Cell / Technology Business Incubator"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C8_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C8.1",
+          "maxMarks": 10,
+          "title": "Mentoring system to help at individual level",
+          "description": "Official NBA 2019 SAR subcriterion C8.1 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C8.1 (10 marks): Mentoring system to help at individual level. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 8, subcriterion C8.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C8_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C8.2",
+          "maxMarks": 10,
+          "title": "Feedback analysis and reward / corrective measures taken, if any",
+          "description": "Official NBA 2019 SAR subcriterion C8.2 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C8.2 (10 marks): Feedback analysis and reward / corrective measures taken, if any. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 8, subcriterion C8.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C8_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C8.3",
+          "maxMarks": 5,
+          "title": "Feedback on facilities",
+          "description": "Official NBA 2019 SAR subcriterion C8.3 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C8.3 (5 marks): Feedback on facilities. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 8, subcriterion C8.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C8_4",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C8.4",
+          "maxMarks": 20,
+          "title": "Career Guidance, Training, Placement",
+          "description": "Official NBA 2019 SAR subcriterion C8.4 (20 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C8.4 (20 marks): Career Guidance, Training, Placement. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 8, subcriterion C8.4; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C8_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C8.5",
+          "maxMarks": 5,
+          "title": "Entrepreneurship Cell / Technology Business Incubator",
+          "description": "Official NBA 2019 SAR subcriterion C8.5 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C8.5 (5 marks): Entrepreneurship Cell / Technology Business Incubator. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 8, subcriterion C8.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    },
+    {
+      "code": "C9",
+      "name": "Governance, Institutional Support and Financial Resources",
+      "shortName": "Governance & finance",
+      "maxMarks": 75,
+      "kind": "institution",
+      "description": "Organization and governance, transparency, budget allocation and utilization, department budget, library and internet, community contribution and alumni.",
+      "reference": "NBA Diploma Engineering Manual (November 2019), Section 3.4; SAR (January 2019), Criterion 9",
+      "subcriteria": [
+        {
+          "code": "C9.1.1",
+          "label": "State the Vision and Mission of the Institute",
+          "hint": "Official NBA 2019 SAR subcriterion C9.1.1 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "State the Vision and Mission of the Institute"
+        },
+        {
+          "code": "C9.1.2",
+          "label": "Governing body, administrative setup, rules, procedures, recruitment and promotional policies",
+          "hint": "Official NBA 2019 SAR subcriterion C9.1.2 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Governing body, administrative setup, rules, procedures, recruitment and promotional policies"
+        },
+        {
+          "code": "C9.1.3",
+          "label": "Decentralization in working and grievance redressal mechanism",
+          "hint": "Official NBA 2019 SAR subcriterion C9.1.3 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Decentralization in working and grievance redressal mechanism"
+        },
+        {
+          "code": "C9.1.4",
+          "label": "Delegation of financial powers",
+          "hint": "Official NBA 2019 SAR subcriterion C9.1.4 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Delegation of financial powers"
+        },
+        {
+          "code": "C9.1.5",
+          "label": "Transparency and availability of correct/unambiguous information in public domain",
+          "hint": "Official NBA 2019 SAR subcriterion C9.1.5 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Transparency and availability of correct/unambiguous information in public domain"
+        },
+        {
+          "code": "C9.2.1",
+          "label": "Adequacy of budget allocation",
+          "hint": "Official NBA 2019 SAR subcriterion C9.2.1 (4 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Adequacy of budget allocation"
+        },
+        {
+          "code": "C9.2.2",
+          "label": "Utilization of allocated funds",
+          "hint": "Official NBA 2019 SAR subcriterion C9.2.2 (4 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Utilization of allocated funds"
+        },
+        {
+          "code": "C9.2.3",
+          "label": "Availability of audited statements on the institute's website",
+          "hint": "Official NBA 2019 SAR subcriterion C9.2.3 (2 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Availability of audited statements on the institute's website"
+        },
+        {
+          "code": "C9.3.1",
+          "label": "Department specific budget: adequacy of budget allocation",
+          "hint": "Official NBA 2019 SAR subcriterion C9.3.1 (2 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Department specific budget: adequacy of budget allocation"
+        },
+        {
+          "code": "C9.3.2",
+          "label": "Department specific budget: utilization of allocated funds",
+          "hint": "Official NBA 2019 SAR subcriterion C9.3.2 (3 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Department specific budget: utilization of allocated funds"
+        },
+        {
+          "code": "C9.4.1",
+          "label": "Library: quality of learning resources (hard/soft)",
+          "hint": "Official NBA 2019 SAR subcriterion C9.4.1 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Library: quality of learning resources (hard/soft)"
+        },
+        {
+          "code": "C9.4.2",
+          "label": "Internet",
+          "hint": "Official NBA 2019 SAR subcriterion C9.4.2 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Internet"
+        },
+        {
+          "code": "C9.5",
+          "label": "Institutional contribution to Community Development / Go-green",
+          "hint": "Official NBA 2019 SAR subcriterion C9.5 (5 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Institutional contribution to Community Development / Go-green"
+        },
+        {
+          "code": "C9.6",
+          "label": "Alumni Performance and Connect",
+          "hint": "Official NBA 2019 SAR subcriterion C9.6 (10 marks).",
+          "requiredEvidence": true,
+          "evidenceType": "Alumni Performance and Connect"
+        }
+      ],
+      "rules": [
+        {
+          "id": "NBA2019-C9_1_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.1.1",
+          "maxMarks": 5,
+          "title": "State the Vision and Mission of the Institute",
+          "description": "Official NBA 2019 SAR subcriterion C9.1.1 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.1.1 (5 marks): State the Vision and Mission of the Institute. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.1.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_1_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.1.2",
+          "maxMarks": 5,
+          "title": "Governing body, administrative setup, rules, procedures, recruitment and promotional policies",
+          "description": "Official NBA 2019 SAR subcriterion C9.1.2 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.1.2 (5 marks): Governing body, administrative setup, rules, procedures, recruitment and promotional policies. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.1.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_1_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.1.3",
+          "maxMarks": 5,
+          "title": "Decentralization in working and grievance redressal mechanism",
+          "description": "Official NBA 2019 SAR subcriterion C9.1.3 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.1.3 (5 marks): Decentralization in working and grievance redressal mechanism. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.1.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_1_4",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.1.4",
+          "maxMarks": 5,
+          "title": "Delegation of financial powers",
+          "description": "Official NBA 2019 SAR subcriterion C9.1.4 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.1.4 (5 marks): Delegation of financial powers. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.1.4; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_1_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.1.5",
+          "maxMarks": 5,
+          "title": "Transparency and availability of correct/unambiguous information in public domain",
+          "description": "Official NBA 2019 SAR subcriterion C9.1.5 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.1.5 (5 marks): Transparency and availability of correct/unambiguous information in public domain. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.1.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_2_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.2.1",
+          "maxMarks": 4,
+          "title": "Adequacy of budget allocation",
+          "description": "Official NBA 2019 SAR subcriterion C9.2.1 (4 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.2.1 (4 marks): Adequacy of budget allocation. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.2.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_2_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.2.2",
+          "maxMarks": 4,
+          "title": "Utilization of allocated funds",
+          "description": "Official NBA 2019 SAR subcriterion C9.2.2 (4 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.2.2 (4 marks): Utilization of allocated funds. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.2.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_2_3",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.2.3",
+          "maxMarks": 2,
+          "title": "Availability of audited statements on the institute's website",
+          "description": "Official NBA 2019 SAR subcriterion C9.2.3 (2 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.2.3 (2 marks): Availability of audited statements on the institute's website. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.2.3; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_3_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.3.1",
+          "maxMarks": 2,
+          "title": "Department specific budget: adequacy of budget allocation",
+          "description": "Official NBA 2019 SAR subcriterion C9.3.1 (2 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.3.1 (2 marks): Department specific budget: adequacy of budget allocation. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.3.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_3_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.3.2",
+          "maxMarks": 3,
+          "title": "Department specific budget: utilization of allocated funds",
+          "description": "Official NBA 2019 SAR subcriterion C9.3.2 (3 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.3.2 (3 marks): Department specific budget: utilization of allocated funds. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.3.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_4_1",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.4.1",
+          "maxMarks": 10,
+          "title": "Library: quality of learning resources (hard/soft)",
+          "description": "Official NBA 2019 SAR subcriterion C9.4.1 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.4.1 (10 marks): Library: quality of learning resources (hard/soft). Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.4.1; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_4_2",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.4.2",
+          "maxMarks": 10,
+          "title": "Internet",
+          "description": "Official NBA 2019 SAR subcriterion C9.4.2 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.4.2 (10 marks): Internet. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.4.2; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_5",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.5",
+          "maxMarks": 5,
+          "title": "Institutional contribution to Community Development / Go-green",
+          "description": "Official NBA 2019 SAR subcriterion C9.5 (5 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.5 (5 marks): Institutional contribution to Community Development / Go-green. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.5; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        },
+        {
+          "id": "NBA2019-C9_6",
+          "type": "qualitative",
+          "scope": "subcriterion",
+          "target": "C9.6",
+          "maxMarks": 10,
+          "title": "Alumni Performance and Connect",
+          "description": "Official NBA 2019 SAR subcriterion C9.6 (10 marks).",
+          "qualitativePrompt": "Review verified evidence for NBA 2019 SAR subcriterion C9.6 (10 marks): Alumni Performance and Connect. Record a justified score from 0 to the maximum marks. This is an internal readiness estimate, not an NBA decision.",
+          "reviewers": [
+            "coordinator",
+            "admin"
+          ],
+          "sourceReference": "NBA Self Assessment Report (SAR) format for Diploma Engineering Programs, January 2019, Criterion 9, subcriterion C9.6; marks distribution: NBA Manual for Accreditation – Diploma Engineering Programs, November 2019, Section 3.4 — https://www.nbaind.org/files/diploma-sar-final-v1.pdf",
+          "validationStatus": "official_source_verified"
+        }
+      ]
+    }
+  ]
+}

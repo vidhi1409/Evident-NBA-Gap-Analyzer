@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from . import models
 from .models import now_iso
 from .security import hash_password
+from .services import set_setting
 
 SEED_FILE = Path(__file__).resolve().parent / "seed_data.json"
 DEMO_PASSWORD = "evident2026"
@@ -76,6 +77,7 @@ def seed_database(db: Session, force: bool = False) -> bool:
     if force:
         # Order respects foreign keys
         for model in (
+            models.AttainmentFinding, models.AttainmentMapping, models.AttainmentRecord, models.AttainmentDataset,
             models.Job, models.ErpRecord, models.ErpSyncLog, models.ErpImport, models.ErpConnection, models.BackupRecord,
             models.SupportMessage, models.SupportTicket, models.TaskComment, models.TaskEvidence, models.Task,
             models.Reminder, models.ScoreCalculation, models.ScoreInput, models.QualitativeAssessment,
@@ -222,6 +224,15 @@ def seed_database(db: Session, force: bool = False) -> bool:
     for key, value in DEFAULT_SETTINGS.items():
         db.add(models.Setting(key=key, value=value))
 
+    # Source-verified official NBA SAR (January 2026) framework version. Kept separate from
+    # the active demonstration framework until an administrator explicitly activates it.
+    from .official_framework import ensure_official_framework
+    from .official_framework_2019 import ensure_official_framework_2019
+    from .services.attainment import ensure_demo_attainment
+    ensure_official_framework(db)
+    ensure_official_framework_2019(db)
+    ensure_demo_attainment(db)
+
     db.commit()
     # Record the baseline calculation so score history starts with the approved demonstration state.
     try:
@@ -234,8 +245,28 @@ def seed_database(db: Session, force: bool = False) -> bool:
 
 
 def ensure_seed(db: Session) -> None:
+    """Initialize reference data. Demo records are created only when demo accounts are enabled."""
+    from .config import get_settings
     try:
-        seed_database(db, force=False)
+        if get_settings().demo_accounts:
+            seed_database(db, force=False)
+        else:
+            # Production / clean institutional start: reference frameworks only, no fictional users or records.
+            existing = db.query(models.User).count()
+            if existing == 0:
+                set_setting(db, "activeFrameworkId", "fw-nba-2019")
+                set_setting(db, "reminderScheduleMinutes", 60)
+                set_setting(db, "backupAutoEnabled", True)
+        from .official_framework import ensure_official_framework
+        from .official_framework_2019 import ensure_official_framework_2019
+        from .services.attainment import ensure_demo_attainment
+        if ensure_official_framework(db):
+            db.commit()
+        if ensure_official_framework_2019(db):
+            db.commit()
+        if get_settings().demo_accounts and ensure_demo_attainment(db):
+            db.commit()
+        db.commit()
     except Exception:
         db.rollback()
         raise

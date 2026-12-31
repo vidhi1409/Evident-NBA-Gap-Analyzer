@@ -172,6 +172,14 @@ export interface Snapshot {
   gapsResolved: number;
   note: string;
   state: 'complete' | 'current' | 'upcoming';
+  type?: string;
+  institutionId?: string;
+  programmeId?: string;
+  departmentId?: string | null;
+  frameworkId?: string;
+  cycleLabel?: string;
+  createdBy?: string;
+  createdAt?: string;
 }
 
 export interface Milestone {
@@ -261,6 +269,7 @@ export interface AppSettings {
   backupIntervalHours?: number;
   backupAutoEnabled?: boolean;
   activeFrameworkId?: string;
+  institutionName?: string;
   language?: string;
 }
 

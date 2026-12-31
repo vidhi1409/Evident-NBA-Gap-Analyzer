@@ -43,59 +43,56 @@ import { useStore } from '../lib/store';
 import { cn, fmtDateTime } from '../lib/utils';
 import type { CriterionId, EvidenceDoc } from '../types';
 
-const ALTERNATIVES: Record<CriterionId, CriterionId[]> = {
-  C1: ['C2', 'C7'],
-  C2: ['C7', 'C3'],
-  C3: ['C7', 'C2'],
-  C4: ['C3', 'C8'],
-  C5: ['C1', 'C7'],
-  C6: ['C2', 'C7'],
-  C7: ['C2', 'C3'],
-  C8: ['C7', 'C4'],
-  C9: ['C1', 'C7'],
-};
-
 function subItemsFor(criterionId: CriterionId) {
   return CRITERION_MAP[criterionId].checklist.map((item) => ({ value: `${item.id} · ${item.label}`, label: `${item.id} · ${item.label}` }));
 }
 
-function previewPanes(doc: EvidenceDoc) {
-  const second =
-    doc.criterionId === 'C3'
-      ? `SUPPORTING EXTRACT · WORKSHEET “CO_Attainment”
+interface EvidenceDetail extends EvidenceDoc {
+  extractedText?: string;
+  extractedTextLength?: number;
+}
 
-Course: Data Structures & Algorithms (22317)
-CO2 question-wise aggregation
-Q1  08 / 12     Q2  06 / 10     Q3  09 / 12     Q4  07 / 10
-Internal weighted component   30%
-End-semester weighted component   70%
-Approved-method result   68%   (reviewer recalculation)
-
-Reported value in summary cell D14: 82%
-Method note in cell F14: “Best of two attempts”
-Difference: +14 percentage points
-
-The approved method recorded in the course file is a weighted average of internal and end-semester marks. The best-of-two method is not the configured method for this program.`
-      : `SUPPORTING EXTRACT · ${doc.fileType === 'xlsx' ? 'WORKSHEET' : 'PAGE'} 2
-
-Section heading: ${doc.subItem}
-Reference: ${CRITERION_MAP[doc.criterionId].name}
-Academic year: 2025–26
-Department: ${doc.departmentId === 'INST' ? 'Institution-wide' : doc.departmentId}
-
-This synthetic supporting extract contains the table structure and section headings that the demonstration parser would associate with the suggested sub-item. It is provided to show how a reviewer inspects source context beside a classification. No real OCR or language-model extraction was performed.`;
-  const third = `EXTRACTION & CLASSIFICATION NOTE
-
-File: ${doc.fileName}
-Detected structure: ${doc.pages} page(s) · ${doc.fileType === 'xlsx' ? '3 worksheets' : doc.fileType === 'image' ? 'scanned image' : 'headings and tables'}
-Extraction mode: ${doc.extractionNote ?? (doc.isDemoSeed ? 'Seed demonstration record — no file was processed' : 'Pending extraction')}
-Suggested sub-item: ${doc.subItem}
-Rule-based match score: ${doc.confidence}% (keyword baseline; not a calibrated model probability)
-Policy: Automatic suggestions never count as verified evidence until a coordinator acts.`;
+function previewPanes(doc: EvidenceDoc, extractedText: string | null, meta: Record<string, unknown>) {
+  const cls = (doc.classification ?? {}) as Record<string, unknown>;
+  const stored = (extractedText ?? '').trim();
+  const firstText = stored || (doc.excerpt ?? '').trim()
+    || (doc.isDemoSeed
+      ? 'This demonstration seed record has no stored extracted text. Upload a real document to inspect its extracted content.'
+      : 'No extracted text is stored for this record yet. Check the processing status or reprocess the document.');
+  const ocr = (meta.ocr ?? {}) as Record<string, unknown>;
+  const terms = Array.isArray(cls.supporting_terms) ? (cls.supporting_terms as string[]) : [];
+  const qualityIssues = doc.qualityIssues ?? [];
+  const explanation = [
+    `Method: ${String(cls.method ?? doc.confidenceKind ?? 'not recorded')}`,
+    `Suggested criterion: ${String(cls.criterion_id ?? doc.criterionId)} · ${String(cls.criterion_name ?? CRITERION_MAP[doc.criterionId].name)}`,
+    `Suggested sub-item: ${String(cls.sub_item ?? doc.subItem)}`,
+    `Score: ${doc.confidence}% (${String(cls.probability_kind ?? doc.confidenceKind ?? 'keyword match score')})`,
+    `Human review required: ${cls.human_review_required === false ? 'No' : 'Yes'}`,
+    `Model trained: ${cls.model_trained ? 'Yes (local TF-IDF + logistic regression)' : 'No (keyword baseline fallback)'}`,
+    `Supporting terms: ${terms.length ? terms.join(', ') : 'none recorded'}`,
+    '',
+    'Rationale stored by the backend:',
+    String(cls.rationale ?? 'No classification rationale is stored for this record.'),
+  ].join('\n');
+  const storageNote = [
+    `File: ${doc.fileName}`,
+    `Pages: ${doc.pages} · Type: ${doc.fileType}`,
+    `Stored file available: ${doc.hasFile ? 'yes' : 'no (seed record or no uploaded file)'}`,
+    `Extraction note: ${doc.extractionNote || 'No extraction note recorded.'}`,
+    `OCR used: ${String(meta.ocr_used ?? (ocr.pages_ocr ?? 'not recorded'))}`,
+    `OCR confidence: ${ocr.ocr_confidence != null ? `${String(ocr.ocr_confidence)}%` : 'not available'}`,
+    `Extracted text length: ${stored ? stored.length : 0} characters`,
+    `Quality status: ${doc.qualityStatus ?? 'not recorded'}`,
+    ...(qualityIssues.length
+      ? qualityIssues.map((i) => `Quality finding [${i.severity}] ${i.code ?? ''}: ${i.message}`)
+      : ['Quality findings: none recorded']),
+    '',
+    'Policy: automatic suggestions never count as verified evidence until a coordinator acts.',
+  ].join('\n');
   return [
-    { label: doc.fileType === 'xlsx' ? 'Summary sheet' : 'Extracted text', text: doc.excerpt, highlight: true },
-    { label: doc.fileType === 'xlsx' ? 'CO_Attainment worksheet' : 'Supporting page', text: second, highlight: false },
-    { label: 'Extraction note', text: third, highlight: false },
+    { label: 'Extracted text', text: firstText, highlight: true },
+    { label: 'Classification explanation', text: explanation, highlight: false },
+    { label: 'Extraction & quality note', text: storageNote, highlight: false },
   ];
 }
 
@@ -183,6 +180,16 @@ export default function Classification() {
 
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('doc'));
   const selected = pending.find((d) => d.id === selectedId) ?? null;
+  const [detailText, setDetailText] = useState<{ id: string; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!selected) return;
+    let cancelled = false;
+    void api<EvidenceDetail>(`/api/evidence/${selected.id}`)
+      .then((d) => { if (!cancelled) setDetailText({ id: selected.id, text: d.extractedText ?? '' }); })
+      .catch(() => { if (!cancelled) setDetailText({ id: selected.id, text: '' }); });
+    return () => { cancelled = true; };
+  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const fromUrl = searchParams.get('doc');
@@ -226,7 +233,7 @@ export default function Classification() {
     setSearchParams(next, { replace: true });
   }
 
-  const panes = selected ? previewPanes(selected) : [];
+  const panes = selected ? previewPanes(selected, detailText?.id === selected.id ? detailText.text : null, selected.extractedMeta ?? {}) : [];
   const low = selected ? selected.confidence < threshold : false;
   const cls = (selected?.classification ?? {}) as Record<string, unknown>;
   const clsModel = Boolean(cls.model_trained);
@@ -237,9 +244,10 @@ export default function Classification() {
   const supportingTerms = (Array.isArray(cls.supporting_terms) ? cls.supporting_terms : []) as string[];
   const clsUncertain = Boolean(cls.uncertain);
   const changed = selected ? choice.criterionId !== selected.criterionId || choice.subItem !== selected.subItem : false;
-  const alternatives = selected
-    ? ALTERNATIVES[selected.criterionId].map((id, i) => ({ id, similarity: Math.max(28, selected.confidence - (i + 1) * 13 - (i === 0 && selected.confidence > 85 ? 4 : 0)) }))
-    : [];
+  const alternatives = ranked
+    .slice(1, 3)
+    .filter((r) => r.criterion_id && r.criterion_id in CRITERION_MAP)
+    .map((r) => ({ id: r.criterion_id as CriterionId, similarity: r.score ?? Math.round((r.model_probability ?? 0) * 1000) / 10 }));
 
   function accept() {
     if (!selected || low) return;
@@ -295,7 +303,7 @@ export default function Classification() {
       <PageHead
         eyebrow="Evidence management"
         title="Classification review"
-        description="Compare the extracted document context with the rule-based criterion suggestion. Nothing counts as verified until you decide."
+        description="Compare the stored extracted content with the classification suggestion and its explanation. Nothing counts as verified until you decide."
         actions={<Badge tone="gold" dot className="bg-ivory/80">Human decision required</Badge>}
       />
 
@@ -349,7 +357,7 @@ export default function Classification() {
               <Badge tone="olive">{modelInfo.approvedFeedbackCount ?? 0} approved</Badge>
               <Badge tone={modelInfo.pendingFeedbackCount ? 'gold' : 'neutral'}>{modelInfo.pendingFeedbackCount ?? 0} pending</Badge>
               <label className="flex items-center gap-1 text-[10.5px] text-muted">Min samples
-                <input type="number" min={1} max={50} className="input h-7 w-16 text-[11px]" value={miniSamples} onChange={(e) => setMiniSamples(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
+                <input type="text" inputMode="numeric" className="input h-7 w-16 text-[11px]" value={miniSamples} onChange={(e) => setMiniSamples(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
               </label>
               <Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => setRetrainOpen(true)} disabled={governBusy === 'retrain' || (modelInfo.approvedFeedbackCount ?? 0) < miniSamples}>
                 {governBusy === 'retrain' ? 'Retraining…' : 'Retrain from approved feedback'}
@@ -387,8 +395,8 @@ export default function Classification() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: 'Awaiting review', value: pending.length, sub: 'All departments', icon: Clock, cls: 'bg-[#F6EEDD] border-gold-light text-[#6d5324]' },
-          { label: 'Below similarity threshold', value: pending.filter((d) => d.confidence < threshold).length, sub: `Under ${threshold}% · manual queue`, icon: AlertTriangle, cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' },
-          { label: 'Average similarity', value: `${avgSimilarity}%`, sub: 'Demonstration score, not calibrated', icon: ScanSearch, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
+          { label: 'Below confidence threshold', value: pending.filter((d) => d.confidence < threshold).length, sub: `Under ${threshold}% · manual queue`, icon: AlertTriangle, cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' },
+          { label: 'Average score', value: `${avgSimilarity}%`, sub: 'Uncalibrated model score or keyword match', icon: ScanSearch, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
           { label: 'Linked corrections', value: pending.filter((d) => d.supportsGapId).length, sub: 'Replacement evidence for open gaps', icon: Link2, cls: 'bg-ivory border-stone/70 text-charcoal' },
         ].map((s) => (
           <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
@@ -407,7 +415,7 @@ export default function Classification() {
           <EmptyState
             icon={CheckCircle2}
             title="Review queue is clear"
-            description="Every uploaded record has a human decision. New uploads and corrections will appear here after processing, and low-similarity items always stay in the manual queue."
+            description="Every uploaded record has a human decision. New uploads and corrections will appear here after processing, and low-confidence items always stay in the manual queue."
             action={<Btn variant="primary" icon={ArrowRight} onClick={() => navigate('/queue')}>Open processing queue</Btn>}
           />
         </div>
@@ -418,7 +426,7 @@ export default function Classification() {
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
                 <p className="eyebrow">Review queue</p>
-                <p className="mt-0.5 text-[11.5px] text-muted">Low-similarity items are listed first. Select a record to review it in the split workspace.</p>
+                <p className="mt-0.5 text-[11.5px] text-muted">Low-confidence items are listed first. Select a record to review its stored content in the split workspace.</p>
               </div>
               <span className="text-[11px] text-muted">{pending.length} pending · {pending.filter((d) => d.reviewFlag === 'escalated').length} escalated · {pending.filter((d) => d.reviewFlag === 'info_requested').length} awaiting info</span>
             </div>
@@ -445,7 +453,7 @@ export default function Classification() {
                       </span>
                       <span className="mt-1.5 flex flex-wrap items-center gap-1">
                         <span className="chip chip-olive px-1.5 py-0.5 text-[9.5px]">{d.criterionId}</span>
-                        <span className={cn('chip px-1.5 py-0.5 text-[9.5px]', isLow ? 'bg-burgundy/10 text-burgundy' : 'bg-linen text-charcoal/70')}>{d.confidence}% similarity</span>
+                        <span className={cn('chip px-1.5 py-0.5 text-[9.5px]', isLow ? 'bg-burgundy/10 text-burgundy' : 'bg-linen text-charcoal/70')}>{d.confidence}% score</span>
                         {d.reviewFlag === 'escalated' && <span className="chip bg-terracotta/15 px-1.5 py-0.5 text-[9.5px] text-[#8a452f]">Escalated</span>}
                         {d.reviewFlag === 'info_requested' && <span className="chip bg-gold-light/60 px-1.5 py-0.5 text-[9.5px] text-[#6d5324]">Info requested</span>}
                       </span>
@@ -495,17 +503,14 @@ export default function Classification() {
                 <div className="p-4 sm:p-5">
                   <div className="paper-grain relative overflow-hidden rounded-[16px] border border-stone/70 bg-ivory shadow-[0_18px_40px_-28px_rgba(48,56,44,0.45)]">
                     <div className="flex items-center justify-between border-b border-stone/60 bg-linen/50 px-4 py-2.5">
-                      <span className="font-display text-[9px] font-bold uppercase tracking-[0.16em] text-muted">Demo Polytechnic · {pane === 0 ? 'Extracted text' : pane === 1 ? 'Supporting page' : 'Parser note'}</span>
+                      <span className="font-display text-[9px] font-bold uppercase tracking-[0.16em] text-muted">{state.settings.institutionName?.trim() || 'Institution'} · {panes[pane].label}</span>
                       <span className="font-display text-[9.5px] font-bold text-muted">{pane + 1} / {panes.length}</span>
                     </div>
                     <div className="max-h-[500px] overflow-y-auto px-4 py-4 sm:px-5">
                       <pre className="whitespace-pre-wrap break-words font-sans text-[12px] leading-[1.85] text-charcoal/90">
                         {panes[pane].text.split('\n').map((line, i) => {
-                          const pattern =
-                            selected.flagged === 'low_confidence'
-                              ? /verbal|not attached|no written|not recorded|no structured/i
-                              : /CO2|82%|68%|best.of.two|recalculated|difference|not the configured/i;
-                          const hot = panes[pane].highlight && pattern.test(line);
+                          const lowerLine = line.toLowerCase();
+                          const hot = panes[pane].highlight && supportingTerms.some((term) => term && lowerLine.includes(term.toLowerCase()));
                           return (
                             <span key={i} className={cn('block', hot && 'my-0.5 -mx-2 rounded-r-md border-l-[3px] border-gold bg-gold-light/45 px-2 py-0.5 font-medium text-charcoal')}>
                               {line || '\u00A0'}
@@ -517,8 +522,8 @@ export default function Classification() {
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10.5px] text-muted">
-                    <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-[2px] border-l-[3px] border-gold bg-gold-light/70" aria-hidden="true" /> Highlighted supporting excerpt</span>
-                    <span className="inline-flex items-center gap-1.5"><Info size={12} aria-hidden="true" /> Text is synthetic. The original file is not rendered.</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-[2px] border-l-[3px] border-gold bg-gold-light/70" aria-hidden="true" /> Lines containing stored supporting terms</span>
+                    <span className="inline-flex items-center gap-1.5"><Info size={12} aria-hidden="true" /> Extracted text is shown as stored. The original file is not rendered here.</span>
                   </div>
 
                   {selected.supportsGapId && (
@@ -547,8 +552,8 @@ export default function Classification() {
 
                 <div className="space-y-4 p-4 sm:p-5">
                   {low && (
-                    <Callout tone="warning" title="Low similarity — manual classification required">
-                      The demonstration similarity is {selected.confidence}%, below the {threshold}% threshold. This item cannot be accepted as suggested. Choose the criterion and sub-item manually, or request more information from the department.
+                    <Callout tone="warning" title="Low confidence — manual classification required">
+                      The stored classification score is {selected.confidence}%, below the {threshold}% threshold. This item cannot be accepted as suggested. Choose the criterion and sub-item manually, or request more information from the department.
                     </Callout>
                   )}
                   {selected.reviewFlag === 'info_requested' && (
@@ -635,7 +640,7 @@ export default function Classification() {
                   )}
 
                   {/* Alternatives */}
-                  <div>
+                  {alternatives.length > 0 && <div>
                     <p className="field-label">Alternative suggestions</p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {alternatives.map((alt) => (
@@ -656,8 +661,8 @@ export default function Classification() {
                         </button>
                       ))}
                     </div>
-                    <p className="field-hint">Similarity values are illustrative demonstration scores for the next-best checklist matches.</p>
-                  </div>
+                    <p className="field-hint">Scores come from the stored ranked model candidates; they are uncalibrated probabilities, not confidence guarantees.</p>
+                  </div>}
 
                   {/* Decision fields */}
                   <div className="rounded-[16px] border border-stone/70 bg-cream/35 p-3.5">
@@ -701,7 +706,7 @@ export default function Classification() {
 
                   {/* Actions */}
                   <div className="space-y-2">
-                    <Tooltip text={low ? `Similarity is below ${threshold}%. Choose a criterion manually or request more information.` : 'Accept the suggestion and mark this record as verified evidence.'}>
+                    <Tooltip text={low ? `Classification score is below ${threshold}%. Choose a criterion manually or request more information.` : 'Accept the suggestion and mark this record as verified evidence.'}>
                       <Btn variant="primary" className="w-full" icon={Check} disabled={low} onClick={accept}>
                         Accept suggestion &amp; verify
                       </Btn>

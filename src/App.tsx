@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bell, Home, ShieldCheck } from 'lucide-react';
 import Shell from './components/Shell';
@@ -7,37 +7,37 @@ import { useStore } from './lib/store';
 import { roleLabel } from './lib/utils';
 import type { Role } from './types';
 
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Departments from './pages/Departments';
-import Notifications from './pages/Notifications';
-import EvidenceLibrary from './pages/EvidenceLibrary';
-import Upload from './pages/Upload';
-import Queue from './pages/Queue';
-import Classification from './pages/Classification';
-import Conflicts from './pages/Conflicts';
-import Gaps from './pages/Gaps';
-import Criteria from './pages/Criteria';
-import Attainment from './pages/Attainment';
-import Recommendations from './pages/Recommendations';
-import Simulator from './pages/Simulator';
-import Progress from './pages/Progress';
-import Milestones from './pages/Milestones';
-import Reports from './pages/Reports';
-import SAR from './pages/SAR';
-import MockVisit from './pages/MockVisit';
-import AdminUsers from './pages/AdminUsers';
-import AdminDepartments from './pages/AdminDepartments';
-import Audit from './pages/Audit';
-import Framework from './pages/Framework';
-import Settings from './pages/Settings';
-import DesignSystem from './pages/DesignSystem';
-import Tasks from './pages/Tasks';
-import Reminders from './pages/Reminders';
-import Help from './pages/Help';
-import Backup from './pages/Backup';
-import Erp from './pages/Erp';
-import Scoring from './pages/Scoring';
+const Login = lazy(() => import('./pages/Login'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Departments = lazy(() => import('./pages/Departments'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const EvidenceLibrary = lazy(() => import('./pages/EvidenceLibrary'));
+const Upload = lazy(() => import('./pages/Upload'));
+const Queue = lazy(() => import('./pages/Queue'));
+const Classification = lazy(() => import('./pages/Classification'));
+const Conflicts = lazy(() => import('./pages/Conflicts'));
+const Gaps = lazy(() => import('./pages/Gaps'));
+const Criteria = lazy(() => import('./pages/Criteria'));
+const Attainment = lazy(() => import('./pages/Attainment'));
+const Recommendations = lazy(() => import('./pages/Recommendations'));
+const Simulator = lazy(() => import('./pages/Simulator'));
+const Progress = lazy(() => import('./pages/Progress'));
+const Milestones = lazy(() => import('./pages/Milestones'));
+const Reports = lazy(() => import('./pages/Reports'));
+const SAR = lazy(() => import('./pages/SAR'));
+const MockVisit = lazy(() => import('./pages/MockVisit'));
+const AdminUsers = lazy(() => import('./pages/AdminUsers'));
+const AdminDepartments = lazy(() => import('./pages/AdminDepartments'));
+const Audit = lazy(() => import('./pages/Audit'));
+const Framework = lazy(() => import('./pages/Framework'));
+const Settings = lazy(() => import('./pages/Settings'));
+const DesignSystem = lazy(() => import('./pages/DesignSystem'));
+const Tasks = lazy(() => import('./pages/Tasks'));
+const Reminders = lazy(() => import('./pages/Reminders'));
+const Help = lazy(() => import('./pages/Help'));
+const Backup = lazy(() => import('./pages/Backup'));
+const Erp = lazy(() => import('./pages/Erp'));
+const Scoring = lazy(() => import('./pages/Scoring'));
 
 const ALL: Role[] = ['coordinator', 'hod', 'admin', 'faculty'];
 const COORD: Role[] = ['coordinator'];
@@ -64,6 +64,17 @@ const ACCESS_COPY: Record<string, string> = {
 
 function loginRedirect(location: { pathname: string; search: string }) {
   return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+}
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="h-7 w-7 animate-spin-slow rounded-full border-2 border-olive-200 border-t-olive-600" aria-hidden="true" />
+        <p className="font-display text-[12.5px] font-bold text-charcoal">Loading workspace…</p>
+      </div>
+    </div>
+  );
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -121,7 +132,7 @@ function Forbidden({ roles, path }: { roles: Role[]; path: string }) {
           <Badge tone="olive">{roleLabel(user.role)}</Badge>
         </div>
         <p className="mt-3 border-t border-stone/55 pt-2.5 text-[11px] leading-relaxed text-muted">
-          Permitted for this page: <span className="font-semibold text-charcoal">{allowedRoles}</span>. To test another role, sign out and use a demonstration account from the login screen.
+          Permitted for this page: <span className="font-semibold text-charcoal">{allowedRoles}</span>. To use another role, sign out and sign in with an account for that role.
         </p>
       </div>
 
@@ -130,7 +141,7 @@ function Forbidden({ roles, path }: { roles: Role[]; path: string }) {
         <Btn variant="secondary" icon={Bell} onClick={() => navigate('/notifications')}>Open notifications</Btn>
         <Btn variant="ghost" icon={ArrowLeft} onClick={() => { logout(); navigate('/login', { replace: true }); }}>Sign out</Btn>
       </div>
-      <p className="mt-5 text-[10.5px] leading-relaxed text-muted">Access is enforced by workspace route guards and store-level role checks. These demonstration guards are not a substitute for server-side authorisation in production.</p>
+      <p className="mt-5 text-[10.5px] leading-relaxed text-muted">Access is enforced by workspace route guards and server-side role checks on every API request.</p>
     </div>
   );
 }
@@ -142,7 +153,7 @@ function NotFound() {
       <p className="font-serif-display text-[64px] leading-none text-olive-200">404</p>
       <Badge tone="neutral" className="mt-4">Page not found</Badge>
       <h1 className="mt-3 font-display text-[24px] font-extrabold tracking-[-0.03em] text-charcoal sm:text-[28px]">This page is not in the workspace</h1>
-      <p className="mt-2 max-w-md text-[13px] leading-relaxed text-muted">The link may be outdated, or the page belongs to a different demonstration flow. Use the navigation to return to a valid workspace.</p>
+      <p className="mt-2 max-w-md text-[13px] leading-relaxed text-muted">The link may be outdated, or the page moved. Use the navigation to return to a valid workspace.</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <Btn variant="primary" icon={Home} onClick={() => navigate('/')}>Back to overview</Btn>
         <Btn variant="secondary" icon={Bell} onClick={() => navigate('/notifications')}>Open notifications</Btn>
@@ -153,47 +164,49 @@ function NotFound() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route
-        element={
-          <RequireAuth>
-            <Shell />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<Allow roles={ALL}><Dashboard /></Allow>} />
-        <Route path="departments" element={<Allow roles={ALL}><Departments /></Allow>} />
-        <Route path="notifications" element={<Allow roles={ALL}><Notifications /></Allow>} />
-        <Route path="tasks" element={<Allow roles={ALL}><Tasks /></Allow>} />
-        <Route path="reminders" element={<Allow roles={ALL}><Reminders /></Allow>} />
-        <Route path="help" element={<Allow roles={ALL}><Help /></Allow>} />
-        <Route path="evidence" element={<Allow roles={ALL}><EvidenceLibrary /></Allow>} />
-        <Route path="upload" element={<Allow roles={COORD_HOD}><Upload /></Allow>} />
-        <Route path="queue" element={<Allow roles={COORD_HOD}><Queue /></Allow>} />
-        <Route path="classification" element={<Allow roles={COORD}><Classification /></Allow>} />
-        <Route path="conflicts" element={<Allow roles={COORD}><Conflicts /></Allow>} />
-        <Route path="gaps" element={<Allow roles={ALL}><Gaps /></Allow>} />
-        <Route path="criteria" element={<Allow roles={ALL}><Criteria /></Allow>} />
-        <Route path="attainment" element={<Allow roles={ALL}><Attainment /></Allow>} />
-        <Route path="recommendations" element={<Allow roles={ALL}><Recommendations /></Allow>} />
-        <Route path="simulator" element={<Allow roles={COORD}><Simulator /></Allow>} />
-        <Route path="scoring" element={<Allow roles={ALL}><Scoring /></Allow>} />
-        <Route path="progress" element={<Allow roles={ALL}><Progress /></Allow>} />
-        <Route path="progress/milestones" element={<Allow roles={ALL}><Milestones /></Allow>} />
-        <Route path="reports" element={<Allow roles={COORD_ADMIN}><Reports /></Allow>} />
-        <Route path="sar" element={<Allow roles={COORD}><SAR /></Allow>} />
-        <Route path="mock-visit" element={<Allow roles={COORD}><MockVisit /></Allow>} />
-        <Route path="admin/users" element={<Allow roles={ADMIN}><AdminUsers /></Allow>} />
-        <Route path="admin/departments" element={<Allow roles={ADMIN}><AdminDepartments /></Allow>} />
-        <Route path="audit" element={<Allow roles={COORD_ADMIN}><Audit /></Allow>} />
-        <Route path="admin/framework" element={<Allow roles={ADMIN}><Framework /></Allow>} />
-        <Route path="admin/backup" element={<Allow roles={ADMIN}><Backup /></Allow>} />
-        <Route path="admin/erp" element={<Allow roles={ADMIN}><Erp /></Allow>} />
-        <Route path="settings" element={<Allow roles={ALL}><Settings /></Allow>} />
-        <Route path="design-system" element={<Allow roles={ALL}><DesignSystem /></Allow>} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route
+          element={
+            <RequireAuth>
+              <Shell />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<Allow roles={ALL}><Dashboard /></Allow>} />
+          <Route path="departments" element={<Allow roles={ALL}><Departments /></Allow>} />
+          <Route path="notifications" element={<Allow roles={ALL}><Notifications /></Allow>} />
+          <Route path="tasks" element={<Allow roles={ALL}><Tasks /></Allow>} />
+          <Route path="reminders" element={<Allow roles={ALL}><Reminders /></Allow>} />
+          <Route path="help" element={<Allow roles={ALL}><Help /></Allow>} />
+          <Route path="evidence" element={<Allow roles={ALL}><EvidenceLibrary /></Allow>} />
+          <Route path="upload" element={<Allow roles={COORD_HOD}><Upload /></Allow>} />
+          <Route path="queue" element={<Allow roles={COORD_HOD}><Queue /></Allow>} />
+          <Route path="classification" element={<Allow roles={COORD}><Classification /></Allow>} />
+          <Route path="conflicts" element={<Allow roles={COORD}><Conflicts /></Allow>} />
+          <Route path="gaps" element={<Allow roles={ALL}><Gaps /></Allow>} />
+          <Route path="criteria" element={<Allow roles={ALL}><Criteria /></Allow>} />
+          <Route path="attainment" element={<Allow roles={ALL}><Attainment /></Allow>} />
+          <Route path="recommendations" element={<Allow roles={ALL}><Recommendations /></Allow>} />
+          <Route path="simulator" element={<Allow roles={COORD}><Simulator /></Allow>} />
+          <Route path="scoring" element={<Allow roles={ALL}><Scoring /></Allow>} />
+          <Route path="progress" element={<Allow roles={ALL}><Progress /></Allow>} />
+          <Route path="progress/milestones" element={<Allow roles={ALL}><Milestones /></Allow>} />
+          <Route path="reports" element={<Allow roles={COORD_ADMIN}><Reports /></Allow>} />
+          <Route path="sar" element={<Allow roles={COORD}><SAR /></Allow>} />
+          <Route path="mock-visit" element={<Allow roles={COORD}><MockVisit /></Allow>} />
+          <Route path="admin/users" element={<Allow roles={ADMIN}><AdminUsers /></Allow>} />
+          <Route path="admin/departments" element={<Allow roles={ADMIN}><AdminDepartments /></Allow>} />
+          <Route path="audit" element={<Allow roles={COORD_ADMIN}><Audit /></Allow>} />
+          <Route path="admin/framework" element={<Allow roles={ADMIN}><Framework /></Allow>} />
+          <Route path="admin/backup" element={<Allow roles={ADMIN}><Backup /></Allow>} />
+          <Route path="admin/erp" element={<Allow roles={ADMIN}><Erp /></Allow>} />
+          <Route path="settings" element={<Allow roles={ALL}><Settings /></Allow>} />
+          <Route path="design-system" element={<Allow roles={ALL}><DesignSystem /></Allow>} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }

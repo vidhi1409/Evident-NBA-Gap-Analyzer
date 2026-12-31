@@ -9,9 +9,34 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .database import Base, SessionLocal, engine
-from .routers import core, evidence, frameworks, operations
+from .database import SessionLocal, engine
+from .routers import advisories, attainment, core, evidence, frameworks, insights, operations, progress
 from .seed import ensure_seed
+from .startup import get_schema_revision, prepare_database
+
+MIN_JWT_SECRET_LENGTH = 32
+
+
+def validate_production_settings(settings) -> None:
+    """Reject unsafe production configuration before the app starts serving requests."""
+    if settings.environment != "production":
+        return
+    secret = (settings.jwt_secret or "").strip()
+    if not secret or secret.startswith("dev-only-secret") or len(secret) < MIN_JWT_SECRET_LENGTH:
+        raise RuntimeError(
+            f"EVIDENT_JWT_SECRET must be a strong secret of at least {MIN_JWT_SECRET_LENGTH} characters in production. "
+            "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+        )
+    if len(set(secret)) < 8:
+        raise RuntimeError("EVIDENT_JWT_SECRET is too repetitive. Use a randomly generated secret.")
+    if settings.demo_accounts:
+        raise RuntimeError("EVIDENT_DEMO_ACCOUNTS must be false in production.")
+    if not getattr(settings, "malware_scan_enabled", False):
+        raise RuntimeError(
+            "EVIDENT_MALWARE_SCAN_ENABLED must be true in production. Configure ClamAV (EVIDENT_CLAMAV_HOST, "
+            "EVIDENT_CLAMAV_PORT) so uploads are scanned before storage."
+        )
+
 
 _stop = threading.Event()
 
@@ -77,9 +102,12 @@ def _scheduler_loop() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    validate_production_settings(settings)
     settings.storage_path.mkdir(parents=True, exist_ok=True)
     settings.backup_path.mkdir(parents=True, exist_ok=True)
-    Base.metadata.create_all(bind=engine)
+    # Connectivity check, pending Alembic migrations and schema verification run automatically.
+    # This prevents schema mismatch errors after an update; existing records are preserved.
+    prepare_database(engine)
     db = SessionLocal()
     try:
         ensure_seed(db)
@@ -121,20 +149,27 @@ app.add_middleware(
 
 app.include_router(core.router)
 app.include_router(evidence.router)
+app.include_router(insights.router)
 app.include_router(frameworks.router)
 app.include_router(operations.router)
+app.include_router(attainment.router)
+app.include_router(advisories.router)
+app.include_router(progress.router)
 
 
 @app.get("/api/health", tags=["system"])
 def health():
     settings = get_settings()
     from .services.documents import ocr_available_info, tesseract_available
+    from .services.malware import scanner_status
     info = ocr_available_info()
     return {
         "status": "ok", "app": settings.app_name, "environment": settings.environment,
         "database": "sqlite" if settings.is_sqlite else "postgresql",
         "ocrAvailable": tesseract_available(),
         "ocr": info,
+        "schemaRevision": get_schema_revision(engine),
+        "malwareScan": scanner_status(),
         "demoDate": settings.demo_date,
     }
 

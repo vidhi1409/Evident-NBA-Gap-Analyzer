@@ -341,14 +341,14 @@ export default function Framework() {
         description="Manage versioned NBA framework configurations: clone into a draft, edit criteria and sub-criteria, attach the official document, preview impact, approve, publish, activate per cycle and archive."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Badge tone="gold" className="bg-ivory/80">Demo configuration · official NBA framework not supplied</Badge>
+            <Badge tone="gold" className="bg-ivory/80">Official NBA 2026 framework included · demo framework active by default</Badge>
             {canManage && <Btn variant="primary" size="sm" icon={Plus} onClick={() => { setCreateError(''); setCreateForm({ label: '', sarVersion: 'SAR 2.4', effectiveCycle: '2026-27', sourceReference: '', publicationInfo: '', notes: '', isDemoConfiguration: true, cloneFromId: list?.activeFrameworkId ?? '' }); setCreateOpen(true); }}>New draft version</Btn>}
           </div>
         }
       />
 
       <Callout tone="warning" title="No historical assessment is overwritten">
-        The official NBA framework and SAR rules have not been supplied, so the default framework is a transparent demonstration configuration and is labelled provisional everywhere. Draft changes never alter existing cycles or history. A published version becomes active for a cycle only when an administrator explicitly activates it. Previous score calculations are kept unchanged in history.
+        The official NBA Diploma Engineering SAR (January 2026, GAPC V4.0) is included as a separate published framework version built from the official source document. The default framework is still a demonstration configuration and stays active until an administrator explicitly activates another published version. Evident never issues an official accreditation decision. Draft changes never alter existing cycles or history, and previous score calculations are kept unchanged in history.
       </Callout>
 
       {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
@@ -438,7 +438,7 @@ export default function Framework() {
                       ['Effective date', selected.effectiveDate || '—'],
                       ['Created', `${fmtDateTime(selected.createdAt)} by ${selected.createdBy}`],
                       ['Approved', selected.approvedBy && selected.approvedAt ? `${fmtDateTime(selected.approvedAt)} by ${selected.approvedBy}` : 'Not approved'],
-                      ['Configuration type', selected.isDemoConfiguration ? 'Demonstration / provisional (official NBA framework not supplied)' : 'Configuration with declared source (not independently validated)'],
+                      ['Configuration type', selected.isDemoConfiguration ? 'Demonstration / provisional (not the official framework)' : 'Configuration with declared source (not independently validated)'],
                       ['Validation status', selected.validation ? `${selected.validation.label}${selected.validation.official ? '' : ' · provisional'}` : 'Provisional'],
                       ['Typed scoring rules', `${selected.rulesCount ?? selected.criteria.reduce((a, c) => a + (c.rules?.length ?? 0), 0)} rule(s)`],
                       ['Source reference', selected.sourceReference || '—'],
@@ -529,7 +529,7 @@ export default function Framework() {
                           <div className="mt-1.5 grid gap-2 sm:grid-cols-[80px_1fr_95px_130px]">
                             <label className="block"><span className="field-label">Code</span><input className="input h-8 text-[12px]" value={c.code} onChange={(e) => updateCriterion(ci, { code: e.target.value })} placeholder="C1" /></label>
                             <label className="block"><span className="field-label">Name</span><input className="input h-8 text-[12px]" value={c.name} onChange={(e) => updateCriterion(ci, { name: e.target.value })} /></label>
-                            <label className="block"><span className="field-label">Max marks</span><input type="number" min={1} className="input h-8 text-[12px]" value={c.maxMarks} onChange={(e) => updateCriterion(ci, { maxMarks: Number(e.target.value) })} /></label>
+                            <label className="block"><span className="field-label">Max marks</span><input type="text" inputMode="numeric" className="input h-8 text-[12px]" value={c.maxMarks} onChange={(e) => updateCriterion(ci, { maxMarks: Number(e.target.value) || 0 })} /></label>
                             <label className="block"><span className="field-label">Kind</span>
                               <select className="input h-8 text-[12px]" value={c.kind} onChange={(e) => updateCriterion(ci, { kind: e.target.value as 'program' | 'institution' })}>
                                 <option value="program">Program</option><option value="institution">Institution</option>
@@ -748,7 +748,7 @@ export default function Framework() {
             </div>
             <label className="mt-3 flex items-start gap-2 text-[11.5px] text-charcoal">
               <input type="checkbox" className="mt-0.5" checked={createForm.isDemoConfiguration} onChange={(e) => setCreateForm({ ...createForm, isDemoConfiguration: e.target.checked })} />
-              <span>Demonstration configuration (official NBA framework not supplied). Keep this checked unless you are entering the official published framework and its source reference.</span>
+              <span>Demonstration configuration (not the official published framework). Keep this checked unless you are entering an official published framework and its source reference.</span>
             </label>
             {createError && <p role="alert" className="mt-2 rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{createError}</p>}
             <div className="mt-4 flex justify-end gap-2">

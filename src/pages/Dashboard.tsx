@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -36,6 +36,7 @@ import {
 } from 'recharts';
 import { ChartTooltip, LegendDots, ReadinessRing } from '../components/Charts';
 import { Badge, Btn, Tooltip } from '../components/ui';
+import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cn, fmtDate, PRIORITY_ORDER, priorityLabel, scoreTone } from '../lib/utils';
 import type { CriterionId, Gap, Priority } from '../types';
@@ -79,6 +80,29 @@ function greetingFor(name: string) {
   return name.split(' ')[0] || 'there';
 }
 
+type EarlyWarning = {
+  id: string; kind: string; group: string; severity: string; title: string; triggeredBy: string;
+  whyItMatters: string; criterionId: string | null; departmentId: string | null;
+  recommendedAction: string; autoResolveNote: string;
+  records: { type: string; id: string; label: string }[];
+};
+type EarlyWarningResponse = {
+  warnings: EarlyWarning[]; counts: Record<string, number>; predictiveLimitation: string;
+  dedupeNote: string; disclaimer: string; scope: string;
+};
+
+function warningRoute(w: EarlyWarning): string {
+  if (w.kind.includes('eligibility')) return '/scoring';
+  if (w.group === 'attainment') return '/attainment';
+  if (w.group === 'tasks') return '/tasks';
+  if (w.group === 'gaps') return w.records[0] ? `/gaps?gap=${w.records[0].id}` : '/gaps';
+  if (w.group === 'verification') return '/classification';
+  if (w.group === 'progress') return '/progress/milestones';
+  if (w.group === 'framework') return '/admin/framework';
+  if (w.kind === 'quantitative_inputs_missing') return '/scoring';
+  return '/evidence';
+}
+
 export default function Dashboard() {
   const { state, metrics, currentUser } = useStore();
   const navigate = useNavigate();
@@ -112,6 +136,15 @@ export default function Dashboard() {
   const heroRingLabel = isHod ? 'Department readiness' : isAdmin ? 'Institution readiness' : 'Evidence readiness';
   const heroRingSub = isHod ? `${dept?.name ?? 'Department'} · C1–C7 weighted` : 'Weighted across nine criteria';
   const firstName = greetingFor(user.name);
+  const [early, setEarly] = useState<EarlyWarningResponse | null>(null);
+  const [earlyOpen, setEarlyOpen] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void api<EarlyWarningResponse>('/api/early-warnings').then((r) => { if (alive) setEarly(r); }).catch(() => { if (alive) setEarly(null); });
+    return () => { alive = false; };
+  }, [state.gaps.length, state.docs.length, state.activeFrameworkId, state.selectedAcademicYear]);
+  const urgentWarnings = early?.warnings.filter((w) => w.severity === 'critical' || w.severity === 'high') ?? [];
+  const shownWarnings = (earlyOpen ? early?.warnings ?? [] : urgentWarnings.slice(0, 3));
 
   const nextActions = useMemo(() => {
     if (isAdmin) {
@@ -223,7 +256,7 @@ export default function Dashboard() {
           <p className="eyebrow">Overview · {fmtDate('2026-12-15')}</p>
           <h1 className="page-title mt-1">Accreditation readiness</h1>
           <p className="mt-1 text-[13px] text-muted">
-            {isHod ? `${dept?.name ?? 'Department'} workspace · Demo Polytechnic` : 'A connected view of evidence, gaps and readiness for Demo Polytechnic.'}
+            {isHod ? `${dept?.name ?? 'Department'} workspace · ${state.settings.institutionName?.trim() || 'Institution'}` : `A connected view of evidence, gaps and readiness for ${state.settings.institutionName?.trim() || 'your institution'}.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -233,6 +266,40 @@ export default function Dashboard() {
           {isAdmin && <Badge tone="olive" className="bg-ivory/80">Administrator view</Badge>}
         </div>
       </div>
+
+      {early && early.warnings.length > 0 && (
+        <section className="rounded-[18px] border border-terracotta/25 bg-[#FBF4EC] px-4 py-3.5 shadow-[var(--shadow-card)]" aria-labelledby="early-warning-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#F8EAE3] text-[#8a452f]"><AlertTriangle size={16} aria-hidden="true" /></span>
+              <div>
+                <h2 id="early-warning-title" className="font-display text-[12.5px] font-extrabold text-charcoal">Early-warning system · {early.warnings.length} live signal(s)</h2>
+                <p className="text-[10.5px] text-muted">{early.counts.critical ?? 0} critical · {early.counts.high ?? 0} high · {early.counts.medium ?? 0} medium · {early.scope} scope · updates automatically as records change</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setEarlyOpen((v) => !v)} className="rounded-lg border border-stone/70 bg-ivory px-2.5 py-1.5 text-[10.5px] font-bold text-olive-800 transition-colors hover:border-olive-200 hover:bg-olive-50">{earlyOpen ? 'Show urgent only' : 'Show all warnings'}</button>
+          </div>
+          <ul className="mt-2.5 space-y-1.5">
+            {shownWarnings.map((w) => (
+              <li key={w.id}>
+                <button type="button" onClick={() => navigate(warningRoute(w))} className="flex w-full items-start justify-between gap-3 rounded-[11px] border border-stone/60 bg-ivory px-3 py-2 text-left transition-colors hover:border-terracotta/30 hover:bg-cream/45">
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide', w.severity === 'critical' ? 'bg-burgundy text-ivory' : w.severity === 'high' ? 'bg-terracotta text-ivory' : w.severity === 'medium' ? 'bg-gold-light text-[#6d5324]' : 'bg-linen text-muted')}>{w.severity}</span>
+                      {w.criterionId && <span className="chip chip-olive bg-ivory px-1.5 py-0 text-[9px]">{w.criterionId}</span>}
+                      {w.departmentId && <span className="chip chip-neutral bg-ivory px-1.5 py-0 text-[9px]">{w.departmentId}</span>}
+                    </span>
+                    <span className="mt-1 block text-[11.5px] font-semibold leading-snug text-charcoal">{w.title}</span>
+                    <span className="mt-0.5 block text-[10.5px] leading-snug text-muted">{w.triggeredBy} {w.whyItMatters} <span className="font-semibold text-olive-800">Action: {w.recommendedAction}</span></span>
+                  </span>
+                  <ArrowRight size={14} className="mt-1 shrink-0 text-muted" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {(early.predictiveLimitation || early.dedupeNote) && <p className="mt-2 text-[9.5px] leading-snug text-muted">{early.predictiveLimitation} {early.disclaimer}</p>}
+        </section>
+      )}
 
       {/* Hero + next best actions */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.62fr)_minmax(330px,0.78fr)]">
@@ -259,7 +326,7 @@ export default function Dashboard() {
 
             <div className="grid gap-7 md:grid-cols-[minmax(0,1fr)_208px] md:items-center">
               <div className="min-w-0">
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.16em] text-ivory/40">Demo Polytechnic · Three-month preparation cycle</p>
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.16em] text-ivory/40">{state.settings.institutionName?.trim() || 'Institution'} · Three-month preparation cycle</p>
                 <h2 id="hero-greeting" className="font-serif-display text-[34px] leading-[1.05] tracking-[-0.015em] text-ivory sm:text-[42px]">
                   Good morning, {firstName}.
                 </h2>
@@ -764,7 +831,6 @@ export default function Dashboard() {
       {/* small helper links */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[11.5px] text-muted">
         <span className="inline-flex items-center gap-1.5"><BarChart3 size={13} aria-hidden="true" /> All figures update from one shared demonstration dataset.</span>
-        <Link to="/design-system" className="link">View design system</Link>
         <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-forest" aria-hidden="true" /> Provisional framework indicator active</span>
       </div>
     </div>

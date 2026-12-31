@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -10,6 +10,7 @@ import {
   Info,
   ListChecks,
   Loader2,
+  Printer,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
@@ -26,7 +27,8 @@ import {
   TextInput,
 } from '../components/ui';
 import { CRITERION_MAP } from '../data/seed';
-import { generateReadinessPdf } from '../lib/pdf';
+import { API_BASE, api, errorMessage, getToken } from '../lib/api';
+import { generateReadinessPdf, type PdfSupplementary } from '../lib/pdf';
 import {
   REPORT_SECTIONS,
   REPORT_TYPES,
@@ -41,12 +43,22 @@ import { useStore } from '../lib/store';
 import { cn, fmtDate, fmtDateTime, PRIORITY_ORDER, priorityLabel } from '../lib/utils';
 
 const ACADEMIC_YEARS = ['2025-26', '2024-25', '2023-24'];
-const ATT_CO = [
-  { code: 'CO1', reported: '78%', recalculated: '78%' },
-  { code: 'CO2', reported: '82%', recalculated: '68%' },
-  { code: 'CO3', reported: '74%', recalculated: '74%' },
-  { code: 'CO4', reported: '69%', recalculated: '69%' },
-];
+
+type AttFinding = { id: string; outcomeCode: string; category: string; severity: string; message: string; recommendation: string };
+type AttDataset = {
+  id: string; departmentId: string; programmeId: string; courseCode: string; courseName: string; semester: string;
+  academicYear: string; methodName: string; internalWeight: number; endSemWeight: number; indirectWeight: number;
+  target: number; sourceFileName: string; status: string; updatedAt: string;
+  records: { id: string; code: string; kind: string; name: string; target: number | null; internalScore: number | null; endSemScore: number | null; indirectScore: number | null; reportedScore: number | null; calculatedScore: number | null }[];
+  poOutcomes: { code: string; calculatedScore: number | null; reportedScore: number | null }[];
+  psoOutcomes: { code: string; calculatedScore: number | null; reportedScore: number | null }[];
+  findings: AttFinding[];
+};
+type AttOverview = { datasets: AttDataset[]; totals: { datasets: number; outcomes: number; findings: number; highSeverity: number; needsCorrection: number; consistent: number } };
+type LiveScoring = {
+  marks: number; maxMarks: number; readiness: number; mode: string; frameworkId: string; frameworkLabel: string; note?: string;
+  eligibility?: { status: string; expectedOutcome: string; reason: string; missingInputs: string[]; outcomes: { id: string; label: string; status: string; satisfied: boolean; conditions: { id: string; label: string; passed: boolean; detail: string }[] }[]; source?: string; provisionalDisclaimer?: string };
+};
 
 function PreviewSection({ index, title, children }: { index: number; title: string; children: React.ReactNode }) {
   return (
@@ -71,7 +83,7 @@ function StatTile({ value, label, sub, dark = false, gold = false }: { value: st
 }
 
 export default function Reports() {
-  const { state, metrics, currentUser, logReport, toast } = useStore();
+  const { state, metrics, currentUser, logReport, refresh, toast } = useStore();
   const user = currentUser!;
   const [config, setConfig] = useState<ReportConfig>(() => ({
     ...defaultReportConfig(user.name),
@@ -81,6 +93,24 @@ export default function Reports() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastExport, setLastExport] = useState<{ fileName: string; pages: number; at: string } | null>(null);
+  const [packBusy, setPackBusy] = useState(false);
+  const [packError, setPackError] = useState('');
+  const [packOptions, setPackOptions] = useState({ includeEvidence: true, includeAudit: true, includeSar: true });
+  const [lastPack, setLastPack] = useState<{ fileName: string; files: number; at: string } | null>(null);
+  const [attData, setAttData] = useState<AttOverview | null>(null);
+  const [liveScoring, setLiveScoring] = useState<LiveScoring | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void api<AttOverview>('/api/attainment/overview').then((r) => { if (alive) setAttData(r); }).catch(() => { if (alive) setAttData(null); });
+    return () => { alive = false; };
+  }, [state.activeFrameworkId]);
+
+  useEffect(() => {
+    let alive = true;
+    void api<LiveScoring>('/api/scoring/current').then((r) => { if (alive) setLiveScoring(r); }).catch(() => { if (alive) setLiveScoring(null); });
+    return () => { alive = false; };
+  }, [state.activeFrameworkId, state.gaps.length, state.docs.length]);
 
   const typeDef = REPORT_TYPES.find((t) => t.id === config.type) ?? REPORT_TYPES[0];
   const framework = state.frameworkVersions.find((f) => f.id === config.frameworkId) ?? state.frameworkVersions[0] ?? null;
@@ -100,9 +130,9 @@ export default function Reports() {
   const scopeVerified = useMemo(() => scopeDocs.filter((d) => d.status === 'verified'), [scopeDocs]);
   const pendingInScope = useMemo(() => scopeDocs.filter((d) => d.status === 'review'), [scopeDocs]);
 
-  const gap001 = state.gaps.find((g) => g.id === 'G-001');
-  const correctedDoc = state.docs.find((d) => d.supportsGapId === 'G-001' && d.status === 'verified');
-  const attCorrected = Boolean(correctedDoc) || gap001?.status === 'resolved';
+  const accountingAtt = attData?.datasets ?? [];
+  const attFindings = accountingAtt.reduce((n, d) => n + d.findings.length, 0);
+  const supplementary: PdfSupplementary = { attainment: attData, scoring: liveScoring };
 
   function update<K extends keyof ReportConfig>(key: K, value: ReportConfig[K]) {
     setConfig((prev) => ({ ...prev, [key]: value }));
@@ -152,6 +182,44 @@ export default function Reports() {
   const auditEvents = state.audit.filter((a) => scopeDeptId === 'all' || a.departmentId === scopeDeptId || a.departmentId === undefined).slice(0, 12);
   const recentSnapshots = state.snapshots;
 
+  async function downloadAuditPack() {
+    if (packBusy) return;
+    setPackBusy(true);
+    setPackError('');
+    try {
+      const token = getToken();
+      const res = await fetch(`${API_BASE}/api/reports/audit-pack`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          programmeId: config.programId !== 'all' ? config.programId : undefined,
+          departmentId: config.departmentId !== 'all' && config.departmentId !== 'INST' ? config.departmentId : undefined,
+          ...packOptions,
+        }),
+      });
+      if (!res.ok) {
+        let msg = `Audit pack failed (HTTP ${res.status}).`;
+        try { const j = await res.json(); if (j?.detail) msg = String(j.detail); } catch { /* ignore */ }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get('Content-Disposition') || '';
+      const m = /filename="([^"]+)"/.exec(cd);
+      const fileName = m?.[1] || 'evident_audit_pack.zip';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const files = Number(res.headers.get('X-Evident-Pack-Files') || 0);
+      setLastPack({ fileName, files, at: new Date().toISOString() });
+      toast('Internal audit pack downloaded with manifest checksums.');
+      void refresh();
+    } catch (err) {
+      setPackError(errorMessage(err));
+      toast(errorMessage(err), 'error');
+    } finally { setPackBusy(false); }
+  }
+
   function handleGenerate() {
     if (config.sections.length === 0) {
       setError('Select at least one section before generating the report.');
@@ -161,9 +229,9 @@ export default function Reports() {
     setError(null);
     window.setTimeout(() => {
       try {
-        const result = generateReadinessPdf(state, metrics, config, user);
+        const result = generateReadinessPdf(state, metrics, config, user, supplementary);
         const scopeText = scopeDeptId === 'all' ? 'All departments' : scopeLabel;
-        logReport(reportTitle(config.type), `${config.sections.length} sections · scope: ${scopeText} · reporting date ${config.reportingDate} · ${result.pages} pages. Generated in browser from demonstration data; internal readiness assessment only.`);
+        logReport(reportTitle(config.type), `${config.sections.length} sections · scope: ${scopeText} · reporting date ${config.reportingDate} · ${result.pages} pages. Generated in browser from current workspace and server records; internal readiness assessment only.`);
         setLastExport({ ...result, at: new Date().toISOString() });
         toast(`${result.fileName} downloaded · ${result.pages} pages.`);
       } catch (err) {
@@ -186,7 +254,7 @@ export default function Reports() {
         {scopeDeptId === 'all' ? (
           <>
             <p>
-              Demo Polytechnic is at <strong className="font-semibold text-charcoal">{metrics.readiness}% evidence readiness</strong> for the three-month preparation cycle ending {fmtDate(state.settings.deadline)}. The illustrative estimate is <strong className="font-semibold text-charcoal">{metrics.marks} out of {metrics.maxMarks} marks</strong> across nine reference criteria. Evidence readiness measures verified coverage and is kept separate from the marks estimate.
+              {state.settings.institutionName?.trim() || 'The institution'} is at <strong className="font-semibold text-charcoal">{metrics.readiness}% evidence readiness</strong> for the three-month preparation cycle ending {fmtDate(state.settings.deadline)}. The illustrative estimate is <strong className="font-semibold text-charcoal">{metrics.marks} out of {metrics.maxMarks} marks</strong> across nine reference criteria. Evidence readiness measures verified coverage and is kept separate from the marks estimate.
             </p>
             <p>
               Strongest department: <strong className="font-semibold text-charcoal">{strongest?.name}</strong> at {metrics.deptReadiness[strongest?.id ?? ''] ?? 0}%. Departments needing most attention: <strong className="font-semibold text-charcoal">{weakest?.name}</strong> at {metrics.deptReadiness[weakest?.id ?? ''] ?? 0}%. {metrics.openGaps} gaps remain open, including {metrics.urgentGaps} critical or high-priority gaps, and {metrics.pendingReviews} evidence records still await human review.
@@ -195,7 +263,7 @@ export default function Reports() {
         ) : scopeDeptId === 'INST' ? (
           <>
             <p>
-              This report focuses on institution-wide criteria C8 and C9 for Demo Polytechnic. Institution-level verified coverage is {metrics.criterionCoverage.C8}% for Student Support Systems and {metrics.criterionCoverage.C9}% for Governance, Institutional Support and Financial Resources. These criteria are shared across programs and counted once in overall readiness.
+              This report focuses on institution-wide criteria C8 and C9 for {state.settings.institutionName?.trim() || 'the institution'}. Institution-level verified coverage is {metrics.criterionCoverage.C8}% for Student Support Systems and {metrics.criterionCoverage.C9}% for Governance, Institutional Support and Financial Resources. These criteria are shared across programs and counted once in overall readiness.
             </p>
             <p>
               The institution is at {metrics.readiness}% overall evidence readiness with an illustrative estimate of {metrics.marks} out of {metrics.maxMarks} marks. {metrics.openGaps} gaps are open, of which {metrics.urgentGaps} are critical or high priority, and {metrics.pendingReviews} evidence records await human classification review.
@@ -204,15 +272,27 @@ export default function Reports() {
         ) : (
           <>
             <p>
-              This report focuses on <strong className="font-semibold text-charcoal">{scopeDeptName}</strong> at Demo Polytechnic. The department is at <strong className="font-semibold text-charcoal">{metrics.deptReadiness[scopeDeptId] ?? 0}% evidence readiness</strong> across program-level criteria C1 to C7, with an illustrative program-level estimate of {metrics.deptScores[scopeDeptId] ?? 0} out of 875 marks.
+              This report focuses on <strong className="font-semibold text-charcoal">{scopeDeptName}</strong> at {state.settings.institutionName?.trim() || 'the institution'}. The department is at <strong className="font-semibold text-charcoal">{metrics.deptReadiness[scopeDeptId] ?? 0}% evidence readiness</strong> across program-level criteria C1 to C7, with an illustrative program-level estimate of {metrics.deptScores[scopeDeptId] ?? 0} out of 875 marks.
             </p>
             <p>
               {scopeOpenGaps.length} gaps are open for this department, of which {scopeOpenGaps.filter((g) => g.priority === 'critical' || g.priority === 'high').length} are critical or high priority. {pendingInScope.length} evidence records from this scope await human review. Institution-wide criteria C8 and C9 are shared and are not attributed to the department in this estimate.
             </p>
           </>
         )}
+        {liveScoring && (
+          <div className="rounded-[12px] border border-stone/65 bg-cream/40 px-3.5 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Server scoring &amp; eligibility position</p>
+            <p className="mt-1"><strong className="font-semibold text-charcoal">{liveScoring.marks}/{liveScoring.maxMarks} estimated marks</strong> · {liveScoring.readiness}% evidence readiness · framework {liveScoring.frameworkId} ({liveScoring.frameworkLabel}).</p>
+            {liveScoring.eligibility ? (
+              <p className="mt-1"><strong className="font-semibold text-charcoal">Expected simulated outcome:</strong> {liveScoring.eligibility.expectedOutcome}. {liveScoring.eligibility.reason}</p>
+            ) : (
+              <p className="mt-1">Eligibility was not available from the server. Simulated outcome: eligibility not confirmed.</p>
+            )}
+            <p className="mt-1 text-[10.5px] text-muted">Official decision: not issued. Simulation only — total marks alone never establish accreditation eligibility.</p>
+          </div>
+        )}
         <p className="text-[11.5px] leading-relaxed text-muted">
-          This is an internal readiness assessment generated from synthetic demonstration records. It supports preparation and prioritisation; it is not an official NBA evaluation, score or eligibility decision.
+          This is an internal readiness assessment generated from current workspace and server records. It supports preparation and prioritisation; it is not an official NBA evaluation, score or eligibility decision.
         </p>
       </div>
     );
@@ -398,7 +478,7 @@ export default function Reports() {
                 </div>
                 <div className="shrink-0 text-right">
                   <DocStatusBadge status={d.status} small />
-                  <p className="mt-1 text-[10px] text-muted tabular">{d.confidence}% similarity</p>
+                  <p className="mt-1 text-[10px] text-muted tabular">{d.confidence}% score</p>
                 </div>
               </li>
             ))}
@@ -415,42 +495,63 @@ export default function Reports() {
   }
 
   function renderAttainment() {
+    const idToName = new Map(state.departments.map((d) => [d.id, d.name]));
+    if (!attData) {
+      return <p className="text-[11.5px] leading-relaxed text-muted">Attainment data could not be loaded from the server for this report. Open the Attainment validator and try again.</p>;
+    }
+    if (attData.datasets.length === 0) {
+      return <p className="text-[11.5px] leading-relaxed text-muted">No attainment datasets are stored in the server for your scope. Import a CO–PO–PSO workbook in the Attainment validator to include findings in this report.</p>;
+    }
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         <p className="text-[11.5px] leading-relaxed text-charcoal/85">
-          Demonstration validation for <strong className="font-semibold text-charcoal">Computer Engineering, Semester 4, Data Structures &amp; Algorithms (22317)</strong>. Configured rule set: DEMO-WEIGHTED-30-70 v1 — CO attainment = 0.30 × internal weighted average + 0.70 × end-semester weighted average, rounded to the nearest whole percent. Target: 65%. This rule set and the synthetic workbook values must be replaced by approved institutional rules before production use.
+          {attData.datasets.length} dataset{attData.datasets.length === 1 ? '' : 's'} calculated from stored attainment records · {attData.totals.outcomes} outcomes · {attFindings} validation finding{attFindings === 1 ? '' : 's'} ({attData.totals.highSeverity} high severity). Validated attainment records can feed the linked scoring rules where the framework defines them.
         </p>
-        <div className="overflow-x-auto rounded-[12px] border border-stone/65">
-          <table className="w-full min-w-[420px] text-left text-[11px]">
-            <thead>
-              <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
-                <th scope="col" className="px-3 py-2.5">Outcome</th>
-                <th scope="col" className="px-2 py-2.5 text-right">Reported</th>
-                <th scope="col" className="px-2 py-2.5 text-right">Recalculated</th>
-                <th scope="col" className="px-3 py-2.5">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ATT_CO.map((row) => {
-                const isCo2 = row.code === 'CO2';
-                const status = isCo2 ? (attCorrected ? 'Consistent (corrected)' : 'Review required — overstated by 14 points') : 'Consistent';
-                return (
-                  <tr key={row.code} className={cn('border-b border-stone/45 last:border-b-0', isCo2 && !attCorrected && 'bg-gold-light/25')}>
-                    <td className="px-3 py-2.5 font-display font-bold text-charcoal">{row.code}</td>
-                    <td className="px-2 py-2.5 text-right tabular text-charcoal/80">{row.reported}</td>
-                    <td className="px-2 py-2.5 text-right font-semibold tabular text-charcoal">{isCo2 ? (attCorrected ? '82%' : '68%') : row.recalculated}</td>
-                    <td className={cn('px-3 py-2.5 text-[11px]', isCo2 && !attCorrected ? 'font-semibold text-[#8a452f]' : attCorrected && isCo2 ? 'font-semibold text-forest' : 'text-muted')}>{status}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <Callout tone={attCorrected ? 'success' : 'gold'} title={attCorrected ? 'Corrective action status' : 'Required corrective action'}>
-          {attCorrected
-            ? `CO2 now reconciles at 82%. ${correctedDoc ? `Verified replacement evidence: ${correctedDoc.fileName}. ` : ''}Gap G-001 is ${gap001?.status === 'resolved' ? 'resolved' : 'ready to resolve in Gap analysis'}.`
-            : 'Gap G-001: recompute CO2 using the approved weighted method, add a signed calculation note, upload the corrected workbook linked to G-001, then verify it in Classification Review and resolve the gap.'}
-        </Callout>
+        {attData.datasets.map((ds) => {
+          const co = ds.records.filter((r) => r.kind === 'CO');
+          const flagged = new Set(ds.findings.map((f) => f.outcomeCode));
+          return (
+            <div key={ds.id} className="space-y-2 rounded-[12px] border border-stone/65 bg-cream/30 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-display text-[12px] font-extrabold text-charcoal">{ds.courseName || ds.courseCode || ds.id} · {idToName.get(ds.departmentId) ?? ds.departmentId}</p>
+                  <p className="mt-0.5 text-[10.5px] text-muted">Semester {ds.semester || '—'} · AY {ds.academicYear} · {ds.sourceFileName || 'manual entry'} · method {ds.methodName} ({Math.round(ds.internalWeight * 100)}/{Math.round(ds.endSemWeight * 100)}{ds.indirectWeight ? `/${Math.round(ds.indirectWeight * 100)}` : ''}) · target {ds.target}%</p>
+                </div>
+                <Badge tone={ds.status === 'consistent' ? 'sage' : ds.status === 'needs_correction' ? 'gold' : 'neutral'}>{ds.status.replace(/_/g, ' ')}</Badge>
+              </div>
+              <div className="overflow-x-auto rounded-[10px] border border-stone/60">
+                <table className="w-full min-w-[420px] text-left text-[11px]">
+                  <thead><tr className="border-b border-stone/60 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800"><th scope="col" className="px-3 py-2">Outcome</th><th scope="col" className="px-2 py-2 text-right">Internal</th><th scope="col" className="px-2 py-2 text-right">End sem</th><th scope="col" className="px-2 py-2 text-right">Reported</th><th scope="col" className="px-2 py-2 text-right">Calculated</th><th scope="col" className="px-3 py-2">Status</th></tr></thead>
+                  <tbody>
+                    {co.map((r) => {
+                      const bad = flagged.has(r.code);
+                      const diff = r.reportedScore !== null && r.calculatedScore !== null ? Math.round((r.reportedScore - r.calculatedScore) * 10) / 10 : null;
+                      return (
+                        <tr key={r.id} className={cn('border-b border-stone/45 last:border-b-0', bad && 'bg-gold-light/25')}>
+                          <td className="px-3 py-2 font-display font-bold text-charcoal">{r.code}</td>
+                          <td className="px-2 py-2 text-right tabular text-charcoal/75">{r.internalScore === null ? '—' : `${r.internalScore}%`}</td>
+                          <td className="px-2 py-2 text-right tabular text-charcoal/75">{r.endSemScore === null ? '—' : `${r.endSemScore}%`}</td>
+                          <td className="px-2 py-2 text-right tabular text-charcoal/80">{r.reportedScore === null ? '—' : `${r.reportedScore}%`}</td>
+                          <td className="px-2 py-2 text-right font-semibold tabular text-charcoal">{r.calculatedScore === null ? '—' : `${r.calculatedScore}%`}</td>
+                          <td className={cn('px-3 py-2 text-[10.5px]', bad ? 'font-semibold text-[#8a452f]' : 'text-muted')}>{bad ? 'Finding recorded' : 'Consistent'}{diff !== null && Math.abs(diff) >= 1 ? ` · reported ${diff > 0 ? '+' : ''}${diff} pts` : ''}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {ds.findings.length > 0 && (
+                <ul className="space-y-1.5">
+                  {ds.findings.map((f) => (
+                    <li key={f.id} className="rounded-[9px] border border-stone/60 bg-ivory px-2.5 py-2 text-[10.5px] leading-snug text-charcoal/85">
+                      <span className="font-semibold text-[#8a452f]">{f.severity.toUpperCase()} · {f.outcomeCode || 'Dataset'} · {f.category.replace(/_/g, ' ')}:</span> {f.message} <span className="text-muted">Action: {f.recommendation}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -536,18 +637,23 @@ export default function Reports() {
 
   function renderLimitations() {
     const items = [
-      ['Framework status', 'The nine-criterion, 1000-mark structure is a historical diploma engineering reference configuration. It is provisional and is not confirmed as the currently applicable official SAR or evaluation framework.'],
-      ['Synthetic data', 'All institutions, departments, people, evidence, scores and audit events are fictional demonstration records. No real student or institutional data is included.'],
-      ['Illustrative marks', 'The simulated score out of 1000 is an internal estimate, not an official NBA score. Criterion scores are capped at configured maximum marks in scenario modelling.'],
-      ['Readiness vs marks', 'Evidence readiness is weighted verified coverage and is kept separate from the marks estimate. Neither measure proves eligibility.'],
-      ['Simulated processing', 'OCR, text extraction, classification and the evidence-linked assistant are deterministic demonstrations. No live AI model, OCR engine or external AI provider is used.'],
-      ['Attainment validation', 'CO attainment uses the illustrative DEMO-WEIGHTED-30-70 rule set and synthetic workbook values. Approved institutional rules and real spreadsheet parsing are not implemented.'],
-      ['Audit and access', 'This prototype stores demonstration state in the browser. The intended production architecture requires server-side role-based authorization, private storage, secure sessions and backup controls.'],
+      ['Framework status', `Active framework version: ${liveScoring?.frameworkLabel ?? framework?.label ?? 'not configured'} (${liveScoring?.frameworkId ?? config.frameworkId}). The 2019 NBA Diploma Engineering framework uses the nine-criterion, 1000-mark structure with published subcriterion rules; the 2026 framework is preserved as a separate version. Neither is silently mixed with the other.`],
+      ['Data basis', 'Institutional names, departments and seeded records are demonstration data. Uploaded evidence, classifications, gaps, attainment workbooks, tasks, snapshots and scores are stored in the server database. No real student data is required by the application.'],
+      ['Estimated marks', 'The score out of 1000 is an internal provisional or rule-based estimate, not an official NBA score. Criterion scores are capped at configured maximum marks in scoring and scenario modelling.'],
+      ['Readiness vs marks', 'Evidence readiness is weighted verified coverage and is kept separate from the marks estimate. Neither measure alone proves eligibility.'],
+      ['Document processing', 'Text extraction, OCR (when Tesseract language data is installed), TF-IDF + Logistic Regression classification with human verification, quality checks and the evidence-linked assistant run on the server. No external LLM is required.'],
+      ['Attainment validation', 'Attainment datasets are parsed from uploaded XLSX/CSV workbooks or edited manually, stored in the database, recalculated with the configured method and checked for inconsistencies. Demonstration method weights and data must be replaced with institution-approved rules before official use.'],
+      ['Eligibility simulation', liveScoring?.eligibility ? `Expected simulated outcome: ${liveScoring.eligibility.expectedOutcome}. ${liveScoring.eligibility.reason}` : 'Eligibility rules are not configured for the active framework or inputs are missing; eligibility is not assumed.'],
+      ['Audit and access', 'Documents, review decisions, metadata edits, tasks, scoring inputs, framework changes, report generation and snapshots are recorded in the server-side audit trail with user, action and time. Role and department permissions are enforced by the backend API.'],
     ];
     return (
       <div className="space-y-3">
-        <Callout tone="gold" title="Eligibility not confirmed">
-          Total illustrative marks do not determine accreditation eligibility. Mandatory eligibility conditions and approved evaluation rules for the applicable NBA framework are not configured in this prototype. Eligibility is therefore not evaluated.
+        <Callout tone="gold" title={liveScoring?.eligibility?.status === 'evaluated' ? `Expected simulated outcome: ${liveScoring.eligibility.expectedOutcome}` : 'Eligibility not confirmed'}>
+          {liveScoring?.eligibility?.status === 'evaluated'
+            ? `${liveScoring.eligibility.reason} Official decision: not issued. This is an internal simulation, not an accreditation decision.`
+            : liveScoring?.eligibility?.status === 'insufficient_information'
+              ? `Insufficient information to estimate eligibility. Missing inputs: ${liveScoring.eligibility.missingInputs.join(', ')}. Missing inputs are never assumed satisfied.`
+              : 'Total marks do not determine accreditation eligibility. Eligibility rules or required inputs are not available for the active framework, so eligibility is not evaluated.'}
         </Callout>
         <ul className="space-y-2">
           {items.map(([label, text]) => (
@@ -598,12 +704,12 @@ export default function Reports() {
       <PageHead
         eyebrow="Progress & reporting"
         title="Reports & exports"
-        description="Configure an accreditation readiness report grounded in live demonstration data, preview it, and export a multi-page PDF. Every report is an internal readiness assessment."
+        description="Configure an accreditation readiness report grounded in live server and workspace data, preview it, and export a multi-page PDF. Every report is an internal readiness assessment."
         actions={<Badge tone="gold" dot className="bg-ivory/80">Generated from current workspace data</Badge>}
       />
 
       <Callout tone="warning" title="Internal readiness document — not an official NBA submission">
-        Reports use synthetic data, a provisional reference framework and illustrative marks. Eligibility is not confirmed and is not evaluated. PDF generation runs entirely in your browser; no data leaves this device.
+        Reports use stored workspace and server records and an internal scoring engine. The expected simulated outcome is shown when eligibility rules and inputs are available; an official NBA decision is never issued. The downloadable PDF runs in your browser, and the localized print view uses the selected language.
       </Callout>
 
       <div className="grid items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
@@ -721,10 +827,34 @@ export default function Reports() {
             <Btn variant="primary" size="lg" icon={generating ? Loader2 : FileDown} className="mt-3 w-full" onClick={handleGenerate} disabled={generating || config.sections.length === 0}>
               {generating ? 'Generating PDF…' : 'Generate & download PDF'}
             </Btn>
+            <Btn
+              variant="secondary"
+              size="sm"
+              icon={Printer}
+              className="mt-2 w-full"
+              onClick={() => window.print()}
+              disabled={config.sections.length === 0}
+            >
+              Print localized PDF
+            </Btn>
             <p className="mt-2.5 flex items-start gap-1.5 text-[10.5px] leading-snug text-muted">
               <ShieldCheck size={12} className="mt-[1px] shrink-0 text-olive-600" aria-hidden="true" />
-              Generated with jsPDF in your browser from the current workspace. The export is recorded in the audit trail and notifications.
+              The downloadable PDF is generated with jsPDF in your browser from current workspace and server data. The export is recorded in the audit trail. The print action uses the selected language and Devanagari-capable fonts and prints only the report preview.
             </p>
+            <div className="mt-4 border-t border-stone/60 pt-3">
+              <p className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-olive-800">Smart accreditation audit pack</p>
+              <p className="mt-1 text-[10.5px] leading-snug text-muted">ZIP package with readiness data, evidence index, verified stored files in scope, attainment, gaps, snapshots and a SHA-256 manifest. Internal preparation export only.</p>
+              <div className="mt-2 space-y-1.5">
+                {([['includeEvidence', 'Include verified document files in scope'], ['includeAudit', 'Include audit history extract'], ['includeSar', 'Include SAR draft references']] as const).map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 text-[11px] text-charcoal/85">
+                    <input type="checkbox" checked={packOptions[key]} onChange={(e) => setPackOptions((p) => ({ ...p, [key]: e.target.checked }))} className="h-3.5 w-3.5 accent-[#556B2F]" />{label}
+                  </label>
+                ))}
+              </div>
+              {packError && <p role="alert" className="mt-1.5 text-[10.5px] text-wine">{packError}</p>}
+              <Btn variant="secondary" size="sm" icon={FileDown} className="mt-2 w-full" onClick={() => void downloadAuditPack()} disabled={packBusy}>{packBusy ? 'Building audit pack…' : 'Generate audit pack (ZIP)'}</Btn>
+              {lastPack && <p className="mt-1.5 text-[10px] leading-snug text-muted">Downloaded {lastPack.fileName} · {lastPack.files} manifest file(s) · {fmtDateTime(lastPack.at)}</p>}
+            </div>
             {lastExport && (
               <div className="mt-3 rounded-[13px] border border-forest/20 bg-sage/30 px-3.5 py-3">
                 <p className="flex items-center gap-1.5 font-display text-[11.5px] font-bold text-forest"><CheckCircle2 size={13} aria-hidden="true" /> Last export downloaded</p>
@@ -752,7 +882,7 @@ export default function Reports() {
           </div>
 
           <div className="rounded-[22px] border border-stone/70 bg-linen/80 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] sm:p-5 lg:p-6">
-            <article className="mx-auto max-w-[860px] overflow-hidden rounded-[15px] bg-ivory shadow-[0_26px_60px_-34px_rgba(47,59,32,0.5),0_2px_8px_rgba(47,59,32,0.06)] ring-1 ring-charcoal/[0.06]" aria-label="Report preview">
+            <article data-print-report className="mx-auto max-w-[860px] overflow-hidden rounded-[15px] bg-ivory shadow-[0_26px_60px_-34px_rgba(47,59,32,0.5),0_2px_8px_rgba(47,59,32,0.06)] ring-1 ring-charcoal/[0.06]" aria-label="Report preview">
               {/* Cover */}
               <header className="relative overflow-hidden bg-[linear-gradient(128deg,#2F3B20_0%,#3B4A27_38%,#556B2F_74%,#687E3F_100%)] px-5 pb-7 pt-6 text-ivory sm:px-9 sm:pb-9 sm:pt-8">
                 <span className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full border border-ivory/10" aria-hidden="true" />
@@ -766,7 +896,7 @@ export default function Reports() {
                 <p className="relative mt-7 text-[9.5px] font-bold uppercase tracking-[0.18em] text-gold-light sm:mt-9">Accreditation readiness report</p>
                 <h2 className="relative mt-2 max-w-[600px] font-display text-[27px] font-extrabold leading-[1.06] tracking-[-0.04em] text-ivory sm:text-[37px]">{reportTitle(config.type)}</h2>
                 <div className="relative mt-4 space-y-1 text-[11.5px] text-ivory/80 sm:text-[12.5px]">
-                  <p><span className="font-semibold text-ivory">Demo Polytechnic</span> · Academic year {config.academicYear.replace('-', '–')}</p>
+                  <p><span className="font-semibold text-ivory">{state.settings.institutionName?.trim() || 'Institution'}</span> · Academic year {config.academicYear.replace('-', '–')}</p>
                   <p>Reporting date {fmtDate(config.reportingDate)} · {scopeLabel}</p>
                   <p className="text-[10.5px] text-ivory/60">Framework: {framework?.label ?? 'Not configured'} · Status: {framework?.status ?? 'not configured'}</p>
                 </div>
@@ -806,14 +936,14 @@ export default function Reports() {
                 <div className="mt-8 rounded-[13px] border border-gold/30 bg-gold-light/30 px-4 py-3.5">
                   <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[#6d5324]">
                     <Info size={13} className="mt-[2px] shrink-0" aria-hidden="true" />
-                    <span><strong className="font-bold">Provisional configuration — not an official NBA submission.</strong> This document is an internal accreditation readiness assessment generated from a synthetic demonstration dataset. Simulated marks are illustrative estimates, eligibility is not confirmed, and this report must not be submitted as an official Self-Assessment Report or treated as an NBA decision.</span>
+                    <span><strong className="font-bold">Provisional assessment — not an official NBA submission.</strong> This document is an internal accreditation readiness assessment generated from stored workspace and server records. Simulated marks are estimates, an official decision is never issued, and this report must not be submitted as an official Self-Assessment Report or treated as an NBA decision.</span>
                   </p>
                 </div>
               </div>
 
               <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-stone/65 bg-cream/35 px-5 py-3.5 text-[10px] text-muted sm:px-9">
-                <span>Evident · NBA Accreditation Intelligence · XMEGA Internship Program — Team B</span>
-                <span className="flex items-center gap-1.5"><Clock size={11} aria-hidden="true" /> Preview reflects live data · {fmtDate('2026-12-15')}</span>
+                <span>Evident — Accreditation Readiness Platform</span>
+                <span className="flex items-center gap-1.5"><Clock size={11} aria-hidden="true" /> Preview reflects live data · {fmtDate(config.reportingDate)}</span>
               </footer>
             </article>
           </div>

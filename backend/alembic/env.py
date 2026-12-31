@@ -16,11 +16,11 @@ if config.config_file_name is not None:
     except Exception:
         pass
 
-settings = get_settings()
-url = settings.database_url
+# Programmatic startup passes the exact engine URL; the CLI uses the configured database URL.
+url = config.attributes.get("evident_url") or get_settings().database_url
 if url.startswith("sqlite:///./"):
     url = f"sqlite:///{(BASE_DIR / url.replace('sqlite:///./', '')).as_posix()}"
-config.set_main_option("sqlalchemy.url", url)
+config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 

@@ -93,6 +93,18 @@ export default function Settings() {
   const navigate = useNavigate();
   const [resetOpen, setResetOpen] = useState(false);
   const [threshold, setThreshold] = useState(state.settings.lowConfidenceThreshold);
+  const [instName, setInstName] = useState(state.settings.institutionName ?? '');
+
+  useEffect(() => {
+    setInstName(state.settings.institutionName ?? '');
+  }, [state.settings.institutionName]);
+
+  function saveInstitution() {
+    const clean = instName.trim();
+    if (clean.length < 2 || clean === (state.settings.institutionName ?? '')) return;
+    updateSettings({ institutionName: clean });
+    toast('Institution name saved.');
+  }
 
   const belowThreshold = state.docs.filter((d) => d.status === 'review' && d.confidence < threshold).length;
   const departments = state.departments;
@@ -126,7 +138,7 @@ export default function Settings() {
       />
 
       <Callout tone="info" title="Server-backed preferences">
-        Preferences below are saved in the Evident database and recorded in the audit trail where relevant. Language can also be changed from the top bar. Some preferences such as the review threshold are workspace-wide; deadline and eligibility remain demonstration values until the official NBA framework is supplied.
+        Preferences below are saved in the Evident database and recorded in the audit trail where relevant. Language can also be changed from the top bar. Some preferences such as the review threshold are workspace-wide. Official accreditation decisions are never issued by Evident.
       </Callout>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.75fr)]">
@@ -154,9 +166,21 @@ export default function Settings() {
                 </SelectInput>
               </Field>
             </div>
+            <div className="mt-4 rounded-[15px] border border-stone/70 bg-cream/40 px-4 py-3.5">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-[220px] flex-1">
+                  <label className="field-label" htmlFor="set-institution">Institution name</label>
+                  <input id="set-institution" className="input" value={instName} onChange={(e) => setInstName(e.target.value)} disabled={user.role !== 'admin'} placeholder="Name of your polytechnic" />
+                </div>
+                {user.role === 'admin' && (
+                  <Btn variant="secondary" onClick={saveInstitution} disabled={instName.trim().length < 2 || instName.trim() === (state.settings.institutionName ?? '')}>Save</Btn>
+                )}
+              </div>
+              {user.role !== 'admin' && <p className="mt-1.5 text-[10.5px] text-muted">Only an administrator can change the institution name.</p>}
+            </div>
             <p className="mt-3 flex items-start gap-1.5 text-[10.5px] leading-snug text-muted">
               <Info size={12} className="mt-[1px] shrink-0" aria-hidden="true" />
-              The demo dataset is fixed to 2025–26. Selecting another academic year is a labelling preference for the prototype and does not create historical data for that year.
+              Each academic year keeps its own evidence scope. Selecting another year changes which evidence year the workspace and reports use; it does not create historical data for that year.
             </p>
           </section>
 
@@ -205,11 +229,12 @@ export default function Settings() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <label htmlFor="set-threshold" className="font-display text-[12.5px] font-bold text-charcoal">Classification review threshold</label>
-                  <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-muted">Suggestions below this demonstration similarity cannot be accepted directly; a coordinator must choose the criterion manually. The threshold also marks low-similarity records in the Processing Queue and Evidence Library.</p>
+                  <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-muted">Suggestions below this classification score cannot be accepted directly; a coordinator must choose the criterion manually. The threshold also marks low-confidence records in the Processing Queue and Evidence Library.</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     min={40}
                     max={95}
                     value={threshold}

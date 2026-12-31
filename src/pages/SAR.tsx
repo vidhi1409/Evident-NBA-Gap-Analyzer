@@ -69,12 +69,12 @@ function buildSarDraft(state: AppState, metrics: DerivedMetrics, c: Criterion, u
   if (c.id === 'C8') {
     const feedback = state.docs.find((d) => d.id === 'd-entc-feedback');
     liveExample = feedback && feedback.status !== 'verified'
-      ? `\nThe E&TC student feedback file (${feedback.fileName}) remains in the review queue at ${feedback.confidence}% demonstration similarity. It is not counted as verified evidence, and action-taken records should be checked before the claim is strengthened.`
+      ? `\nThe E&TC student feedback file (${feedback.fileName}) remains in the review queue at ${feedback.confidence}% stored classification score. It is not counted as verified evidence, and action-taken records should be checked before the claim is strengthened.`
       : '\nStudent feedback records have been reviewed and verified in the current workspace; action-taken records should be sampled against the feedback themes.';
   }
 
   const narrative = [
-    `Under Criterion ${c.id} - ${c.name}, Demo Polytechnic currently reports ${coverage}% verified evidence coverage across the ${c.kind === 'institution' ? 'institution' : 'participating departments'}. The illustrative internal estimate for this criterion is ${estimate} out of ${c.maxMarks} marks. This estimate is an internal preparation aid and must not be presented as an official NBA score.`,
+    `Under Criterion ${c.id} - ${c.name}, ${state.settings.institutionName?.trim() || 'the institution'} currently reports ${coverage}% verified evidence coverage across the ${c.kind === 'institution' ? 'institution' : 'participating departments'}. The illustrative internal estimate for this criterion is ${estimate} out of ${c.maxMarks} marks. This estimate is an internal preparation aid and must not be presented as an official NBA score.`,
     `The verified evidence base for this criterion contains ${verified.length} record${verified.length === 1 ? '' : 's'}: ${verified.length ? verified.slice(0, 4).map((d) => d.title).join('; ') + (verified.length > 4 ? `; and ${verified.length - 4} further verified record${verified.length - 4 === 1 ? '' : 's'}` : '') : '[insert approved evidence references]'}.${liveExample}`,
     openGaps.length
       ? `${openGaps.length} gap${openGaps.length === 1 ? '' : 's'} remain open, with up to +${inReach} illustrative marks in reach if resolved within the criterion cap. The draft narrative therefore does not claim full compliance for this criterion. Priority actions: ${openGaps.slice(0, 3).map((g) => `${g.id} - ${g.title}`).join('; ')}.`
@@ -91,8 +91,8 @@ function buildSarDraft(state: AppState, metrics: DerivedMetrics, c: Criterion, u
 
   return [
     `SAR DRAFT - CRITERION ${c.id}: ${c.name.toUpperCase()}`,
-    'AI-assisted demonstration draft - requires human verification before any use.',
-    `Institution: Demo Polytechnic | Academic year: ${state.selectedAcademicYear.replace('-', '-')} | Prepared by: ${user.name} (${user.title})`,
+    'AI-assisted draft - requires human verification before any use.',
+    `Institution: ${state.settings.institutionName?.trim() || 'Institution'} | Academic year: ${state.selectedAcademicYear.replace('-', '-')} | Prepared by: ${user.name} (${user.title})`,
     `Framework: ${framework?.label ?? 'Not configured'} - status: ${framework?.status ?? 'not configured'} (provisional, not confirmed)`,
     '',
     '1. CRITERION REQUIREMENT',
@@ -108,7 +108,7 @@ function buildSarDraft(state: AppState, metrics: DerivedMetrics, c: Criterion, u
     `- Records awaiting human review (not counted): ${pending.length}`,
     `- Open gaps: ${openGaps.length} | Illustrative marks in reach within cap: +${inReach}`,
     `- Resolved gaps: ${resolvedGaps.length}`,
-    '- Eligibility: NOT CONFIRMED and not evaluated by this prototype.',
+    '- Eligibility: not confirmed; it must be evaluated separately under the active framework.',
     '',
     '3. VERIFIED EVIDENCE REFERENCES',
     evidenceLines,
@@ -210,7 +210,7 @@ export default function SAR() {
       />
 
       <Callout tone="warning" title="Drafting aid only — not an approved SAR submission">
-        Generated language comes from a deterministic demonstration builder that reads the current workspace. It does not call a live AI model. The framework is provisional, marks are illustrative, and eligibility is not confirmed. A human must verify every figure and claim against approved institutional records before any official use.
+        Generated language comes from a deterministic draft builder that reads the current workspace. It does not call a live AI model. The framework is provisional, marks are illustrative, and eligibility is not confirmed. A human must verify every figure and claim against approved institutional records before any official use.
       </Callout>
 
       <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
@@ -256,7 +256,7 @@ export default function SAR() {
               })}
             </ul>
             <div className="border-t border-stone/60 bg-cream/35 px-4 py-3 text-[10.5px] leading-relaxed text-muted">
-              Saved drafts persist in this browser’s demonstration state. Green dot = saved; gold dot = unsaved changes.
+              Saved drafts persist in the workspace. Green dot = saved; gold dot = unsaved changes.
             </div>
           </section>
         </aside>
@@ -394,7 +394,7 @@ export default function SAR() {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gold-light/45 text-gold-dark"><ListChecks size={17} aria-hidden="true" /></span>
               <div>
                 <h2 id="sar-review-title" className="section-title">Before this draft is used</h2>
-                <p className="mt-1 text-[12px] leading-relaxed text-muted">A coordinator or HOD should verify each item. This prototype does not approve SAR narratives, score them or submit them anywhere.</p>
+                <p className="mt-1 text-[12px] leading-relaxed text-muted">A coordinator or HOD should verify each item. Evident does not approve SAR narratives, score them or submit them anywhere.</p>
               </div>
             </div>
             <ul className="mt-4 grid gap-2 text-[12px] leading-relaxed text-charcoal/85 sm:grid-cols-2">

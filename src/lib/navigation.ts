@@ -61,13 +61,10 @@ const ADMIN: Role[] = ['admin'];
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Workspace',
+    label: 'Overview',
     items: [
       { to: '/', label: 'Overview', icon: LayoutDashboard, roles: ALL, end: true },
       { to: '/departments', label: 'Department overview', icon: Building2, roles: STAFF },
-      { to: '/notifications', label: 'Notifications', icon: Bell, roles: ALL, badge: 'notifications' },
-      { to: '/reminders', label: 'Reminders & deadlines', icon: BellRing, roles: ALL, badge: 'reminders' },
-      { to: '/tasks', label: 'Tasks & assignments', icon: ListTodo, roles: ALL },
     ],
   },
   {
@@ -81,18 +78,26 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Accreditation intelligence',
+    label: 'Accreditation analysis',
     items: [
-      { to: '/gaps', label: 'Gap analysis', icon: AlertTriangle, roles: STAFF, badge: 'gaps' },
       { to: '/criteria', label: 'NBA criteria', icon: BookOpen, roles: STAFF },
+      { to: '/gaps', label: 'Gap analysis', icon: AlertTriangle, roles: STAFF, badge: 'gaps' },
+      { to: '/recommendations', label: 'AI recommendations', icon: Sparkles, roles: STAFF },
       { to: '/attainment', label: 'Attainment validator', icon: Calculator, roles: STAFF },
       { to: '/scoring', label: 'Scoring & evidence readiness', icon: Gauge, roles: ALL },
-      { to: '/recommendations', label: 'AI recommendations', icon: Sparkles, roles: STAFF },
       { to: '/simulator', label: 'Score simulator', icon: Gauge, roles: COORD },
     ],
   },
   {
-    label: 'Progress & reporting',
+    label: 'Tasks & reminders',
+    items: [
+      { to: '/tasks', label: 'Tasks & assignments', icon: ListTodo, roles: ALL },
+      { to: '/reminders', label: 'Reminders & deadlines', icon: BellRing, roles: ALL, badge: 'reminders' },
+      { to: '/notifications', label: 'Notifications', icon: Bell, roles: ALL, badge: 'notifications' },
+    ],
+  },
+  {
+    label: 'Progress & reports',
     items: [
       { to: '/progress', label: 'Preparation progress', icon: Activity, roles: STAFF },
       { to: '/progress/milestones', label: 'Milestone comparisons', icon: CalendarRange, roles: STAFF },
@@ -106,14 +111,16 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/admin/users', label: 'User management', icon: Users, roles: ADMIN },
       { to: '/admin/departments', label: 'Department management', icon: FolderCog, roles: ADMIN },
-      { to: '/audit', label: 'Audit trail', icon: History, roles: COORD_ADMIN },
       { to: '/admin/framework', label: 'Accreditation framework', icon: SlidersHorizontal, roles: ADMIN },
-      { to: '/admin/backup', label: 'Backup & recovery', icon: DatabaseBackup, roles: ADMIN },
       { to: '/admin/erp', label: 'ERP integration', icon: Plug, roles: ADMIN },
-      { to: '/help', label: 'Help & support', icon: LifeBuoy, roles: ALL },
+      { to: '/admin/backup', label: 'Backup & recovery', icon: DatabaseBackup, roles: ADMIN },
+      { to: '/audit', label: 'Audit trail', icon: History, roles: COORD_ADMIN },
       { to: '/settings', label: 'Application settings', icon: Settings, roles: ALL },
-      { to: '/design-system', label: 'Design system', icon: Palette, roles: ALL },
     ],
+  },
+  {
+    label: 'Help & support',
+    items: [{ to: '/help', label: 'Help & support', icon: LifeBuoy, roles: ALL }],
   },
 ];
 
@@ -156,7 +163,7 @@ export function pageTitle(pathname: string) {
   return match ? PAGE_TITLES[match] : 'Evident';
 }
 
-export const SEARCHABLE_PAGES = NAV_GROUPS.flatMap((g) => g.items).map((i) => ({ to: i.to, label: i.label, group: 'Workspace' }));
+export const SEARCHABLE_PAGES = NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ to: i.to, label: i.label, group: g.label })));
 
 // Icons used only in page components are re-exported here to keep one icon vocabulary.
 export const icons = {

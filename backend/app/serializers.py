@@ -43,6 +43,7 @@ def framework_out(f: FrameworkVersion) -> dict:
         "notes": f.notes, "totalMarks": f.total_marks, "isDemoConfiguration": bool(f.is_demo_configuration),
         "sourceReference": f.source_reference, "publicationInfo": f.publication_info,
         "documentName": f.document_name, "programmeScope": f.programme_scope or [],
+        "eligibilityRules": f.eligibility_rules or {},
         "validation": framework_validation_status(f),
     }
 
@@ -158,6 +159,7 @@ def state_snapshot(db: Session, user: User) -> dict:
         "backupIntervalHours": settings.get("backupIntervalHours", 24),
         "backupAutoEnabled": bool(settings.get("backupAutoEnabled", True)),
         "activeFrameworkId": active_fw_id,
+        "institutionName": settings.get("institutionName", ""),
         "language": user.language,
     }
 
@@ -178,8 +180,16 @@ def state_snapshot(db: Session, user: User) -> dict:
         "snapshots": [
             {"id": s.id, "label": s.label, "shortLabel": s.short_label, "date": s.date, "readiness": s.readiness,
              "marks": s.marks, "evidenceCount": s.evidence_count, "gapsOpen": s.gaps_open,
-             "gapsResolved": s.gaps_resolved, "note": s.note, "state": s.state}
-            for s in db.query(Snapshot).all()
+             "gapsResolved": s.gaps_resolved, "note": s.note, "state": s.state,
+             "type": getattr(s, "snake_type", None) or "manual",
+             "programmeId": getattr(s, "programme_id", None) or "all",
+             "departmentId": getattr(s, "department_id", None),
+             "frameworkId": getattr(s, "framework_id", None) or "",
+             "cycleLabel": getattr(s, "cycle_label", None) or "",
+             "createdBy": getattr(s, "created_by", None) or "",
+             "createdAt": getattr(s, "created_at", None) or "",
+             "payload": getattr(s, "payload", None) or {}}
+            for s in db.query(Snapshot).order_by(Snapshot.date, Snapshot.created_at).all()
         ],
         "milestones": [
             {"id": m.id, "label": m.label, "short": m.short, "date": m.date, "state": m.state,

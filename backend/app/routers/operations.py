@@ -21,7 +21,7 @@ from ..models import (
 )
 from ..schemas import (
     BackupSettingsIn, ErpCommitIn, ErpConnectionIn, ErpSyncIn, FeedbackReviewIn, QualitativeAssessmentIn,
-    ReminderPatchIn, ReminderPrefsIn, RestoreIn, RetrainIn, ScoreInputIn, SupportMessageIn, SupportTicketPatchIn,
+    ModelRollbackIn, ReminderPatchIn, ReminderPrefsIn, RestoreIn, RetrainIn, ScoreInputIn, SupportMessageIn, SupportTicketPatchIn,
     TaskCommentIn, TaskCreateIn, TaskEvidenceLinkIn, TaskReviewIn, TaskStatusIn, TaskUpdateIn,
 )
 from ..security import get_current_user, require_roles
@@ -1188,6 +1188,14 @@ def list_score_inputs(frameworkId: str = "", cycleId: str = "", programmeId: str
                     "required": bool(inp.get("required", True)), "ruleId": rule.get("id"),
                     "criterionId": crit.code, "ruleType": rule.get("type"),
                 })
+    for inp in (fw.eligibility_rules or {}).get("requiredInputs") or []:
+        key = str(inp.get("key") or "")
+        if key:
+            declared.setdefault(key, {
+                "key": key, "label": inp.get("label", key), "unit": inp.get("unit", ""),
+                "required": True, "ruleId": "eligibility", "criterionId": "ELIG", "ruleType": "eligibility",
+                "min": inp.get("min"), "max": inp.get("max"),
+            })
     return {
         "frameworkId": fw.id, "cycleId": cycle, "programmeId": programmeId or "all",
         "items": items, "declaredInputs": list(declared.values()),
@@ -1204,12 +1212,26 @@ def set_score_input(body: ScoreInputIn, user: User = Depends(require_roles("coor
     if not re.fullmatch(r"[a-z][a-z0-9_]{1,60}", key):
         raise HTTPException(status_code=422, detail="Input key must use lowercase letters, digits and underscores.")
     declared = set()
+    declared_defs: dict[str, dict] = {}
     for crit in fw.criteria:
         for rule in (crit.rules or []):
             for inp in (rule.get("inputs") or []):
                 declared.add(inp["key"])
+                declared_defs[inp["key"]] = inp
+    for inp in (fw.eligibility_rules or {}).get("requiredInputs") or []:
+        elig_key = str(inp.get("key") or "")
+        if elig_key:
+            declared.add(elig_key)
+            declared_defs[elig_key] = inp
     if key not in declared:
-        raise HTTPException(status_code=422, detail=f"Input '{key}' is not declared by any scoring rule in this framework.")
+        raise HTTPException(status_code=422, detail=f"Input '{key}' is not declared by any scoring rule or eligibility condition in this framework.")
+    bounds = declared_defs.get(key) or {}
+    if body.value != body.value or body.value in (float("inf"), float("-inf")):
+        raise HTTPException(status_code=422, detail="Input value must be a finite number.")
+    if bounds.get("min") is not None and body.value < float(bounds["min"]):
+        raise HTTPException(status_code=422, detail=f"Input '{key}' must be at least {bounds['min']}.")
+    if bounds.get("max") is not None and body.value > float(bounds["max"]):
+        raise HTTPException(status_code=422, detail=f"Input '{key}' must be at most {bounds['max']}.")
     cycle = (body.cycleId or str(get_setting(db, "selectedAcademicYear", "2025-26"))).strip()
     programme = (body.programmeId or "ALL").strip()
     if body.value != body.value or body.value in (float("inf"), float("-inf")):
@@ -1374,6 +1396,33 @@ def review_classification_feedback(feedback_id: str, body: FeedbackReviewIn,
     }}
 
 
+@router.get("/classification/models")
+def classification_models(user: User = Depends(require_roles("coordinator", "admin")), db: Session = Depends(get_db)):
+    """Model version, training and activation history. File-backed and framework-scoped."""
+    from ..services import classifier
+    return classifier.get_model_history()
+
+
+@router.post("/classification/rollback")
+def rollback_classification_model(body: ModelRollbackIn, user: User = Depends(require_roles("coordinator", "admin")),
+                                  db: Session = Depends(get_db)):
+    """Activate a previous archived model version, or restore the base synthetic model."""
+    if not body.confirm:
+        raise HTTPException(status_code=422, detail="Set confirm=true to roll back the active model.")
+    from ..services import classifier
+    try:
+        result = classifier.rollback_model(body.version)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Rollback failed: {exc.__class__.__name__}: {str(exc)[:160]}")
+    log_audit(db, user, "Classification model rolled back", "Classification model", result["activeVersion"],
+              f"Active classification model changed to {result['activeVersion']} (requested {body.version or 'base'}). Previous artifact retained in history.")
+    notify(db, "Classification model rolled back", f"{user.name} rolled back the active classification model to {result['activeVersion']}.", "system", "/classification")
+    db.commit()
+    return {"ok": True, "rollback": result, "history": classifier.get_model_history()}
+
+
 @router.post("/classification/retrain")
 def retrain_classification_model(body: RetrainIn, user: User = Depends(require_roles("coordinator", "admin")),
                                  db: Session = Depends(get_db)):
@@ -1408,6 +1457,7 @@ def retrain_classification_model(body: RetrainIn, user: User = Depends(require_r
         used_ids.append(fb.id)
     if len(samples) < min_samples:
         raise HTTPException(status_code=422, detail=f"At least {min_samples} approved feedback sample(s) with usable document text are needed; found {len(samples)}. Review feedback first.")
+    before_eval = classifier.evaluate_model(criteria)
     try:
         meta = classifier.retrain_from_feedback(criteria, samples)
     except ValueError as exc:
@@ -1415,13 +1465,26 @@ def retrain_classification_model(body: RetrainIn, user: User = Depends(require_r
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Retraining failed: {exc.__class__.__name__}: {str(exc)[:160]}")
     evaluation = classifier.evaluate_model(criteria)
+    classifier.record_evaluation(meta["modelVersion"], evaluation)
+    before_acc = (before_eval.get("metrics") or {}).get("accuracy")
+    after_acc = (evaluation.get("metrics") or {}).get("accuracy")
+    degraded = bool(before_acc is not None and after_acc is not None and after_acc < before_acc)
+    comparison = {
+        "beforeAccuracy": before_acc, "afterAccuracy": after_acc,
+        "deltaAccuracy": (round(after_acc - before_acc, 4) if before_acc is not None and after_acc is not None else None),
+        "degradedOnSyntheticHeldOut": degraded,
+        "note": "Explicit coordinator/admin confirmation is the authorization for activation. A degraded synthetic score is reported as a warning, not silently accepted.",
+    }
     log_audit(db, user, "Classification model retrained", "Classification model", meta["modelVersion"],
               f"Controlled retraining from {meta['feedbackSamples']} approved feedback sample(s) ({', '.join(used_ids[:10])}); "
-              "activation of the new local artifact succeeded. Synthetic held-out evaluation does not measure real-world accuracy.")
+              f"activation of the new local artifact succeeded. Held-out accuracy before {before_acc}, after {after_acc}. "
+              "Synthetic held-out evaluation does not measure real-world accuracy.")
     notify(db, "Classification model retrained", f"{user.name} ran controlled retraining with {meta['feedbackSamples']} approved reviewer correction(s). Version {meta['modelVersion']}.", "system", "/classification")
     db.commit()
-    return {"ok": True, "model": meta, "evaluation": evaluation,
-            "note": "The retrained model is active for this framework only. Synthetic held-out metrics remain a wording test, not real-world accuracy."}
+    return {"ok": True, "model": meta, "evaluation": evaluation, "evaluationComparison": comparison,
+            "degradedWarning": degraded,
+            "history": classifier.get_model_history(),
+            "note": "The retrained model is active for this framework only. Synthetic held-out metrics remain a wording test, not real-world accuracy. Use rollback to restore a previous version."}
 
 
 # ===========================================================================

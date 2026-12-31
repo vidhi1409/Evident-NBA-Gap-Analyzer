@@ -1,0 +1,68 @@
+{
+  "artifact": "C:\\Users\\Vidhi Daryani\\.config\\freebuff-desktop\\local-projects\\ec26150c-cab5-4127-9adf-e7234a4c131a\\backend\\model_artifacts\\active_classifier.joblib",
+  "modelVersion": "1.0.0",
+  "method": "tfidf_logreg_hybrid_v1",
+  "signature": "53ba2b086ddb6a68",
+  "criteria": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C8",
+    "C9"
+  ],
+  "trainingSamples": 603,
+  "classes": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C8",
+    "C9"
+  ],
+  "hasDomainModel": true,
+  "corpusStats": {
+    "version": "2.0.0",
+    "splitPolicy": "disjoint phrase pools; no shared content phrases between train and held-out",
+    "train": {
+      "total": 594,
+      "byCategory": {
+        "Policy document": 264,
+        "Course file": 66,
+        "Attainment sheet": 66,
+        "Student record": 66,
+        "Faculty record": 66,
+        "Laboratory record": 66
+      },
+      "byLanguage": {
+        "en": 310,
+        "hi_mr": 284
+      }
+    },
+    "heldout": {
+      "total": 189,
+      "byCategory": {
+        "Policy document": 84,
+        "Course file": 21,
+        "Attainment sheet": 21,
+        "Student record": 21,
+        "Faculty record": 21,
+        "Laboratory record": 21
+      },
+      "byLanguage": {
+        "en": 99,
+        "hi_mr": 90
+      }
+    },
+    "ood": {
+      "train": 32,
+      "heldout": 30
+    }
+  }
+}

@@ -227,15 +227,15 @@ export default function Reminders() {
           <div className="mt-3 grid items-end gap-3 sm:grid-cols-5">
             <label className="block">
               <span className="field-label">Check interval (minutes, 5–1440)</span>
-              <input type="number" min={5} max={1440} className="input h-9 text-[12px]" value={prefForm.reminderScheduleMinutes} onChange={(e) => setPrefForm({ ...prefForm, reminderScheduleMinutes: Number(e.target.value) })} />
+              <input type="text" inputMode="numeric" className="input h-9 text-[12px]" value={prefForm.reminderScheduleMinutes} onChange={(e) => setPrefForm({ ...prefForm, reminderScheduleMinutes: Number(e.target.value) || 0 })} />
             </label>
             <label className="block">
               <span className="field-label">Lead time for due-soon (days, 0–30)</span>
-              <input type="number" min={0} max={30} className="input h-9 text-[12px]" value={prefForm.reminderLeadDays} onChange={(e) => setPrefForm({ ...prefForm, reminderLeadDays: Number(e.target.value) })} />
+              <input type="text" inputMode="numeric" className="input h-9 text-[12px]" value={prefForm.reminderLeadDays} onChange={(e) => setPrefForm({ ...prefForm, reminderLeadDays: Number(e.target.value) || 0 })} />
             </label>
             <label className="block">
               <span className="field-label">Expiry warning lead (days, 0–180)</span>
-              <input type="number" min={0} max={180} className="input h-9 text-[12px]" value={prefForm.reminderExpiryLeadDays} onChange={(e) => setPrefForm({ ...prefForm, reminderExpiryLeadDays: Number(e.target.value) })} />
+              <input type="text" inputMode="numeric" className="input h-9 text-[12px]" value={prefForm.reminderExpiryLeadDays} onChange={(e) => setPrefForm({ ...prefForm, reminderExpiryLeadDays: Number(e.target.value) || 0 })} />
             </label>
             <label className="flex items-start gap-2 text-[11.5px] text-charcoal">
               <input type="checkbox" className="mt-1" checked={prefForm.emailReminders} disabled={!prefs.emailConfigured} onChange={(e) => setPrefForm({ ...prefForm, emailReminders: e.target.checked })} />

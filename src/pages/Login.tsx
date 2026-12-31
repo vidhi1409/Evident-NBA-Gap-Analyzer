@@ -2,53 +2,187 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
+  BarChart3,
   Check,
+  ClipboardCheck,
   Eye,
   EyeOff,
+  FileCheck2,
   Lock,
   Mail,
   ShieldCheck,
   Sparkles,
+  Target,
   TriangleAlert,
+  Users,
 } from 'lucide-react';
 import { BrandLockup, BrandMark } from '../components/Brand';
-import { ReadinessRing } from '../components/Charts';
-import { Avatar, Btn } from '../components/ui';
+import { Btn } from '../components/ui';
 import { useStore } from '../lib/store';
 import { useI18n } from '../lib/i18n';
 import { cn } from '../lib/utils';
 
-const DEMO_ACCOUNTS = [
-  { id: 'u-coord', name: 'Ananya Rao', email: 'ananya.rao@demo-polytechnic.edu.in', password: 'evident2026', role: 'coordinator', initials: 'AR', accent: '#BA9655' },
-  { id: 'u-hod', name: 'Rohan Mehta', email: 'rohan.mehta@demo-polytechnic.edu.in', password: 'evident2026', role: 'hod', initials: 'RM', accent: '#556B2F' },
-  { id: 'u-admin', name: 'Meera Iyer', email: 'meera.iyer@demo-polytechnic.edu.in', password: 'evident2026', role: 'admin', initials: 'MI', accent: '#414F2B' },
+const CAPABILITIES = [
+  { icon: FileCheck2, title: 'Evidence library', text: 'Collect, extract, classify and verify institutional records in one reviewable place.' },
+  { icon: Target, title: 'Gap detection', text: 'See missing, stale and inconsistent evidence against the active NBA framework.' },
+  { icon: BarChart3, title: 'Readiness reports', text: 'Track provisional readiness, attainment and audit packs for your assessment cycle.' },
+] as const;
+
+const AUTHORIZED_ROLES = [
+  { icon: ClipboardCheck, label: 'Accreditation Coordinator' },
+  { icon: Users, label: 'Department Head' },
+  { icon: ShieldCheck, label: 'Administrator' },
 ] as const;
 
 export default function Login() {
   const { currentUser, authenticate, toast } = useStore();
   const { t } = useI18n();
+  const authorizedRoles = AUTHORIZED_ROLES.map((role) => ({
+    icon: role.icon,
+    label: role.label === 'Accreditation Coordinator'
+      ? t('Accreditation Coordinator')
+      : role.label === 'Department Head'
+        ? t('Department Head')
+        : t('Administrator'),
+  }));
   const navigate = useNavigate();
   const location = useLocation();
-  const [selectedId, setSelectedId] = useState('u-coord');
-  const [email, setEmail] = useState('ananya.rao@demo-polytechnic.edu.in');
-  const [password, setPassword] = useState('evident2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [needsBootstrap, setNeedsBootstrap] = useState(false);
+  const [setup, setSetup] = useState({ institutionName: '', name: '', email: '', password: '', cycleLabel: '2026-27', departmentName: '', departmentShortName: '', programName: '' });
+  const [panel, setPanel] = useState<'none' | 'forgot' | 'reset'>('none');
+  const [recover, setRecover] = useState({ email: '', code: '', newPassword: '' });
+  const [notice, setNotice] = useState('');
+  const [recoverError, setRecoverError] = useState('');
+  const [recoverBusy, setRecoverBusy] = useState(false);
+
+  function openPanel(next: 'forgot' | 'reset') {
+    setNotice('');
+    setRecoverError('');
+    setRecover({ email: email.trim(), code: '', newPassword: '' });
+    setPanel(next);
+  }
+
+  async function requestReset() {
+    setNotice('');
+    setRecoverError('');
+    const target = (recover.email || email).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      setRecoverError('Enter your institutional email address first.');
+      return;
+    }
+    setRecoverBusy(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: target }),
+      });
+      setRecoverBusy(false);
+      if (!res.ok) {
+        setRecoverError('Recovery could not be started. Try again shortly.');
+        return;
+      }
+      setNotice('If the address belongs to an active account, recovery instructions have been sent.');
+    } catch {
+      setRecoverBusy(false);
+      setRecoverError('Cannot reach the server. Check your connection and try again.');
+    }
+  }
+
+  async function submitReset(e: FormEvent) {
+    e.preventDefault();
+    setNotice('');
+    setRecoverError('');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recover.email.trim())) {
+      setRecoverError('Enter your institutional email address.');
+      return;
+    }
+    if (!recover.code.trim()) {
+      setRecoverError('Enter the one-time recovery code.');
+      return;
+    }
+    if (recover.newPassword.length < 8) {
+      setRecoverError('Use a new password with at least 8 characters.');
+      return;
+    }
+    setRecoverBusy(true);
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: recover.email.trim(), token: recover.code.trim(), newPassword: recover.newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setRecoverBusy(false);
+      if (!res.ok) {
+        setRecoverError(typeof data.detail === 'string' ? data.detail : 'The recovery code is invalid or has expired.');
+        return;
+      }
+      setPanel('none');
+      setEmail(recover.email.trim());
+      setPassword('');
+      setRecover({ email: '', code: '', newPassword: '' });
+      setNotice('Password reset. Sign in with your new password.');
+    } catch {
+      setRecoverBusy(false);
+      setRecoverError('Cannot reach the server. Check your connection and try again.');
+    }
+  }
 
   useEffect(() => {
     if (currentUser) navigate('/', { replace: true });
   }, [currentUser, navigate]);
 
-  const demoUsers = DEMO_ACCOUNTS;
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/bootstrap')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setNeedsBootstrap(Boolean(data.needsBootstrap));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
-  function selectDemo(userId: string) {
-    const u = DEMO_ACCOUNTS.find((x) => x.id === userId);
-    if (!u) return;
-    setSelectedId(userId);
-    setEmail(u.email);
-    setPassword('evident2026');
+  async function submitSetup(e: FormEvent) {
+    e.preventDefault();
     setError('');
+    if (setup.password.length < 8) {
+      setError('Use a password with at least 8 characters.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/auth/bootstrap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(setup),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data.detail === 'string' ? data.detail : 'Initial setup failed. Check the details and try again.');
+        setBusy(false);
+        return;
+      }
+      const result = await authenticate(setup.email, setup.password);
+      setBusy(false);
+      if (!result.ok) {
+        setError(result.error ?? 'Administrator created. Sign in with your new account.');
+        setNeedsBootstrap(false);
+        return;
+      }
+      toast('Institution workspace created.');
+      navigate('/', { replace: true });
+    } catch {
+      setBusy(false);
+      setError('Initial setup failed. Check that the backend is running.');
+    }
   }
 
   async function submit(e: FormEvent) {
@@ -59,7 +193,7 @@ export default function Login() {
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Enter a valid email address, for example name@demo-polytechnic.edu.in.');
+      setError('Enter a valid email address, for example name@institution.ac.in.');
       return;
     }
     if (!password) {
@@ -76,6 +210,50 @@ export default function Login() {
     toast('Signed in to the workspace.');
     const from = (location.state as { from?: string } | null)?.from ?? '/';
     navigate(from, { replace: true });
+  }
+
+  if (needsBootstrap) {
+    return (
+      <div className="min-h-screen bg-ivory px-5 py-10 sm:px-10">
+        <div className="mx-auto w-full max-w-[620px]">
+          <div className="flex items-center gap-2.5">
+            <BrandMark size={38} />
+            <div>
+              <p className="font-display text-[20px] font-extrabold leading-none tracking-[-0.04em] text-olive-900">Evident</p>
+              <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">NBA Accreditation Intelligence</p>
+            </div>
+          </div>
+          <div className="card mt-6 p-6 sm:p-8">
+            <p className="eyebrow text-olive-700">First-time setup</p>
+            <h1 className="mt-2 font-display text-[27px] font-extrabold tracking-[-0.03em] text-charcoal">Set up your institution workspace</h1>
+            <p className="mt-2 text-[12.5px] leading-relaxed text-muted">Create the first administrator account. Use real institutional details. You can add departments, programmes, staff and accreditation cycles after you sign in.</p>
+            <form onSubmit={submitSetup} className="mt-6 space-y-4" noValidate>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label className="field-label" htmlFor="setup-inst">Institution name</label><input id="setup-inst" className="input" required value={setup.institutionName} onChange={(e) => setSetup({ ...setup, institutionName: e.target.value })} placeholder="Name of your polytechnic" /></div>
+                <div><label className="field-label" htmlFor="setup-cycle">Assessment cycle</label><input id="setup-cycle" className="input" required value={setup.cycleLabel} onChange={(e) => setSetup({ ...setup, cycleLabel: e.target.value })} placeholder="2026-27" /></div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label className="field-label" htmlFor="setup-name">Administrator name</label><input id="setup-name" className="input" required value={setup.name} onChange={(e) => setSetup({ ...setup, name: e.target.value })} placeholder="Full name" /></div>
+                <div><label className="field-label" htmlFor="setup-email">Administrator email</label><input id="setup-email" type="email" className="input" required value={setup.email} onChange={(e) => setSetup({ ...setup, email: e.target.value })} placeholder="name@institution.ac.in" /></div>
+              </div>
+              <div><label className="field-label" htmlFor="setup-pw">Administrator password</label><input id="setup-pw" type="password" className="input" required minLength={8} value={setup.password} onChange={(e) => setSetup({ ...setup, password: e.target.value })} placeholder="At least 8 characters" /></div>
+              <div className="rounded-[14px] border border-stone/70 bg-cream/40 p-4">
+                <p className="font-display text-[12px] font-bold text-charcoal">First department and programme (optional)</p>
+                <p className="mt-1 text-[11px] text-muted">You can add more departments and programmes later. The official NBA 2019 Diploma Engineering framework is selected by default.</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <input aria-label="Department name" className="input" value={setup.departmentName} onChange={(e) => setSetup({ ...setup, departmentName: e.target.value })} placeholder="Department name (for example Computer Engineering)" />
+                  <input aria-label="Department short code" className="input" value={setup.departmentShortName} onChange={(e) => setSetup({ ...setup, departmentShortName: e.target.value })} placeholder="Short code (for example CSE)" />
+                  <input aria-label="Programme name" className="input sm:col-span-2" value={setup.programName} onChange={(e) => setSetup({ ...setup, programName: e.target.value })} placeholder="Programme name (optional)" />
+                </div>
+              </div>
+              {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+              <Btn type="submit" size="lg" className="w-full" disabled={busy}>{busy ? 'Creating workspace…' : <>Create workspace<ArrowRight size={16} /></>}</Btn>
+            </form>
+          </div>
+          <p className="mt-4 text-center text-[10.5px] text-muted">Evident — Accreditation Readiness Platform</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -102,65 +280,33 @@ export default function Login() {
             Evident turns scattered academic records into a continuous, reviewable accreditation readiness workspace — so your team can see the gaps early and act on them calmly.
           </p>
 
-          {/* Analytical illustration */}
-          <div className="relative mt-10 h-[238px] max-w-[510px]" aria-hidden="true">
-            <div className="absolute left-0 top-3 w-[330px] rotate-[-2.2deg] rounded-[22px] border border-ivory/12 bg-white/[0.055] p-5 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)] backdrop-blur-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-display text-[9.5px] font-bold uppercase tracking-[0.18em] text-ivory/40">Institution readiness</p>
-                  <p className="mt-1 font-display text-[15px] font-extrabold tracking-[-0.02em] text-ivory">Demo Polytechnic</p>
-                </div>
-                <span className="rounded-full bg-sage/15 px-2.5 py-1 text-[10px] font-bold text-sage">Month 3 · Final review</span>
+          {/* Capability illustration (no institutional data) */}
+          <div className="mt-10 grid max-w-[500px] gap-3" aria-hidden="true">
+            {CAPABILITIES.map((item, i) => (
+              <div
+                key={item.title}
+                className={cn(
+                  'flex items-start gap-3.5 rounded-[18px] border border-ivory/12 bg-white/[0.055] p-4 shadow-[0_26px_50px_-34px_rgba(0,0,0,0.65)] backdrop-blur-sm',
+                  i === 0 && 'mr-10 rotate-[-1.4deg]',
+                  i === 1 && 'ml-6 rotate-[1.6deg]',
+                  i === 2 && 'mr-4 rotate-[-0.8deg]',
+                )}
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-ivory/12 bg-olive-950/45 text-gold-light">
+                  <item.icon size={18} strokeWidth={1.9} />
+                </span>
+                <span>
+                  <span className="block font-display text-[13px] font-bold text-ivory">{item.title}</span>
+                  <span className="mt-1 block text-[11.5px] leading-relaxed text-ivory/55">{item.text}</span>
+                </span>
               </div>
-              <div className="mt-5 flex items-end justify-between gap-4">
-                <div>
-                  <p className="font-display text-[46px] font-extrabold leading-none tracking-[-0.05em] text-ivory tabular">68<span className="ml-0.5 text-[24px] text-gold-light">%</span></p>
-                  <p className="mt-1.5 text-[11px] text-ivory/45">Evidence readiness · up from 54% at baseline</p>
-                </div>
-                <div className="flex h-[54px] items-end gap-1.5 pb-1">
-                  {[34, 44, 39, 56, 52, 68, 74, 88].map((h, i) => (
-                    <span key={i} className={cn('w-[7px] rounded-full', i > 5 ? 'bg-gold' : 'bg-sage/70')} style={{ height: `${h}%` }} />
-                  ))}
-                </div>
-              </div>
-              <div className="mt-5 grid grid-cols-3 gap-2.5">
-                {[
-                  ['Illustrative marks', '640/1000'],
-                  ['Verified evidence', '42'],
-                  ['Open gaps', '18'],
-                ].map(([l, v]) => (
-                  <div key={l} className="rounded-[12px] border border-ivory/10 bg-ivory/[0.045] px-3 py-2.5">
-                    <p className="text-[9.5px] text-ivory/40">{l}</p>
-                    <p className="mt-0.5 font-display text-[15px] font-extrabold text-ivory tabular">{v}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="absolute right-0 top-[86px] w-[186px] rotate-[3.5deg] rounded-[20px] border border-ivory/14 bg-olive-900/85 p-4 shadow-[0_26px_50px_-24px_rgba(0,0,0,0.65)]">
-              <div className="flex items-center justify-between">
-                <span className="font-display text-[9px] font-bold uppercase tracking-[0.16em] text-ivory/40">Criterion 3</span>
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gold text-olive-950"><Check size={13} strokeWidth={3} /></span>
-              </div>
-              <p className="mt-2 font-display text-[12px] font-bold leading-snug text-ivory">CO–PO attainment reviewed</p>
-              <div className="mt-3 space-y-1.5">
-                <div className="flex justify-between text-[10px] text-ivory/55"><span>Reported CO2</span><span className="font-semibold text-gold-light tabular">82%</span></div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full w-[82%] rounded-full bg-gold" /></div>
-                <div className="flex justify-between text-[10px] text-ivory/55"><span>Recalculated</span><span className="font-semibold text-ivory tabular">68%</span></div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full w-[68%] rounded-full bg-sage" /></div>
-              </div>
-            </div>
-
-            <div className="absolute bottom-1 left-[262px] flex rotate-[-1deg] items-center gap-2 rounded-full border border-gold/30 bg-olive-950/80 px-3.5 py-2 shadow-lg backdrop-blur">
-              <span className="h-1.5 w-1.5 rounded-full bg-gold" />
-              <span className="font-display text-[10.5px] font-bold text-ivory/80">18 gaps prioritized · next best action ready</span>
-            </div>
+            ))}
           </div>
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-ivory/10 pt-5 text-[10.5px] text-ivory/35">
-          <span>XMEGA Internship Program · Team B</span>
-          <span className="inline-flex items-center gap-1.5"><ShieldCheck size={12} /> Synthetic demonstration · Internal readiness only</span>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-ivory/10 pt-5 text-[10.5px] text-ivory/40">
+          <span>Evident — Accreditation Readiness Platform</span>
+          <span className="inline-flex items-center gap-1.5"><ShieldCheck size={12} /> Internal readiness workspace · Not an official NBA tool</span>
         </div>
       </section>
 
@@ -177,7 +323,6 @@ export default function Login() {
               <p className="mt-1 text-[8.5px] font-semibold uppercase tracking-[0.16em] text-muted">NBA Accreditation Intelligence</p>
             </div>
           </div>
-          <span className="chip chip-olive">Demo</span>
         </div>
 
         <div className="relative z-10 mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-center py-10 lg:py-6">
@@ -186,59 +331,24 @@ export default function Login() {
             Sign in to your readiness workspace.
           </h2>
           <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
-            Use a demonstration account below. No real institutional credentials are needed. <span className="text-charcoal">{t('Sign in')} · {t('Language')}: हिन्दी / मराठी</span>
+            Enter your institutional email address and password.
           </p>
 
-          {/* Demo accounts */}
-          <div className="mt-6">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="field-label mb-0">Demonstration accounts</p>
-              <span className="text-[10.5px] font-medium text-muted">Synthetic access</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Choose a demonstration account">
-              {demoUsers.map((u) => {
-                const active = selectedId === u.id;
-                return (
-                  <button
-                    key={u.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => selectDemo(u.id)}
-                    className={cn(
-                      'group relative rounded-[15px] border px-2.5 pb-2.5 pt-3 text-left transition-all duration-200',
-                      active
-                        ? 'border-olive-500 bg-olive-50/80 shadow-[0_10px_24px_-18px_rgba(65,79,43,0.7)]'
-                        : 'border-stone bg-cream/40 hover:border-olive-300 hover:bg-olive-50/40',
-                    )}
-                  >
-                    <span className="flex items-start justify-between">
-                      <Avatar initials={u.initials} accent={u.accent} size={30} />
-                      <span className={cn('flex h-4 w-4 items-center justify-center rounded-full border transition-colors', active ? 'border-olive-600 bg-olive-600 text-ivory' : 'border-stone bg-ivory text-transparent')}>
-                        <Check size={10} strokeWidth={3} />
-                      </span>
-                    </span>
-                    <span className="mt-2 block font-display text-[11.5px] font-extrabold leading-tight text-charcoal">{u.name.split(' ')[0]}</span>
-                    <span className="mt-0.5 block text-[10px] leading-tight text-muted">
-                      {u.role === 'coordinator' ? 'Coordinator' : u.role === 'hod' ? 'Dept. Head' : 'Administrator'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-2 text-[11px] leading-snug text-muted">
-              {selectedId === 'u-coord' && 'Ananya Rao reviews evidence, resolves gaps, validates attainment and simulates scores.'}
-              {selectedId === 'u-hod' && 'Rohan Mehta manages Computer Engineering evidence, uploads corrections and tracks departmental gaps.'}
-              {selectedId === 'u-admin' && 'Meera Iyer manages accounts, departments, framework settings and the audit trail.'}
-            </p>
-          </div>
+          <section className="mt-5 rounded-[14px] border border-stone/70 bg-cream/40 p-3.5" aria-labelledby="authorized-roles-title">
+            <p id="authorized-roles-title" className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-olive-800">{t('Authorized User Roles')}</p>
+            <ul className="mt-2.5 grid grid-cols-3 gap-2">
+              {authorizedRoles.map((role) => (
+                <li key={role.label} className="flex flex-col items-center gap-1.5 rounded-[10px] border border-stone/60 bg-ivory/80 px-1.5 py-2.5 text-center">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-olive-50 text-olive-700" aria-hidden="true">
+                    <role.icon size={14} strokeWidth={1.9} />
+                  </span>
+                  <span className="text-[10px] font-semibold leading-tight text-charcoal">{role.label}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-          <div className="my-5 flex items-center gap-3">
-            <span className="h-px flex-1 bg-stone/70" />
-            <span className="font-display text-[10px] font-bold uppercase tracking-[0.14em] text-muted/70">or continue with email</span>
-            <span className="h-px flex-1 bg-stone/70" />
-          </div>
-
-          <form onSubmit={submit} noValidate className="space-y-4" aria-describedby={error ? 'login-error' : undefined}>
+          <form onSubmit={submit} noValidate className="mt-5 space-y-4" aria-describedby={error ? 'login-error' : undefined}>
             <div>
               <label className="field-label" htmlFor="login-email">Institutional email</label>
               <div className="relative">
@@ -248,19 +358,16 @@ export default function Login() {
                   type="email"
                   autoComplete="username"
                   value={email}
-                  onChange={(e) => { setEmail(e.target.value); setSelectedId(''); setError(''); }}
+                  onChange={(e) => { setEmail(e.target.value); setError(''); }}
                   className={cn('input h-12 pl-10', error && 'border-burgundy/60 focus:border-burgundy focus:ring-burgundy/10')}
-                  placeholder="name@demo-polytechnic.edu.in"
+                  placeholder="Enter your institutional email"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? 'login-error' : undefined}
                 />
               </div>
             </div>
             <div>
-              <div className="flex items-center justify-between">
-                <label className="field-label" htmlFor="login-password">Password</label>
-                <span className="text-[11px] font-medium text-muted">Demo password: <span className="font-mono text-[10.5px] text-charcoal">evident2026</span></span>
-              </div>
+              <label className="field-label" htmlFor="login-password">Password</label>
               <div className="relative">
                 <Lock size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
                 <input
@@ -270,7 +377,7 @@ export default function Login() {
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setError(''); }}
                   className={cn('input h-12 pl-10 pr-11', error && 'border-burgundy/60 focus:border-burgundy focus:ring-burgundy/10')}
-                  placeholder="Enter password"
+                  placeholder="Enter your password"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? 'login-error' : undefined}
                 />
@@ -285,6 +392,57 @@ export default function Login() {
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-semibold">
+              {panel === 'none' ? (
+                <>
+                  <button type="button" onClick={() => openPanel('forgot')} className="text-olive-700 hover:text-olive-900 hover:underline">Forgot password?</button>
+                  <button type="button" onClick={() => openPanel('reset')} className="text-olive-700 hover:text-olive-900 hover:underline">Use a recovery code</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setPanel('none')} className="text-olive-700 hover:text-olive-900 hover:underline">Back to sign in</button>
+              )}
+            </div>
+
+            {panel === 'forgot' && (
+              <div className="space-y-2.5 rounded-[14px] border border-stone/70 bg-cream/40 p-3.5">
+                <p className="font-display text-[12px] font-bold text-charcoal">Password recovery</p>
+                <p className="text-[11.5px] leading-relaxed text-muted">Enter your institutional email above. If email delivery is configured, the server sends a one-time code. If email is not configured, ask an administrator for a recovery code.</p>
+                <Btn type="button" variant="secondary" size="sm" onClick={requestReset} disabled={recoverBusy}>{recoverBusy ? 'Sending…' : 'Send recovery instructions'}</Btn>
+              </div>
+            )}
+
+            {panel === 'reset' && (
+              <div className="space-y-3 rounded-[14px] border border-stone/70 bg-cream/40 p-3.5">
+                <p className="font-display text-[12px] font-bold text-charcoal">Reset with a recovery code</p>
+                <div>
+                  <label className="field-label" htmlFor="recover-email">Institutional email</label>
+                  <input id="recover-email" type="email" autoComplete="username" className="input h-10" value={recover.email} onChange={(e) => setRecover({ ...recover, email: e.target.value })} />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="recover-code">Recovery code</label>
+                  <input id="recover-code" autoComplete="one-time-code" className="input h-10 font-mono text-[12px]" value={recover.code} onChange={(e) => setRecover({ ...recover, code: e.target.value })} />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="recover-pw">New password</label>
+                  <input id="recover-pw" type="password" autoComplete="new-password" className="input h-10" value={recover.newPassword} onChange={(e) => setRecover({ ...recover, newPassword: e.target.value })} placeholder="At least 8 characters" />
+                </div>
+                <Btn type="button" variant="primary" size="sm" onClick={submitReset} disabled={recoverBusy}>{recoverBusy ? 'Saving…' : 'Reset password'}</Btn>
+              </div>
+            )}
+
+            {recoverError && (
+              <div role="alert" className="flex items-start gap-2 rounded-[12px] border border-burgundy/20 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] font-medium leading-snug text-wine">
+                <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{recoverError}</span>
+              </div>
+            )}
+            {notice && (
+              <div role="status" className="flex items-start gap-2 rounded-[12px] border border-olive-200 bg-olive-50/70 px-3 py-2.5 text-[12px] font-medium leading-snug text-olive-900">
+                <Check size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{notice}</span>
+              </div>
+            )}
+
             {error && (
               <div id="login-error" role="alert" className="flex items-start gap-2 rounded-[12px] border border-burgundy/20 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] font-medium leading-snug text-wine">
                 <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -296,28 +454,28 @@ export default function Login() {
               {busy ? (
                 <>
                   <span className="h-4 w-4 animate-spin-slow rounded-full border-2 border-ivory/40 border-t-ivory" aria-hidden="true" />
-                  Preparing workspace…
+                  Signing in…
                 </>
               ) : (
                 <>
-                  Sign in as {demoUsers.find((u) => u.email === email.trim().toLowerCase())?.name.split(' ')[0] ?? 'demo user'}
+                  Sign in
                   <ArrowRight size={16} />
                 </>
               )}
             </Btn>
           </form>
 
-          <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-muted">
+          <p className="mt-5 flex items-start gap-2 text-[11px] leading-relaxed text-muted">
             <ShieldCheck size={14} className="mt-[2px] shrink-0 text-olive-600" aria-hidden="true" />
             <span>
-              All names, records and scores are synthetic demonstration data. Evident is an internal readiness assistant and does not replace official NBA evaluation.
+              Evident is an internal accreditation readiness assistant. Estimated scores are provisional and do not replace official NBA evaluation.
             </span>
           </p>
         </div>
 
         <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-stone/60 pt-4 text-[10.5px] text-muted lg:pt-5">
-          <span>XMEGA Internship Program · Team B</span>
-          <span>Need access? <button type="button" onClick={() => selectDemo('u-coord')} className="link">Use the coordinator demo</button></span>
+          <span>Evident — Accreditation Readiness Platform</span>
+          <span>Authorized institutional access only</span>
         </div>
       </section>
     </div>

@@ -295,14 +295,23 @@ export function Segmented<T extends string>({
 
 function useOverlay(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
+  // Keep the latest callback without restarting the focus effect on every render.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCloseRef.current();
+        return;
+      }
       if (e.key === 'Tab' && ref.current) {
         const nodes = ref.current.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])',
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
         );
         if (nodes.length === 0) return;
         const first = nodes[0];
@@ -320,8 +329,16 @@ function useOverlay(open: boolean, onClose: () => void) {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const t = setTimeout(() => {
-      const target = ref.current?.querySelector<HTMLElement>('[data-autofocus], input:not([type=hidden]), select, textarea, button');
-      target?.focus();
+      const root = ref.current;
+      if (!root) return;
+      // Prefer the intended field over the header close button.
+      const preferred =
+        root.querySelector<HTMLElement>('[data-autofocus]') ??
+        root.querySelector<HTMLElement>(
+          'input:not([type="hidden"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]',
+        ) ??
+        root.querySelector<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+      preferred?.focus({ preventScroll: false });
     }, 40);
     return () => {
       document.removeEventListener('keydown', onKey);
@@ -329,7 +346,7 @@ function useOverlay(open: boolean, onClose: () => void) {
       clearTimeout(t);
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
   return ref;
 }
 

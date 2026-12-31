@@ -45,7 +45,7 @@ def framework_detail(db: Session, f: FrameworkVersion) -> dict:
     return out
 
 
-def _normalise_criteria(items, is_demo: bool = True) -> list[dict]:
+def _normalise_criteria(items, is_demo: bool = True, sanitise_official_clone: bool = False) -> list[dict]:
     out = []
     codes = set()
     for idx, c in enumerate(items):
@@ -89,8 +89,17 @@ def _normalise_criteria(items, is_demo: bool = True) -> list[dict]:
         raw_rules = data.get("rules")
         if raw_rules is None and isinstance(c, FrameworkCriterion):
             raw_rules = c.rules or []
+        # Cloning the published official framework must not carry forward its externally
+        # validated stamp into an editable draft. Direct API submissions claiming external
+        # validation are still rejected by normalise_rules.
+        sanitised_rules = []
+        for raw_rule in (raw_rules or []):
+            rr = dict(raw_rule) if isinstance(raw_rule, dict) else raw_rule
+            if sanitise_official_clone and isinstance(rr, dict) and rr.get("validationStatus") in ("externally_validated", "official_source_verified"):
+                rr["validationStatus"] = "source_declared"
+            sanitised_rules.append(rr)
         try:
-            rules = normalise_rules(raw_rules or [], code, sorted(sub_codes), marks, is_demo)
+            rules = normalise_rules(sanitised_rules, code, sorted(sub_codes), marks, is_demo)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         out.append({
@@ -261,7 +270,10 @@ def create_framework(body: FrameworkCreateIn, user: User = Depends(require_roles
     if body.criteria is not None:
         normalised = _normalise_criteria(body.criteria, body.isDemoConfiguration)
     elif source:
-        normalised = _normalise_criteria(source.criteria, body.isDemoConfiguration)
+        normalised = _normalise_criteria(
+            source.criteria, body.isDemoConfiguration,
+            sanitise_official_clone=(source.validation_status == "official_source_verified"),
+        )
     else:
         raise HTTPException(status_code=422, detail="Provide criteria or a source framework to clone.")
     validation_status = "demo_provisional" if body.isDemoConfiguration else ("source_declared" if body.sourceReference.strip() else "unvalidated")
@@ -271,6 +283,7 @@ def create_framework(body: FrameworkCreateIn, user: User = Depends(require_roles
         source_reference=body.sourceReference.strip(), publication_info=body.publicationInfo.strip(),
         notes=body.notes.strip(), is_demo_configuration=body.isDemoConfiguration, created_at=now_iso(),
         created_by=user.name, approved_by=None, approved_at=None, validation_status=validation_status,
+        eligibility_rules=body.eligibilityRules if body.eligibilityRules is not None else ((source.eligibility_rules or {}) if source else {}),
     )
     _set_criteria(db, fw, normalised)
     db.add(fw)
@@ -305,6 +318,14 @@ def update_framework(framework_id: str, body: FrameworkUpdateIn, user: User = De
             setattr(fw, attr, value)
     if "isDemoConfiguration" in fields and fields["isDemoConfiguration"] is not None:
         fw.is_demo_configuration = bool(fields["isDemoConfiguration"])
+    if "eligibilityRules" in fields and fields["eligibilityRules"] is not None:
+        raw_elig = fields["eligibilityRules"]
+        if not isinstance(raw_elig, dict):
+            raise HTTPException(status_code=422, detail="Eligibility rules must be a JSON object.")
+        for key in ("requiredInputs", "outcomes"):
+            if key in raw_elig and not isinstance(raw_elig[key], list):
+                raise HTTPException(status_code=422, detail=f"Eligibility '{key}' must be a list.")
+        fw.eligibility_rules = raw_elig
     fw.validation_status = "demo_provisional" if fw.is_demo_configuration else ("source_declared" if fw.source_reference else "unvalidated")
     if not fw.label:
         raise HTTPException(status_code=422, detail="Framework label is required.")

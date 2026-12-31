@@ -24,11 +24,42 @@ interface ScoringResult {
   mode: string; provisional: boolean; readiness: number; marks: number; maxMarks: number;
   evidenceCompleteness?: number; internalReadiness?: number; provisionalMarks?: number; validatedMarks?: number;
   officialDecision: null | string; frameworkId?: string; frameworkLabel?: string; cycleLabel?: string;
+  readinessBand?: { label: string; basis: string; marksPercent: number; official: boolean; note: string };
   frameworkValidation?: { status: string; label: string; reason: string; official: boolean };
   breakdown: BreakdownItem[]; kind?: string; note?: string;
+  eligibility?: {
+    status: string; outcomeCode: string; expectedOutcome: string; label: string; reason: string;
+    missingInputs: string[]; requiredInputs: { key: string; label: string; unit?: string }[];
+    inputs: Record<string, number | null>; outcomes: { id: string; label: string; minScore: number | null; status: string; satisfied: boolean; conditions: { id: string; label: string; passed: boolean; detail: string }[] }[];
+    source?: string; officialDecision: null | string; provisionalDisclaimer?: string;
+  };
+  expectedSimulatedOutcome?: { code: string; label: string; status: string; hypothetical: boolean; disclaimer?: string };
 }
 
 interface DeclaredInput { key: string; label: string; unit?: string; required: boolean; ruleId: string; criterionId: string; ruleType: string }
+
+interface ScoreReason {
+  criterionId: string; name: string; maxMarks: number; estimatedMarks: number; validatedMarks: number | null;
+  validatedNote: string | null; rule: string; explanation: string; missingRequirements: string[];
+  inputs: { key: string; label: string; value: number | null; unit: string; source: string; ruleId: string }[];
+  qualityLimitations: string[]; verificationLimitations: string; pendingVerificationCount: number;
+  remainingPotential: number; remainingPotentialNote: string;
+}
+interface TraceDoc {
+  documentId: string; fileName: string; title: string; academicYear: string; departmentId: string; version: number;
+  status: string; reviewer: string; verifiedAt: string | null; extractedPassage: string | null;
+  pageReferenceNote: string; versions: { version: number; fileName: string; replacedAt: string; replacedBy: string }[];
+  route: string;
+}
+interface TraceRule {
+  ruleId: string; title: string; type: string; target: string; maxMarks: number; scoreContribution: number;
+  status: string; validationStatus: string; formula: string; explanation: string;
+  requirements: { label: string; subCode: string; satisfied: boolean; documents: TraceDoc[] }[];
+}
+interface TraceResult {
+  frameworkId: string; cycleLabel: string; scopeNote: string; chain: string[]; limitations: string[];
+  criteria: { criterionId: string; name: string; maxMarks: number; estimatedMarks: number; rules: TraceRule[] }[];
+}
 
 const STATUS_TONE: Record<string, 'sage' | 'olive' | 'gold' | 'danger' | 'neutral'> = {
   calculated: 'sage', partial: 'gold', not_satisfied: 'danger', not_calculable: 'gold',
@@ -51,6 +82,23 @@ export default function Scoring() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [explain, setExplain] = useState<Record<string, ScoreReason>>({});
+  const [trace, setTrace] = useState<TraceResult | null>(null);
+  const [traceId, setTraceId] = useState('');
+  const [traceError, setTraceError] = useState('');
+
+  const loadTrace = useCallback(async (criterionId: string) => {
+    setTraceId(criterionId);
+    setTraceError('');
+    try {
+      const q = programmeId && programmeId !== 'all' ? `&programmeId=${encodeURIComponent(programmeId)}` : '';
+      const res = await api<TraceResult>(`/api/scoring/traceability?criterionId=${encodeURIComponent(criterionId)}${q}`);
+      setTrace(res);
+    } catch (err) {
+      setTrace(null);
+      setTraceError(errorMessage(err));
+    }
+  }, [programmeId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -59,6 +107,8 @@ export default function Scoring() {
       const q = programmeId && programmeId !== 'all' ? `?programmeId=${encodeURIComponent(programmeId)}` : '';
       const res = await api<ScoringResult>(`/api/scoring/current${q}`);
       setScoring(res);
+      const ex = await api<{ criteria: ScoreReason[] }>(`/api/scoring/explain${q ? `?programmeId=${encodeURIComponent(programmeId)}` : ''}`).catch(() => ({ criteria: [] }));
+      setExplain(Object.fromEntries(ex.criteria.map((c) => [c.criterionId, c])));
       if (canEdit) {
         const inp = await api<{ items: { key: string; value: number; unit: string; programmeId: string }[]; declaredInputs: DeclaredInput[] }>(
           `/api/scoring/inputs?programmeId=${encodeURIComponent(programmeId === 'all' ? 'ALL' : programmeId)}`,
@@ -198,7 +248,44 @@ export default function Scoring() {
             <Badge tone="neutral">{t('Framework')}: {scoring.frameworkLabel ?? scoring.frameworkId ?? '—'}</Badge>
             <Badge tone="neutral">{t('Cycle')}: {scoring.cycleLabel ?? '—'}</Badge>
             <Badge tone={scoring.frameworkValidation?.official ? 'sage' : 'gold'}>{scoring.frameworkValidation?.label ?? t('Provisional')}</Badge>
+            {scoring.readinessBand && <Badge tone="olive">{scoring.readinessBand.label} · {scoring.readinessBand.marksPercent}%</Badge>}
           </div>
+          {scoring.readinessBand && <p className="text-[10.5px] leading-snug text-muted">{scoring.readinessBand.basis} {scoring.readinessBand.note}</p>}
+
+          {scoring.eligibility && (
+            <section className="card p-4 sm:p-5" aria-labelledby="sc-elig-title">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 id="sc-elig-title" className="section-title">{t('Eligibility and simulated outcome')}</h2>
+                  <p className="mt-1 text-[11px] text-muted">{scoring.eligibility.reason}</p>
+                </div>
+                <Badge tone={scoring.eligibility.status === 'evaluated' ? (scoring.eligibility.outcomeCode === 'not_accredited' ? 'gold' : 'sage') : 'neutral'}>{scoring.eligibility.expectedOutcome}</Badge>
+              </div>
+              {scoring.eligibility.status !== 'not_configured' && (
+                <>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {scoring.eligibility.requiredInputs.map((inp) => (
+                      <Badge key={inp.key} tone={scoring.eligibility?.inputs?.[inp.key] === null || scoring.eligibility?.inputs?.[inp.key] === undefined ? 'gold' : 'olive'}>{inp.label}: {scoring.eligibility?.inputs?.[inp.key] === null || scoring.eligibility?.inputs?.[inp.key] === undefined ? t('missing') : `${scoring.eligibility?.inputs[inp.key]}${inp.unit ? ` ${inp.unit}` : ''}`}</Badge>
+                    ))}
+                  </div>
+                  <div className="mt-3 grid gap-2 lg:grid-cols-2">
+                    {scoring.eligibility.outcomes.map((o) => (
+                      <div key={o.id} className="rounded-[12px] border border-stone/65 bg-cream/35 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-display text-[12px] font-extrabold text-charcoal">{o.label}</span><Badge tone={o.satisfied ? 'sage' : 'neutral'}>{o.status.replace(/_/g, ' ')}</Badge></div>
+                        <ul className="mt-1.5 space-y-1">
+                          {o.conditions.map((c) => (
+                            <li key={c.id} className="text-[11px] leading-snug text-charcoal/80"><span className={c.passed ? 'font-semibold text-forest' : 'font-semibold text-[#8a452f]'}>{c.passed ? '✓' : '✗'}</span> {c.label}<span className="block text-[10.5px] text-muted">{c.detail}</span></li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                  {scoring.eligibility.source && <p className="mt-2 text-[10px] text-muted">{t('Rule source')}: {scoring.eligibility.source}</p>}
+                </>
+              )}
+              <p className="mt-2 text-[10.5px] text-muted">{t('Official decision')}: {t('not issued')}. {scoring.eligibility.provisionalDisclaimer ?? t('Simulated internal estimate only. A high score alone does not establish eligibility.')}</p>
+            </section>
+          )}
 
           {criteriaWithRules.length === 0 ? (
             <div className="card p-6">
@@ -217,8 +304,69 @@ export default function Scoring() {
                         {(crit.duplicatesExcluded ?? 0) > 0 && <> · {crit.duplicatesExcluded} {t('duplicate evidence copy excluded')}</>}
                       </p>
                     </div>
-                    <div className="w-32"><ProgressBar value={crit.coverage} tone="olive" label={`${crit.criterionId} ${crit.coverage}%`} /></div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-28"><ProgressBar value={crit.coverage} tone="olive" label={`${crit.criterionId} ${crit.coverage}%`} /></div>
+                      {user.role !== 'faculty' && (
+                        <Btn variant="secondary" size="sm" onClick={() => void loadTrace(crit.criterionId)}>{t('Trace evidence')}</Btn>
+                      )}
+                    </div>
                   </div>
+                  {explain[crit.criterionId] && (
+                    <details className="mt-3 rounded-[12px] border border-olive-100 bg-olive-50/40 px-3 py-2.5">
+                      <summary className="cursor-pointer font-display text-[11.5px] font-bold text-olive-900">{t('Why this score?')} · {t('Inputs, evidence and limitations')}</summary>
+                      <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-charcoal/85">
+                        <p>{explain[crit.criterionId].explanation}</p>
+                        <p><strong className="font-semibold">{t('Rule')}:</strong> {explain[crit.criterionId].rule}</p>
+                        <p><strong className="font-semibold">{t('Estimated marks')}:</strong> {explain[crit.criterionId].estimatedMarks} / {explain[crit.criterionId].maxMarks} · <strong className="font-semibold">{t('Validated marks')}:</strong> {explain[crit.criterionId].validatedMarks === null ? t('Not separable') : explain[crit.criterionId].validatedMarks}</p>
+                        {explain[crit.criterionId].inputs.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {explain[crit.criterionId].inputs.map((inp) => (
+                              <Badge key={`${inp.ruleId}-${inp.key}`} tone={inp.value === null ? 'gold' : 'olive'}>{inp.label}: {inp.value === null ? t('missing') : `${inp.value}${inp.unit}`}{inp.source ? ` · ${inp.source}` : ''}</Badge>
+                            ))}
+                          </div>
+                        )}
+                        {explain[crit.criterionId].missingRequirements.length > 0 && <p className="text-wine"><strong className="font-semibold">{t('Missing requirements')}:</strong> {explain[crit.criterionId].missingRequirements.join(', ')}</p>}
+                        <p className="text-muted">{explain[crit.criterionId].verificationLimitations}</p>
+                        {explain[crit.criterionId].qualityLimitations.map((q) => <p key={q} className="text-[#8a452f]">{q}</p>)}
+                        <p className="text-muted">{explain[crit.criterionId].remainingPotentialNote}</p>
+                      </div>
+                    </details>
+                  )}
+                  {traceId === crit.criterionId && (
+                    <div className="mt-3 rounded-[12px] border border-gold/40 bg-gold-light/20 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-display text-[11.5px] font-extrabold text-charcoal">{t('Evidence-to-score traceability')} · {crit.criterionId}</p>
+                        <Btn variant="ghost" size="sm" onClick={() => { setTraceId(''); setTrace(null); }}>{t('Close')}</Btn>
+                      </div>
+                      {traceError ? <p className="mt-1.5 text-[11px] text-wine">{traceError}</p> : !trace ? <p className="mt-1.5 text-[11px] text-muted">{t('Loading traceability…')}</p> : (
+                        <div className="mt-2 space-y-2">
+                          <p className="text-[10.5px] text-muted">{trace.chain.join(' → ')}</p>
+                          {(trace.criteria.find((c) => c.criterionId === crit.criterionId)?.rules ?? []).map((rule) => (
+                            <div key={rule.ruleId} className="rounded-[10px] border border-stone/60 bg-ivory/80 p-2.5 text-[11px]">
+                              <p className="font-semibold text-charcoal">{rule.ruleId} · {rule.title} — {rule.scoreContribution} / {rule.maxMarks}</p>
+                              {rule.formula && <p className="mt-0.5 font-mono text-[10px] text-muted">{rule.formula}</p>}
+                              {rule.requirements.length === 0 && <p className="mt-1 text-[10.5px] text-muted">{t('No evidence requirement is attached to this rule.')}</p>}
+                              {rule.requirements.map((req, ri) => (
+                                <div key={ri} className="mt-1.5">
+                                  <p className="text-[10.5px] font-semibold text-charcoal">{req.satisfied ? '✓' : '✗'} {req.label || req.subCode}</p>
+                                  {req.documents.map((doc) => (
+                                    <div key={`${doc.documentId}-${doc.version}`} className="mt-1 rounded-[8px] bg-cream/45 px-2 py-1.5 text-[10.5px] leading-snug">
+                                      <p className="font-semibold text-charcoal">{doc.title || doc.fileName} · v{doc.version} · {doc.status} · {doc.departmentId} · {doc.academicYear}</p>
+                                      <p className="text-muted">{doc.fileName} · {t('Reviewer')}: {doc.reviewer || '—'} · {doc.verifiedAt ? doc.verifiedAt.slice(0, 16) : t('verification date not recorded')}</p>
+                                      {doc.extractedPassage ? <p className="mt-0.5 text-charcoal/75">“{doc.extractedPassage}”</p> : <p className="mt-0.5 text-muted">{t('No extracted passage is stored.')}</p>}
+                                      <p className="mt-0.5 text-[9.5px] text-muted">{doc.pageReferenceNote}</p>
+                                      <a href={doc.route} className="link text-[10px]" onClick={(e) => { e.preventDefault(); window.location.assign(doc.route); }}>{t('Open evidence record')}</a>
+                                    </div>
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                          ))}
+                          {trace.limitations.map((l) => <p key={l} className="text-[10px] text-muted">{l}</p>)}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className="mt-3 space-y-2.5">
                     {(crit.rules ?? []).map((rule) => (
                       <div key={rule.ruleId} className="rounded-[12px] border border-stone/65 bg-cream/30 p-3">
@@ -282,7 +430,7 @@ export default function Scoring() {
                         </select>
                       </label>
                       <label className="block"><span className="field-label">{t('Value')}</span>
-                        <input type="number" className="input h-9 text-[12px]" value={inputForm.value} onChange={(e) => setInputForm({ ...inputForm, value: e.target.value })} />
+                        <input type="text" inputMode="decimal" className="input h-9 text-[12px]" value={inputForm.value} onChange={(e) => setInputForm({ ...inputForm, value: e.target.value })} />
                       </label>
                       <label className="block"><span className="field-label">{t('Unit')}</span>
                         <input className="input h-9 text-[12px]" value={inputForm.unit} onChange={(e) => setInputForm({ ...inputForm, unit: e.target.value })} />
@@ -310,10 +458,10 @@ export default function Scoring() {
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block"><span className="field-label">{t('Score')}</span>
-                      <input type="number" className="input h-9 text-[12px]" value={qual.score} onChange={(e) => setQual({ ...qual, score: e.target.value })} />
+                      <input type="text" inputMode="decimal" className="input h-9 text-[12px]" value={qual.score} onChange={(e) => setQual({ ...qual, score: e.target.value })} />
                     </label>
                     <label className="block"><span className="field-label">{t('Max')}</span>
-                      <input type="number" className="input h-9 text-[12px]" value={qual.maxScore} onChange={(e) => setQual({ ...qual, maxScore: e.target.value })} />
+                      <input type="text" inputMode="decimal" className="input h-9 text-[12px]" value={qual.maxScore} onChange={(e) => setQual({ ...qual, maxScore: e.target.value })} />
                     </label>
                   </div>
                 </div>

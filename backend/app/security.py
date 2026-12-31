@@ -29,21 +29,23 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: str) -> str:
+def create_access_token(user_id: str, password_changed_at: str = "") -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=settings.jwt_expire_minutes)).timestamp()),
+        # Session stamp: a password change or account recovery changes this value and ends old sessions.
+        "pwc": password_changed_at or "",
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
 
 
-def decode_token(token: str) -> str | None:
+def decode_token(token: str) -> dict | None:
     try:
         payload = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
-        return payload.get("sub")
+        return payload if payload.get("sub") else None
     except Exception:
         return None
 
@@ -59,12 +61,17 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     token = _extract_token(request)
     if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in is required.")
-    user_id = decode_token(token)
-    if not user_id:
+    payload = decode_token(token)
+    if not payload:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Your session is invalid or has expired.")
-    user = db.get(User, user_id)
+    user = db.get(User, payload.get("sub"))
     if not user or user.status != "active":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="This account is not active.")
+    # Tokens issued before the last password change or account recovery are no longer valid.
+    changed = getattr(user, "password_changed_at", "") or ""
+    if str(payload.get("pwc", "") or "") != changed:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Your session ended because the password changed. Sign in again.")
     return user
 
 

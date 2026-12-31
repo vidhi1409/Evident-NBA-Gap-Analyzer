@@ -179,8 +179,8 @@ export default function Backup() {
         <h2 className="section-title">Backup policy</h2>
         <p className="mt-1 text-[11.5px] text-muted">The background scheduler creates automatic backups at the chosen interval when automatic backups are on.</p>
         <div className="mt-3 grid items-end gap-3 sm:grid-cols-4">
-          <label className="block"><span className="field-label">Retention (days, 1–365)</span><input type="number" min={1} max={365} className="input h-9 text-[12px]" value={settingsForm.backupRetentionDays} onChange={(e) => setSettingsForm({ ...settingsForm, backupRetentionDays: Number(e.target.value) })} /></label>
-          <label className="block"><span className="field-label">Automatic interval (hours, 1–168)</span><input type="number" min={1} max={168} className="input h-9 text-[12px]" value={settingsForm.backupIntervalHours} onChange={(e) => setSettingsForm({ ...settingsForm, backupIntervalHours: Number(e.target.value) })} /></label>
+          <label className="block"><span className="field-label">Retention (days, 1–365)</span><input type="text" inputMode="numeric" className="input h-9 text-[12px]" value={settingsForm.backupRetentionDays} onChange={(e) => setSettingsForm({ ...settingsForm, backupRetentionDays: Number(e.target.value) || 0 })} /></label>
+          <label className="block"><span className="field-label">Automatic interval (hours, 1–168)</span><input type="text" inputMode="numeric" className="input h-9 text-[12px]" value={settingsForm.backupIntervalHours} onChange={(e) => setSettingsForm({ ...settingsForm, backupIntervalHours: Number(e.target.value) || 0 })} /></label>
           <label className="flex items-center gap-2 pb-2 text-[12px] text-charcoal"><input type="checkbox" checked={settingsForm.backupAutoEnabled} onChange={(e) => setSettingsForm({ ...settingsForm, backupAutoEnabled: e.target.checked })} /> Automatic backups enabled</label>
           <div className="sm:text-right"><Btn variant="secondary" size="sm" onClick={() => void saveSettings()} disabled={busy === 'settings'}>{busy === 'settings' ? 'Saving…' : 'Save policy'}</Btn></div>
         </div>

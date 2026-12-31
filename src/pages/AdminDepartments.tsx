@@ -273,7 +273,7 @@ function AddDepartmentModal({ open, onClose }: { open: boolean; onClose: () => v
             <TextInput id="nd-short" value={shortName} onChange={(e) => setShortName(e.target.value.toUpperCase())} placeholder="e.g. ROBOT" maxLength={8} autoComplete="off" />
           </Field>
           <Field label="Sanctioned intake" htmlFor="nd-intake" required error={errors.intake}>
-            <TextInput id="nd-intake" type="number" min={1} max={500} value={intake} onChange={(e) => setIntake(e.target.value)} />
+            <TextInput id="nd-intake" type="text" inputMode="numeric" value={intake} onChange={(e) => setIntake(e.target.value)} />
           </Field>
         </div>
         <Field label="Head of department" htmlFor="nd-hod" hint="Optional. Defaults to “To be assigned”.">

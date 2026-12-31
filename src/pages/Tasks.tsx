@@ -10,9 +10,8 @@ import {
   Plus,
   RotateCcw,
   Send,
-  X,
 } from 'lucide-react';
-import { Badge, Btn, Callout, EmptyState, Modal, PageHead, PriorityBadge } from '../components/ui';
+import { Badge, Btn, Callout, Drawer, EmptyState, Modal, PageHead, PriorityBadge } from '../components/ui';
 import { api, errorMessage, uploadForm } from '../lib/api';
 import { useStore } from '../lib/store';
 import { cn, fmtDateTime, fmtRelative, roleLabel } from '../lib/utils';
@@ -75,6 +74,9 @@ export default function Tasks() {
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [evidenceNote, setEvidenceNote] = useState('');
   const [linkDocId, setLinkDocId] = useState('');
+  const [editAssignee, setEditAssignee] = useState('');
+  const [editDue, setEditDue] = useState('');
+  const [editPriority, setEditPriority] = useState<Priority>('medium');
 
   const query = useMemo(() => {
     const p = new URLSearchParams();
@@ -115,6 +117,14 @@ export default function Tasks() {
     if (selectedId) void loadDetail(selectedId);
     else setDetail(null);
   }, [selectedId, loadDetail]);
+
+  useEffect(() => {
+    if (detail) {
+      setEditAssignee(detail.assigneeId ?? '');
+      setEditDue(detail.dueDate ?? '');
+      setEditPriority(detail.priority);
+    }
+  }, [detail?.id, detail?.assigneeId, detail?.dueDate, detail?.priority]);
 
   function openTask(id: string | null) {
     setSelectedId(id);
@@ -176,6 +186,9 @@ export default function Tasks() {
   const isAssignee = detail?.assigneeId === user.id;
   const canEdit = isCoord || isAssignee;
   const linkableDocs = detail ? state.docs.filter((d) => d.departmentId === detail.departmentId && d.hasFile && d.status !== 'archived') : [];
+  const detailAssignees = state.users.filter(
+    (u) => u.status === 'active' && ['coordinator', 'hod', 'faculty'].includes(u.role) && (!u.departmentId || u.departmentId === detail?.departmentId || u.role === 'coordinator'),
+  );
 
   return (
     <div className="space-y-5">
@@ -218,12 +231,18 @@ export default function Tasks() {
 
       {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.95fr)]">
-        <section className="space-y-2.5">
+      <section className="space-y-2.5">
           {loading && !data ? (
             Array.from({ length: 4 }).map((_, i) => <div key={i} className="card h-24 animate-pulse" />)
           ) : !data || data.items.length === 0 ? (
-            <div className="card p-6"><EmptyState icon={CheckCircle2} title="No tasks match these filters" description="Create a task or change the filters to see assignments." /></div>
+            <div className="card p-6">
+              <EmptyState
+                icon={CheckCircle2}
+                title="No tasks match these filters"
+                description="Create a task or change the filters to see assignments."
+                action={isCoord ? <Btn variant="primary" size="sm" icon={Plus} onClick={() => { setCreateError(''); setCreateOpen(true); }}>New task</Btn> : undefined}
+              />
+            </div>
           ) : (
             data.items.map((t) => (
               <button
@@ -255,19 +274,21 @@ export default function Tasks() {
               </button>
             ))
           )}
-        </section>
+      </section>
 
-        <section className="card p-5">
-          {!selectedId ? (
-            <EmptyState icon={Clock} title="Select a task" description="Choose a task to see instructions, evidence, comments, review history and actions." />
-          ) : detailBusy && !detail ? (
+      <Drawer
+        open={Boolean(selectedId)}
+        onClose={() => openTask(null)}
+        eyebrow={detail ? `${detail.id} · ${detail.assigneeName || 'Unassigned'}` : 'Task'}
+        title={detail?.title ?? 'Task details'}
+        width="max-w-2xl"
+      >
+          {detailBusy && !detail ? (
             <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-9 animate-pulse rounded-[10px] bg-stone/40" />)}</div>
           ) : detail ? (
             <div className="space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
+              <div>
                   <p className="font-mono text-[10.5px] text-muted">{detail.id} · created by {detail.createdByName} · {fmtRelative(detail.createdAt)}</p>
-                  <h2 className="mt-1 font-display text-[16px] font-extrabold text-charcoal">{detail.title}</h2>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <Badge tone={STATUS_TONE[detail.status] ?? 'neutral'}>{STATUS_LABEL[detail.status] ?? detail.status}</Badge>
                     <PriorityBadge priority={detail.priority} />
@@ -275,8 +296,6 @@ export default function Tasks() {
                     {detail.criterionId && <Badge tone="olive">{detail.criterionId}</Badge>}
                     {detail.isOverdue && <Badge tone="danger">Overdue</Badge>}
                   </div>
-                </div>
-                <button type="button" className="icon-btn h-7 w-7 shrink-0" aria-label="Close task details" onClick={() => openTask(null)}><X size={14} /></button>
               </div>
 
               <dl className="grid grid-cols-2 gap-2 text-[11px]">
@@ -285,6 +304,37 @@ export default function Tasks() {
                 <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Progress</dt><dd className="mt-0.5 font-semibold text-charcoal">{detail.progress}%</dd></div>
                 <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Linked gap</dt><dd className="mt-0.5 truncate font-semibold text-charcoal">{detail.gap ? `${detail.gap.id} · ${detail.gap.status}` : 'None'}</dd></div>
               </dl>
+
+              {isCoord && detail.status !== 'completed' && (
+                <details className="rounded-[11px] border border-stone/60 bg-cream/40 p-3 text-[11.5px]">
+                  <summary className="cursor-pointer font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Assignment &amp; deadline</summary>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                    <label className="block"><span className="field-label">Assignee</span>
+                      <select className="input h-9 text-[11.5px]" value={editAssignee} onChange={(e) => setEditAssignee(e.target.value)}>
+                        <option value="">Unassigned</option>
+                        {detailAssignees.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="block"><span className="field-label">Priority</span>
+                      <select className="input h-9 text-[11.5px]" value={editPriority} onChange={(e) => setEditPriority(e.target.value as Priority)}>
+                        {['low', 'medium', 'high', 'critical'].map((p) => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </label>
+                    <label className="block"><span className="field-label">Deadline</span>
+                      <input type="date" className="input h-9 text-[11.5px]" value={editDue} onChange={(e) => setEditDue(e.target.value)} />
+                    </label>
+                  </div>
+                  <div className="mt-2 flex justify-end">
+                    <Btn variant="secondary" size="sm" disabled={actionBusy === 'update'} onClick={() => {
+                      if (!detail) return;
+                      void runAction('update', () => api(`/api/tasks/${detail.id}`, {
+                        method: 'PATCH',
+                        body: { assigneeId: editAssignee || null, priority: editPriority, ...(editDue ? { dueDate: editDue } : {}) },
+                      }), 'Task assignment updated.');
+                    }}>Save changes</Btn>
+                  </div>
+                </details>
+              )}
 
               {detail.description && <p className="text-[12px] leading-relaxed text-charcoal">{detail.description}</p>}
               {detail.instructions && <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted"><strong className="text-charcoal">Instructions:</strong> {detail.instructions}</div>}
@@ -383,12 +433,11 @@ export default function Tasks() {
               )}
             </div>
           ) : null}
-        </section>
-      </div>
+      </Drawer>
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create task" size="lg">
         <div className="space-y-3">
-          <label className="block"><span className="field-label">Title</span><input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Upload CO PO attainment sheets for Sem V" /></label>
+          <label className="block"><span className="field-label">Title</span><input className="input" data-autofocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Upload CO PO attainment sheets for Sem V" /></label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block"><span className="field-label">Department</span>
               <select className="input" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value, assigneeId: '', gapId: '' })}>

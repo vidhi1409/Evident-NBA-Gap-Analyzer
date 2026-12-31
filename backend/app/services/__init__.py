@@ -55,6 +55,8 @@ def log_audit(
     department_id: str | None = None,
     commit: bool = False,
 ) -> AuditEvent:
+    cycle_row = db.get(Setting, "selectedAcademicYear")
+    cycle_label = str(cycle_row.value) if cycle_row is not None and cycle_row.value else ""
     event = AuditEvent(
         id=next_audit_id(db),
         at=now_iso(),
@@ -65,6 +67,7 @@ def log_audit(
         record_type=record_type,
         record_label=record_label[:260],
         department_id=department_id,
+        cycle_label=cycle_label,
         details=details,
     )
     db.add(event)

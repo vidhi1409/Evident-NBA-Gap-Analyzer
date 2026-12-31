@@ -412,8 +412,8 @@ export default function DesignSystem() {
       </div>
 
       <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[16px] border border-stone/65 bg-ivory/70 px-5 py-4 text-[11px] text-muted">
-        <span className="flex items-center gap-2"><BrandMark size={22} /> Evident design system · Demo Polytechnic · XMEGA Internship Program — Team B</span>
-        <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-olive-600" aria-hidden="true" /> Internal readiness prototype · eligibility not confirmed</span>
+        <span className="flex items-center gap-2"><BrandMark size={22} /> Evident design system · Accreditation Readiness Platform</span>
+        <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-olive-600" aria-hidden="true" /> Internal readiness workspace · eligibility not confirmed</span>
       </footer>
     </div>
   );

@@ -107,7 +107,20 @@ def _tesseract_cmd() -> str | None:
     settings = get_settings()
     if settings.tesseract_cmd and Path(settings.tesseract_cmd).exists():
         return settings.tesseract_cmd
-    return shutil.which("tesseract")
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    # Standard installer locations that are often missing from a service PATH (Windows/Linux/macOS).
+    for candidate in (
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+        "/usr/bin/tesseract",
+        "/usr/local/bin/tesseract",
+        "/opt/homebrew/bin/tesseract",
+    ):
+        if Path(candidate).exists():
+            return candidate
+    return None
 
 
 def _configure_tesseract():
@@ -300,15 +313,20 @@ def ocr_image(image) -> tuple[str, str]:
 
 
 def _blur_score(image) -> float:
-    """Variance of edges as a simple blur signal (higher = sharper). Deterministic."""
+    """Laplacian-variance sharpness signal (higher = sharper). Deterministic.
+
+    A Gaussian-blurred document has a near-zero Laplacian variance while a sharp scan has a high one.
+    """
     try:
-        from PIL import ImageFilter, ImageStat
+        import numpy as np
         gray = image.convert("L")
         if max(gray.size) > 1200:
             gray.thumbnail((1200, 1200))
-        edges = gray.filter(ImageFilter.FIND_EDGES)
-        stat = ImageStat.Stat(edges)
-        return float(stat.var[0]) if stat.var else 0.0
+        arr = np.asarray(gray, dtype=np.float32)
+        if arr.shape[0] < 3 or arr.shape[1] < 3:
+            return 0.0
+        lap = 4 * arr[1:-1, 1:-1] - arr[:-2, 1:-1] - arr[2:, 1:-1] - arr[1:-1, :-2] - arr[1:-1, 2:]
+        return float(lap.var())
     except Exception:
         return 0.0
 
@@ -856,7 +874,7 @@ def assess_quality(doc: Document, extraction: dict, existing_hashes: dict[str, s
             if long_edge and long_edge < 1000:
                 add("low_resolution", "high", f"Page {img.get('page', 1)} image is {img['width']}×{img['height']} pixels.",
                     "Scan again at 150 DPI or higher for a clearer copy.", "image_quality")
-            if img.get("blur", 999) < 25 and doc.file_type == "image":
+            if img.get("blur", 999) < 30 and doc.file_type == "image":
                 add("blurry_image", "medium", "The image has low edge detail and may be blurred or out of focus.",
                     "Retake or rescan the document with the page flat and well lit.", "image_quality")
 
@@ -1125,6 +1143,13 @@ def process_document(db: Session, doc_id: str) -> None:
         doc.department_id,
     )
     db.commit()
+    # Automatic rolling re-analysis: synchronise reminders and refresh provisional scoring immediately.
+    try:
+        from .engine import automatic_reanalysis
+        automatic_reanalysis(db, trigger="document_processing", doc=doc, auto_resolve=False)
+    except Exception:
+        db.rollback()
+        db.commit()
 
 
 _job_lock = threading.Lock()

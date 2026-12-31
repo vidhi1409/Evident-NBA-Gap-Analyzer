@@ -23,6 +23,8 @@ import {
   TextInput,
 } from '../components/ui';
 import { useStore } from '../lib/store';
+import { useI18n } from '../lib/i18n';
+import { api, errorMessage } from '../lib/api';
 import { cn, fmtDateTime, fmtRelative, roleLabel } from '../lib/utils';
 import type { Role, User } from '../types';
 
@@ -37,12 +39,28 @@ const ROLE_TONE: Record<Role, 'olive' | 'gold' | 'sage'> = { coordinator: 'olive
 
 export default function AdminUsers() {
   const { state, currentUser, addUser, updateUserRole, toggleUserStatus, toast } = useStore();
+  const { t } = useI18n();
   const me = currentUser!;
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | Role>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [addOpen, setAddOpen] = useState(false);
   const [toggleTarget, setToggleTarget] = useState<User | null>(null);
+  const [recoveryInfo, setRecoveryInfo] = useState<{ name: string; code: string; minutes: number } | null>(null);
+  const [recoveryBusyId, setRecoveryBusyId] = useState('');
+
+  async function issueRecovery(user: User) {
+    setRecoveryBusyId(user.id);
+    try {
+      const res = await api<{ code: string; expiresInMinutes: number }>(`/api/admin/users/${user.id}/recovery-code`, { method: 'POST' });
+      setRecoveryInfo({ name: user.name, code: res.code, minutes: res.expiresInMinutes });
+      toast('Recovery code issued. Share it privately.');
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setRecoveryBusyId('');
+    }
+  }
 
   const users = useMemo(
     () =>
@@ -95,12 +113,12 @@ export default function AdminUsers() {
       <PageHead
         eyebrow="Administration"
         title="User management"
-        description="Review demonstration accounts, assign roles, add users and control account status. Role definitions are enforced by workspace route guards and store actions."
+        description="Review institutional accounts, assign roles, add users and control account status. Role definitions are enforced by the server, route guards and workspace actions."
         actions={<Btn variant="primary" icon={UserPlus} onClick={() => setAddOpen(true)}>Add user</Btn>}
       />
 
-      <Callout tone="warning" title="Demonstration identity only">
-        Accounts, passwords and role changes are stored locally in this browser for the prototype. New accounts receive the demonstration password <strong className="font-semibold">evident2026</strong>. Real authentication, password reset, SSO, server-side authorisation and session expiry are pending implementation.
+      <Callout tone="info" title="Institutional accounts">
+        Accounts, hashed passwords and role changes are stored on the server and recorded in the audit trail. New accounts need an initial password of at least 8 characters. Users can change their own password, and administrators can issue a one-time recovery code when email delivery is not configured.
       </Callout>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -158,7 +176,7 @@ export default function AdminUsers() {
           <EmptyState
             icon={SearchX}
             title="No users match these filters"
-            description="Try a different search, role or status. You can also add a new demonstration account."
+            description="Try a different search, role or status. You can also add a new account."
             action={<Btn variant="secondary" onClick={() => { setSearch(''); setRoleFilter('all'); setStatusFilter('all'); }}>Clear filters</Btn>}
           />
         ) : (
@@ -240,14 +258,26 @@ export default function AdminUsers() {
                         {isSelf ? (
                           <span className="text-[10.5px] text-muted">Signed in</span>
                         ) : (
-                          <Btn
-                            variant={u.status === 'active' ? 'secondary' : 'primary'}
-                            size="sm"
-                            icon={u.status === 'active' ? UserX : UserCheck}
-                            onClick={() => setToggleTarget(u)}
-                          >
-                            {u.status === 'active' ? 'Deactivate' : 'Reactivate'}
-                          </Btn>
+                          <div className="flex flex-col items-end gap-1.5">
+                            <Btn
+                              variant={u.status === 'active' ? 'secondary' : 'primary'}
+                              size="sm"
+                              icon={u.status === 'active' ? UserX : UserCheck}
+                              onClick={() => setToggleTarget(u)}
+                            >
+                              {u.status === 'active' ? 'Deactivate' : 'Reactivate'}
+                            </Btn>
+                            {u.status === 'active' && (
+                              <button
+                                type="button"
+                                disabled={recoveryBusyId === u.id}
+                                onClick={() => issueRecovery(u)}
+                                className="text-[10.5px] font-semibold text-olive-700 hover:text-olive-900 hover:underline disabled:opacity-50"
+                              >
+                                {recoveryBusyId === u.id ? 'Working…' : 'Issue recovery code'}
+                              </button>
+                            )}
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -274,12 +304,28 @@ export default function AdminUsers() {
       </p>
 
       <AddUserModal open={addOpen} onClose={() => setAddOpen(false)} />
+      <Modal
+        open={Boolean(recoveryInfo)}
+        onClose={() => setRecoveryInfo(null)}
+        title="One-time recovery code"
+        description={recoveryInfo ? t('Share this code privately with {name}. It works once and expires in {minutes} minutes.', { name: recoveryInfo.name, minutes: recoveryInfo.minutes }) : ''}
+        footer={<Btn variant="primary" onClick={() => setRecoveryInfo(null)}>Close</Btn>}
+      >
+        {recoveryInfo && (
+          <div className="space-y-3">
+            <div className="rounded-[14px] border border-olive-200 bg-olive-50/60 px-4 py-3.5 text-center">
+              <p className="font-mono text-[17px] font-bold tracking-[0.04em] text-olive-900 break-all select-all">{recoveryInfo.code}</p>
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-muted">The code is stored only as a one-time hash. It is shown once and cannot be viewed again. The user enters it in the recovery form on the sign-in page with a new password.</p>
+          </div>
+        )}
+      </Modal>
       <ConfirmDialog
         open={Boolean(toggleTarget)}
         onClose={() => setToggleTarget(null)}
         onConfirm={confirmToggle}
         title={toggleTarget?.status === 'active' ? 'Deactivate this account?' : 'Reactivate this account?'}
-        description={toggleTarget?.status === 'active' ? `${toggleTarget.name} will no longer be able to sign in to the demonstration workspace. Their existing records, assignments and audit history are kept.` : `${toggleTarget?.name} will be able to sign in again with role ${toggleTarget ? roleLabel(toggleTarget.role) : ''}.`}
+        description={toggleTarget?.status === 'active' ? `${toggleTarget.name} will no longer be able to sign in to the workspace. Their existing records, assignments and audit history are kept.` : `${toggleTarget?.name} will be able to sign in again with role ${toggleTarget ? roleLabel(toggleTarget.role) : ''}.`}
         confirmLabel={toggleTarget?.status === 'active' ? 'Deactivate account' : 'Reactivate account'}
         tone={toggleTarget?.status === 'active' ? 'danger' : 'primary'}
       />
@@ -294,6 +340,7 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
   const [role, setRole] = useState<Role>('hod');
   const [title, setTitle] = useState('');
   const [departmentId, setDepartmentId] = useState(state.departments[0]?.id ?? '');
+  const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const roleHint = ROLE_OPTIONS.find((r) => r.value === role)?.hint ?? '';
@@ -304,6 +351,7 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
     setRole('hod');
     setTitle('');
     setDepartmentId(state.departments[0]?.id ?? '');
+    setPassword('');
     setErrors({});
   }
 
@@ -322,10 +370,11 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
     else if (state.users.some((u) => u.email.toLowerCase() === cleanEmail)) next.email = 'An account with this email already exists.';
     if (role === 'hod' && !departmentId) next.departmentId = 'Select a department for the Department Head.';
     if (state.departments.length === 0 && role === 'hod') next.departmentId = 'Create a department before adding a Department Head.';
+    if (password.length < 8) next.password = 'Set an initial password with at least 8 characters.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    addUser({ name: cleanName, email: cleanEmail, role, title: title.trim(), departmentId: role === 'hod' ? departmentId : undefined });
-    toast(`${cleanName} was added as ${roleLabel(role)}. Default demonstration password: evident2026.`);
+    addUser({ name: cleanName, email: cleanEmail, role, title: title.trim(), departmentId: role === 'hod' ? departmentId : undefined, password });
+    toast(`${cleanName} was added as ${roleLabel(role)}. Share the initial password privately.`);
     reset();
     onClose();
   }
@@ -334,8 +383,8 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
     <Modal
       open={open}
       onClose={close}
-      title="Add a demonstration user"
-      description="Create a local account with a role and optional department scope. The account is active immediately."
+      title="Add a user"
+      description="Create an institutional account with a role, initial password and optional department scope. The account is active immediately."
       size="lg"
       footer={
         <>
@@ -350,7 +399,7 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
             <TextInput id="new-user-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Priya Nair" autoComplete="off" />
           </Field>
           <Field label="Email address" htmlFor="new-user-email" required error={errors.email} hint="Used to sign in. Must be unique.">
-            <TextInput id="new-user-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@demo-polytechnic.edu.in" autoComplete="off" />
+            <TextInput id="new-user-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@institution.ac.in" autoComplete="off" />
           </Field>
         </div>
 
@@ -361,6 +410,9 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
               <option value="coordinator">Accreditation Coordinator</option>
               <option value="admin">Administrator</option>
             </SelectInput>
+          </Field>
+          <Field label="Initial password" htmlFor="new-user-password" required error={errors.password} hint="At least 8 characters. Share it privately; the user can change it later.">
+            <TextInput id="new-user-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Set an initial password" autoComplete="new-password" />
           </Field>
           <Field label="Designation / title" htmlFor="new-user-title" hint="Optional. Defaults from the role if left blank.">
             <TextInput id="new-user-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Head, Computer Engineering" autoComplete="off" />
@@ -376,7 +428,7 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
         )}
 
         <Callout tone="info" title="Sign-in details for the new account">
-          The account will use the demonstration password <strong className="font-semibold">evident2026</strong>. Share it only within the demo team. Account creation is logged in the audit trail.
+          The account is active immediately and signs in with the initial password you set. Share it privately; the user can change it after signing in. Account creation is logged in the audit trail.
         </Callout>
       </div>
     </Modal>
