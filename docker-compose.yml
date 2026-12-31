@@ -1,0 +1,138 @@
+# Evident production-style deployment: PostgreSQL + FastAPI + worker + nginx frontend.
+# Copy .env.example to .env, set strong secrets, then run: docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: evident
+      POSTGRES_USER: evident
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - evident_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evident -d evident"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  clamav:
+    # Malware scanning for uploaded evidence (clamd INSTREAM on port 3310).
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - evident_clamav:/var/lib/clamav
+    ports:
+      - "127.0.0.1:3310:3310"
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 300s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    environment:
+      EVIDENT_ENVIRONMENT: production
+      EVIDENT_DATABASE_URL: postgresql+psycopg://evident:${POSTGRES_PASSWORD}@db:5432/evident
+      EVIDENT_JWT_SECRET: ${EVIDENT_JWT_SECRET:?Set EVIDENT_JWT_SECRET (at least 32 characters) in .env}
+      EVIDENT_CORS_ORIGINS: ${EVIDENT_CORS_ORIGINS:-http://localhost:8080}
+      EVIDENT_STORAGE_DIR: /data/storage
+      EVIDENT_BACKUP_DIR: /data/backups
+      EVIDENT_MODEL_DIR: /data/models
+      EVIDENT_SCHEDULER_ENABLED: "false"
+      EVIDENT_SYNC_PROCESSING: "0"
+      EVIDENT_DEMO_ACCOUNTS: ${EVIDENT_DEMO_ACCOUNTS:-false}
+      EVIDENT_TESSERACT_CMD: /usr/bin/tesseract
+      EVIDENT_OCR_LANGUAGES: eng+hin+mar
+      EVIDENT_MAX_UPLOAD_MB: ${EVIDENT_MAX_UPLOAD_MB:-25}
+      EVIDENT_MALWARE_SCAN_ENABLED: "true"
+      EVIDENT_CLAMAV_HOST: clamav
+      EVIDENT_CLAMAV_PORT: "3310"
+      EVIDENT_CLAMAV_TIMEOUT_SECONDS: "30"
+      EVIDENT_EMAIL_ENABLED: ${EVIDENT_EMAIL_ENABLED:-false}
+      EVIDENT_SMTP_HOST: ${EVIDENT_SMTP_HOST:-}
+      EVIDENT_SMTP_PORT: ${EVIDENT_SMTP_PORT:-587}
+      EVIDENT_SMTP_FROM: ${EVIDENT_SMTP_FROM:-}
+      EVIDENT_SMTP_USER: ${EVIDENT_SMTP_USER:-}
+      EVIDENT_SMTP_PASSWORD: ${EVIDENT_SMTP_PASSWORD:-}
+      EVIDENT_SMTP_STARTTLS: ${EVIDENT_SMTP_STARTTLS:-true}
+      EVIDENT_SMTP_SSL: ${EVIDENT_SMTP_SSL:-false}
+      EVIDENT_ERP_ALLOW_PRIVATE_HOSTS: ${EVIDENT_ERP_ALLOW_PRIVATE_HOSTS:-false}
+    volumes:
+      - evident_storage:/data/storage
+      - evident_backups:/data/backups
+      - evident_models:/data/models
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 25s
+      retries: 5
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: ["python", "-m", "app.worker"]
+    environment:
+      EVIDENT_ENVIRONMENT: production
+      EVIDENT_DATABASE_URL: postgresql+psycopg://evident:${POSTGRES_PASSWORD}@db:5432/evident
+      EVIDENT_JWT_SECRET: ${EVIDENT_JWT_SECRET}
+      EVIDENT_STORAGE_DIR: /data/storage
+      EVIDENT_BACKUP_DIR: /data/backups
+      EVIDENT_MODEL_DIR: /data/models
+      EVIDENT_SCHEDULER_ENABLED: "false"
+      EVIDENT_SYNC_PROCESSING: "1"
+      EVIDENT_TESSERACT_CMD: /usr/bin/tesseract
+      EVIDENT_OCR_LANGUAGES: eng+hin+mar
+      EVIDENT_CORS_ORIGINS: ${EVIDENT_CORS_ORIGINS:-http://localhost:8080}
+      EVIDENT_MAX_UPLOAD_MB: ${EVIDENT_MAX_UPLOAD_MB:-25}
+      EVIDENT_DEMO_ACCOUNTS: ${EVIDENT_DEMO_ACCOUNTS:-false}
+      EVIDENT_MALWARE_SCAN_ENABLED: "true"
+      EVIDENT_CLAMAV_HOST: clamav
+      EVIDENT_CLAMAV_PORT: "3310"
+      EVIDENT_CLAMAV_TIMEOUT_SECONDS: "30"
+      EVIDENT_EMAIL_ENABLED: ${EVIDENT_EMAIL_ENABLED:-false}
+      EVIDENT_SMTP_HOST: ${EVIDENT_SMTP_HOST:-}
+      EVIDENT_SMTP_PORT: ${EVIDENT_SMTP_PORT:-587}
+      EVIDENT_SMTP_FROM: ${EVIDENT_SMTP_FROM:-}
+      EVIDENT_SMTP_USER: ${EVIDENT_SMTP_USER:-}
+      EVIDENT_SMTP_PASSWORD: ${EVIDENT_SMTP_PASSWORD:-}
+      EVIDENT_SMTP_STARTTLS: ${EVIDENT_SMTP_STARTTLS:-true}
+      EVIDENT_SMTP_SSL: ${EVIDENT_SMTP_SSL:-false}
+      EVIDENT_ERP_ALLOW_PRIVATE_HOSTS: ${EVIDENT_ERP_ALLOW_PRIVATE_HOSTS:-false}
+    volumes:
+      - evident_storage:/data/storage
+      - evident_backups:/data/backups
+      - evident_models:/data/models
+
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_API_URL: ""
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  evident_pgdata:
+  evident_storage:
+  evident_backups:
+  evident_models:
+  evident_clamav:
