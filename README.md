@@ -1,228 +1,205 @@
-# Evident — NBA Evidence Gap Analyzer
+# Evident — AI-Based NBA Evidence Gap Analyzer
 
-Evident is an accreditation-readiness workspace for polytechnic institutions, built for **Demo Polytechnic** as part of the **XMEGA Internship Program · Team B**. It started as an approved React front-end prototype and now runs on a real **FastAPI + PostgreSQL** backend with real document storage, extraction, quality checks, typed framework rules, evidence-driven provisional scoring, reminders, tasks, backup/restore, an ERP REST connector and support tickets.
+XMEGA Internship Program · Team B (Vidhi Anil Daryani, Rida Khan)
 
-> **Demonstration data and provisional scoring.** Institutions, people, seed evidence, marks and readiness values are synthetic. Evident is an internal readiness assistant and not an official NBA tool. The official NBA framework and SAR rules were **not supplied**, so the active framework is an explicitly labelled demonstration configuration and every score is **provisional**. Eligibility is **not confirmed**.
+Evident is an accreditation-readiness workspace for polytechnic institutions. It stores evidence, extracts and classifies documents, runs real OCR, checks evidence gaps and quality, validates CO–PO–PSO attainment, calculates provisional framework-based scores and eligibility, tracks tasks and milestones, and produces internal readiness reports and a scoped audit pack.
+
+Evident is an internal readiness assistant. It does not award official NBA accreditation. `officialDecision` is always `null`. Scores are provisional internal estimates. See `docs/REQUIREMENTS_TRACEABILITY.md` for the honest final requirement matrix.
+
+## Final production release state (29 December 2026)
+
+- Professional sign-in: the login page has empty email and password fields, placeholders, a password visibility toggle, validation messages, generic invalid-credentials handling, Forgot password and recovery-code panels. Demonstration account cards, prefilled credentials, visible passwords, hardcoded readiness percentages and XMEGA/Team B branding were removed from the production UI. Only documentation keeps the internship attribution.
+- Malware scanning: every upload passes size and signature checks, then a ClamAV `clamd` INSTREAM scan before storage. Infected files are rejected and audited; an unavailable scanner fails closed. Production startup requires `EVIDENT_MALWARE_SCAN_ENABLED=true`. Docker Compose includes a `clamav` service and connects backend/worker to it on port 3310.
+- Clean production start: no fictional institution, users, documents or scores are created. Only official reference frameworks (`fw-nba-2019`, `fw-nba-2026`) are ensured. The first visitor gets a one-time institution setup page (`/api/auth/bootstrap`) that creates the first administrator, institution name, cycle, optional first department/programme, and selects the official 2019 framework by default.
+- Demo data is opt-in only: `EVIDENT_DEMO_ACCOUNTS=true` for development, or run `backend/scripts/seed_demo.py` on an empty development database. Production startup refuses default JWT secrets and refuses demo accounts.
+- Eight submodule groups are implemented in the backend and connected to the UI. Six UVPs are integrated into existing workspaces: score explainability, action planner, evidence reliability profile, evidence-to-score traceability, early warnings, and smart audit pack.
+- Account security: users change their own password in the profile menu; the sign-in page has Forgot password and recovery-code forms; administrators issue one-time recovery codes in User management when institutional SMTP is not configured. Recovery tokens are hashed, expire in 30 minutes and work once. Earlier sessions end after any password change or reset.
+- Localized audit-pack PDF: the scoped audit pack produces real downloadable English, Hindi and Marathi PDFs (embedded Noto Serif Devanagari, Devanagari digits, localized headings, criterion names, statuses and disclaimers).
+- Frontend performance: route-based `React.lazy` code splitting. Main JS is **1,231.82 kB (298.98 kB gzip)**, down from 2,793.00 kB (713.51 kB gzip). Every page is a separate chunk; Reports (440.82 kB) and Charts (435.87 kB) load on demand.
+- Latest checks (29 December 2026): **93 backend tests passed on SQLite** and **93 passed on PostgreSQL**; `npm run typecheck` passed; `npm run check:i18n` passed (2722/2722 static strings, 31/31 dynamic templates, 45 patterns, 226 curated HI/MR keys); `npm run build` passed; real Tesseract OCR tests passed with `eng`, `hin`, `mar`; production-mode clean-start smoke test passed; Playwright/Edge browser check on a fresh database confirmed empty login fields, no demo branding, first-admin setup, manual login to the dashboard and generic wrong-password handling. Malware scanning was tested with a fake clamd server (clean pass, EICAR rejection, outage fail-closed).
+- Not verified here: Docker Compose execution and a live ClamAV daemon (Docker CLI unavailable), live SMTP/ERP credentials, certified translation proofreading, full click-through of every control in every role. These are listed in the traceability matrix.
+
+## AI/ML v2 upgrade (30 December 2026)
+
+- Expanded synthetic corpus: 603 training samples (594 corpus + 9 framework metadata documents) and 189 held-out samples across C1–C9, plus 32/30 out-of-domain samples. English, Hindi/Marathi Devanagari, mixed-language and OCR-noise examples are included. Provenance is structured; two splits use disjoint phrase pools (0 exact overlap). See `docs/DATASET_DOCUMENTATION.md`.
+- Classifier: TF-IDF + Logistic Regression preserved; shared Unicode/whitespace normalization; new binary out-of-domain relevance model used as a review routing signal; insufficient-text detection; subcriterion matching is explicitly documented as deterministic checklist cosine matching.
+- Actual synthetic held-out results: accuracy 0.9947, macro F1 0.995, weighted F1 0.995, keyword baseline 0.7302, top-2/top-3 1.0000/1.0000; OOD detection 83.3% with 0% false positives; mean inference ~3.3 ms/document. Probabilities remain **uncalibrated** (ECE 0.226, Brier 0.083) and no calibration claim is made. See `docs/MODEL_EVALUATION_REPORT.md` and `docs/MODEL_CARD.md`.
+- Controlled retraining now records model history/evaluation summaries and supports rollback to archived versions or the base model: `GET /api/classification/models`, `POST /api/classification/rollback` (coordinator/admin only, audited).
+- OCR evaluated with real Tesseract 5.4 (eng/hin/mar): 11 cases covering clean, low-resolution, blurred, rotated, low-light, JPEG artifacts, tables/numbers, multilingual and multi-page scanned PDF; all CER/WER 0.0 on these generated fixtures. Handwriting remains unsupported. See `docs/OCR_VALIDATION_REPORT.md`.
+- Frontend classification review no longer fabricates preview extracts or alternative scores; it shows stored extracted text, stored backend rationale, real ranked candidates and OCR/quality notes from the API.
+- AI/ML documents: `docs/AI_ML_TECHNICAL_REPORT.md`, `MODEL_EVALUATION_REPORT.md`, `DATASET_DOCUMENTATION.md`, `OCR_VALIDATION_REPORT.md`, `AI_ML_TEST_RESULTS.md`, `MODEL_CARD.md`, plus the existing traceability and verification report.
+- Packaged validated base artifact: `backend/model_artifacts/active_classifier.joblib` (version 1.0.0, 603 training samples). The backend uses it only when its framework signature matches; otherwise it safely trains in memory.
+- Release archive: `release/Evident_AI_ML_Production_Release_v1.0.zip` with SHA-256 in `release/Evident_AI_ML_Production_Release_v1.0.sha256`.
 
 ## Stack
 
-- **Frontend:** React 19, TypeScript, Vite 7, Tailwind CSS v4, React Router, Recharts, jsPDF. Same approved olive/cream design system, layout, branding and navigation as the prototype.
-- **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, Argon2 password hashing, PyMuPDF, pypdf, python-docx, openpyxl, Pillow, pytesseract (Tesseract adapter), scikit-learn (local TF-IDF + logistic regression classifier), psycopg 3, httpx, cryptography.
-- **Database:** PostgreSQL in production. SQLite is a development fallback when `DATABASE_URL` is not set.
-- **Jobs:** a DB-backed `jobs` table with a background scheduler thread in the API process and a standalone worker (`backend/app/worker.py`). No extra broker is needed.
+- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, React Router, Recharts, jsPDF. Approved olive/cream identity and seven primary navigation groups are preserved.
+- **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, Argon2, PyMuPDF, pypdf, python-docx, openpyxl, Pillow, pytesseract/Tesseract 5, scikit-learn (TF-IDF + logistic regression), psycopg 3, httpx.
+- **Database:** PostgreSQL 16 in production; SQLite development fallback (`sqlite:///./data/evident.db`).
+- **Jobs:** DB-backed `jobs` table, in-process scheduler thread, and standalone worker `python -m app.worker`.
+- **Deployment:** multi-stage frontend image on nginx, backend image with Tesseract `eng/hin/mar`, worker container, PostgreSQL with named volumes and health checks.
 
-## Local development
+## Windows installation and start (exact commands)
 
-### 1. Backend
+Prerequisites: Python 3.11, Node.js 20+, Tesseract 5 with `eng`, `hin`, `mar` language data (optional for OCR), Git Bash or PowerShell.
+
+```powershell
+# From the project root in PowerShell
+powershell -ExecutionPolicy Bypass -File scripts/setup-windows.ps1
+powershell -ExecutionPolicy Bypass -File scripts/start-windows.ps1
+```
+
+Manual equivalent:
 
 ```bash
 cd backend
-python -m venv .venv
-# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env                  # edit secrets and DATABASE_URL (Windows: copy .env.example .env)
-alembic upgrade head                  # create/upgrade schema
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+py -3.11 -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+cp .env.example .env          # edit JWT secret; SQLite default works locally
+./.venv/Scripts/python.exe -m alembic upgrade head
+./.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-
-- On first start the backend seeds the synthetic workspace (departments, 11 users, frameworks `fw-2-4` demo/provisional active and `fw-2-3` archived, 50 seed evidence records, gaps, milestones, settings, baseline score calculation). Subsequent starts do not reseed.
-- API docs: `http://127.0.0.1:8000/docs` (disabled only if you disable it in settings). Health check: `GET /api/health`.
-- Without PostgreSQL you can run with the SQLite fallback: set `DATABASE_URL=sqlite:///./data/evident.db` (default in `.env.example`).
-- This machine has no system PostgreSQL or Docker. Local PostgreSQL is provided through the `pgserver` Python package:
-
-  ```bash
-  cd backend
-  .venv/Scripts/python.exe scripts/dev_postgres.py        # keeps running; prints data/postgres_uri.txt
-  DATABASE_URL="$(cat data/postgres_uri.txt)" .venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-  ```
-
-- **OCR:** Tesseract is optional. The OCR adapter calls the `tesseract` binary (configure `EVIDENT_TESSERACT_CMD` or put it on `PATH`). It preprocesses images (grayscale, contrast, mild noise reduction, deskew, orientation), uses only installed language data from `EVIDENT_OCR_LANGUAGES`, runs page-wise OCR on long scanned PDFs up to `EVIDENT_OCR_MAX_PAGES` and reports real mean confidence only when Tesseract returns it. Tesseract is **not installed on this machine**, so real OCR is unverified here. Without it image-only uploads end with a real failure or quality finding (`ocr_unavailable_or_failed`, `ocr_error`); nothing is faked. Digital PDF, DOCX, XLSX and CSV extraction works without Tesseract. `GET /api/system/ocr` and the Application settings page show the real engine and language capability.
-
-### 2. Frontend
 
 ```bash
-npm install
-npm run dev -- --port 5180 --host 127.0.0.1
+# In a second terminal, from project root
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5180
 ```
 
-Open `http://127.0.0.1:5180`. Vite proxies `/api` to `http://127.0.0.1:8000` in development. For a non-default backend target set `EVIDENT_API_TARGET`. Port 5173 was already used by another project on this machine, so 5180 is used here.
+Open `http://127.0.0.1:5180`. On an empty database, create the first administrator on the setup page. API docs: `http://127.0.0.1:8000/docs`. Health: `GET /api/health`. OCR capability: `GET /api/system/ocr`.
 
-Other scripts: `npm run typecheck`, `npm run build`, `npm run preview`, `npm run check:i18n` (checks that every literal key passed to `t('...')` exists in both Hindi and Marathi dictionaries).
+Exact tested Python package versions are listed in `backend/requirements.lock.txt`; use `pip install -r backend/requirements.lock.txt` when exact reproduction is required.
 
-### Demo accounts
+Optional isolated demonstration dataset (development only, empty database only):
 
-All demo accounts use the password **`evident2026`**. The login page also has one-click buttons for the three main accounts. Passwords are stored only as Argon2 hashes and are never returned by the API.
+```bash
+cd backend
+./.venv/Scripts/python.exe scripts/seed_demo.py
+# Set EVIDENT_DEMO_ACCOUNTS=true in backend/.env before starting the API.
+```
 
-| Role | Name | Email |
-| --- | --- | --- |
-| Accreditation Coordinator | Ananya Rao | `ananya.rao@demo-polytechnic.edu.in` |
-| Department Head (Computer Engineering) | Rohan Mehta | `rohan.mehta@demo-polytechnic.edu.in` |
-| Administrator | Meera Iyer | `meera.iyer@demo-polytechnic.edu.in` |
-| Faculty (Computer Engineering) | Priya Sharma | `priya.sharma@demo-polytechnic.edu.in` |
+Demo accounts then use password `evident2026` (coordinator `ananya.rao@demo-polytechnic.edu.in`, HOD `rohan.mehta@demo-polytechnic.edu.in`, admin `meera.iyer@demo-polytechnic.edu.in`). Never enable demo accounts on an institutional database.
 
-Signed-in users can switch between the three main accounts from the profile menu. To see the Faculty experience, sign out and sign in as Priya Sharma (or add a faculty user in User management and sign in with the same default password).
+## Docker deployment
+
+```bash
+cp .env.example .env
+# Set POSTGRES_PASSWORD, EVIDENT_JWT_SECRET (32+ chars), EVIDENT_CORS_ORIGINS, optional SMTP/ERP values.
+docker compose up -d --build
+docker compose ps
+```
+
+Compose starts four services: `db`, `clamav`, `backend` and `worker`, plus the `frontend` nginx service. The backend waits for healthy `db` and `clamav`, runs `python -m app.startup`, then starts Uvicorn.
+
+- Frontend: `http://127.0.0.1:8080` (nginx proxies `/api/` to backend).
+- Backend health: `http://127.0.0.1:8000/api/health`.
+- The backend container runs `python -m app.startup` (connectivity, pending migrations, schema check) once before starting uvicorn. The separate worker does not migrate. Both receive SMTP, ERP, upload, malware-scanning and demo-account variables.
+- Persistent volumes: `evident_pgdata`, `evident_storage`, `evident_backups`, `evident_models`, `evident_clamav`.
+- Production requires `EVIDENT_DEMO_ACCOUNTS=false`, a strong `EVIDENT_JWT_SECRET` and `EVIDENT_MALWARE_SCAN_ENABLED=true`. The app fails fast otherwise.
+- Docker was not available in the build environment. Run `docker compose config` and then `docker compose up -d --build` on the deployment host.
 
 ## Environment variables
 
-### Backend (`backend/.env`, see `backend/.env.example`)
+Copy `.env.example` to `.env` (Compose/root) or `backend/.env` (local backend). Key variables:
 
 | Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` (also accepted as `EVIDENT_DATABASE_URL`) | PostgreSQL DSN (`postgresql+psycopg://user:pass@host:5432/evident`) or SQLite fallback |
-| `EVIDENT_JWT_SECRET` | Long random secret for signing access tokens |
-| `EVIDENT_JWT_EXPIRE_MINUTES` | Token lifetime (default 480) |
-| `EVIDENT_CORS_ORIGINS` | Comma-separated allowed browser origins (include the Vercel URL in production) |
+|---|---|
+| `EVIDENT_DATABASE_URL` / `DATABASE_URL` | SQLite or PostgreSQL connection string |
+| `EVIDENT_JWT_SECRET` | JWT signing key, at least 32 random characters |
+| `EVIDENT_ENVIRONMENT` | `development` or `production` |
+| `EVIDENT_DEMO_ACCOUNTS` | `false` in production; `true` only for demo databases |
+| `EVIDENT_CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `EVIDENT_STORAGE_DIR`, `EVIDENT_BACKUP_DIR`, `EVIDENT_MODEL_DIR` | Persistent file locations |
+| `EVIDENT_TESSERACT_CMD`, `EVIDENT_OCR_LANGUAGES` | Tesseract path and `eng+hin+mar` |
 | `EVIDENT_MAX_UPLOAD_MB` | Per-file upload limit (default 25) |
-| `EVIDENT_STORAGE_DIR`, `EVIDENT_BACKUP_DIR` | Protected storage and backup folders (must be outside any public web root) |
-| `EVIDENT_TESSERACT_CMD`, `EVIDENT_OCR_LANGUAGES` | Optional OCR binary path and requested languages (`eng+hin+mar` by default) |
-| `EVIDENT_OCR_MAX_PAGES`, `EVIDENT_OCR_PAGE_TIMEOUT_SECONDS` | Page-wise OCR limit for long scanned PDFs (default 100) and per-page timeout (default 45s) |
-| `EVIDENT_ERP_ALLOW_PRIVATE_HOSTS` | Keep `false` in production. Only set `true` for an isolated synthetic test ERP on a private address; the REST connector blocks private/internal targets by default (SSRF protection) |
-| `EVIDENT_SCHEDULER_ENABLED`, `EVIDENT_REMINDER_INTERVAL_SECONDS` | In-process background scheduler and reminder check interval |
-| `EVIDENT_BACKUP_INTERVAL_HOURS`, `EVIDENT_BACKUP_RETENTION_DAYS` | Automatic backup policy defaults |
-| `EVIDENT_EMAIL_ENABLED`, `EVIDENT_SMTP_HOST`, `EVIDENT_SMTP_PORT`, `EVIDENT_SMTP_FROM` | Optional email reminders. In-app reminders work without SMTP; the email toggle and send/test buttons stay disabled until the server is configured with `EVIDENT_EMAIL_ENABLED=true`, a host and a from address |
-| `EVIDENT_SMTP_USER`, `EVIDENT_SMTP_PASSWORD` | Optional SMTP login credentials. Keep these in server environment variables only; they are never returned to the browser or saved in the database |
-| `EVIDENT_SMTP_STARTTLS`, `EVIDENT_SMTP_SSL`, `EVIDENT_SMTP_TIMEOUT_SECONDS` | Transport security. STARTTLS is used when the server offers it (default true); set `EVIDENT_SMTP_SSL=true` for implicit TLS on port 465. Timeout defaults to 15 seconds |
-| `EVIDENT_MODEL_DIR` | Local folder for the classifier artifact created by controlled retraining from approved reviewer feedback (default `./data/models`) |
-| `EVIDENT_PG_DUMP_PATH`, `EVIDENT_PSQL_PATH` | Optional explicit paths to PostgreSQL client tools |
-| `EVIDENT_DEMO_DATE` | Reference date used by the seeded demo cycle |
+| `EVIDENT_MALWARE_SCAN_ENABLED`, `EVIDENT_CLAMAV_HOST`, `EVIDENT_CLAMAV_PORT` | ClamAV scanning (required in production; Compose sets it and runs ClamAV) |
+| `EVIDENT_SCHEDULER_ENABLED`, `EVIDENT_SYNC_PROCESSING` | Scheduler / synchronous processing switches |
+| `EVIDENT_EMAIL_ENABLED`, `EVIDENT_SMTP_*` | SMTP reminder delivery and test email |
+| `EVIDENT_ERP_ALLOW_PRIVATE_HOSTS` | Allow private ERP hosts only when explicitly enabled |
+| `VITE_API_URL`, `EVIDENT_API_TARGET` | Frontend API origin / dev proxy target |
 
-### Frontend (root `.env`, see `.env.example`)
+Never commit real `.env` files or credentials.
 
-| Variable | Purpose |
-| --- | --- |
-| `VITE_API_URL` | Public origin of the FastAPI backend for production builds (empty in local development; Vite proxies `/api`) |
-| `EVIDENT_API_TARGET` | Local development proxy target (default `http://127.0.0.1:8000`) |
+## Architecture and folder map
 
-## Production deployment
+```
+backend/
+  app/
+    main.py                 FastAPI app, production guards, scheduler
+    config.py               Settings
+    models.py               SQLAlchemy models
+    seed.py                 Demo seed + reference-only production start
+    official_framework*.py  Verified 2019 and 2026 framework JSON loaders
+    worker.py               Background worker
+    routers/                core, evidence, frameworks, attainment, advisories, progress, operations, insights
+    services/               engine, documents, classifier, classification_corpus_v2, attainment, advisories, insights, progress, readiness_pdf, rules
+  model_artifacts/          validated base classifier artifact (version 1.0.0) + metadata
+  alembic/versions/         Migrations 0001–0006
+  tests/                    backend test suite (AI/ML v2 regression tests included)
+  scripts/                  build framework JSON, dev postgres, demo seed, train/evaluate classifier, evaluate OCR
+src/
+  pages/                    Dashboard, Upload, EvidenceLibrary, Gaps, Scoring, Simulator, Attainment,
+                            Recommendations, Tasks, Reminders, Milestones, Reports, MockVisit, SarDraft,
+                            Frameworks, Admin*, Settings, Help, Support, AuditLog
+  components/               UI primitives, charts, layout
+  lib/                      api, store, i18n, format, pdf
+docs/
+  AI_ML_TECHNICAL_REPORT.md
+  MODEL_EVALUATION_REPORT.md
+  DATASET_DOCUMENTATION.md
+  OCR_VALIDATION_REPORT.md
+  AI_ML_TEST_RESULTS.md
+  MODEL_CARD.md
+  REQUIREMENTS_TRACEABILITY.md
+  FINAL_VERIFICATION_REPORT.md
+  PROJECT_UNDERSTANDING_GUIDE.md
+  DEPLOYMENT_GUIDE.md
+  nba/                      Official NBA source PDFs and hashes
+sample-docs/                OCR test images (English, Hindi, Marathi, mixed)
+```
 
-### Backend (PostgreSQL + FastAPI + worker)
+## Core workflows
 
-1. Create a PostgreSQL database and set `DATABASE_URL` in the service environment. Set a long random `EVIDENT_JWT_SECRET`.
-2. Install dependencies and run `alembic upgrade head`.
-3. Run the API with a production server, e.g. `uvicorn app.main:app --host 0.0.0.0 --port 8000` (or behind Gunicorn/Nginx). Ensure `EVIDENT_STORAGE_DIR` and `EVIDENT_BACKUP_DIR` are on persistent storage and outside the web root.
-4. Install the PostgreSQL client tools (`pg_dump`, `psql`) on the server so **Backup & recovery** can dump and restore PostgreSQL. Without them the backup screen reports that backups cannot complete; it never marks a failed backup as successful.
-5. Optional: run `python -m app.worker` as a separate worker process. The API also runs a scheduler thread unless `EVIDENT_SCHEDULER_ENABLED=false`.
-6. Set `EVIDENT_CORS_ORIGINS` to the deployed frontend origin(s).
-7. Optional: install Tesseract on the server for image OCR.
-8. Download important backups off-server from **Backup & recovery**. The default local backup folder is on the same machine as the database.
-
-### Frontend (Vercel)
-
-1. Import the repository in Vercel (framework preset: Vite; build command `npm run build`; output `dist`). `vercel.json` already rewrites SPA routes to `/index.html`.
-2. Set `VITE_API_URL` to the public backend origin, for example `https://evident-api.example.org`.
-3. Deploy. The frontend uses bearer tokens in `sessionStorage`; no secrets are embedded in the build.
+- **Document pipeline:** upload validation → safe storage → extraction (PDF/DOCX/XLSX/CSV) or Tesseract OCR (image/scanned PDF) → quality checks → TF-IDF + logistic regression classification with keyword fallback → human review/correction → verified evidence. The original file is preserved and versioned. Client-side photo optimisation is off by default and only happens with explicit user opt-in.
+- **Scoring:** one framework-aware engine serves dashboard, gaps, scoring, what-if, explainability, planner, snapshots, reports and audit pack. Evidence completeness, internal readiness, provisional marks, validated marks, hypothetical marks, simulated outcome and official decision stay separate. Verified evidence only earns validated marks; duplicates are excluded.
+- **2019 framework:** C1 50, C2 200, C3 100, C4 200, C5 150, C6 100, C7 75, C8 50, C9 75 = 1000. C1–C7 programme-level, C8–C9 institution-level. 6-year estimate: ≥750, C4–C6 ≥60% each, admissions ≥50%, FSR ≤1:30. 3-year estimate: ≥600, admissions ≥50%, FSR ≤1:30. Missing eligibility inputs give “cannot determine”, never assumed satisfied. Department snapshots use programme criteria only (max 875) and mark eligibility not applicable.
+- **Attainment:** CO/PO/PSO definitions, mappings, direct/indirect/internal/end-sem inputs, weighted calculation, findings, correction and recalculation, and application to applicable scoring rule inputs.
+- **Automatic re-analysis:** upload, processing, verification, replacement, rejection, classification and metadata changes trigger targeted recomputation of gaps, readiness, scoring, recommendations, reminders and warnings, with audit records and without duplicate score history rows.
+- **UVP1–6:** all exposed through existing workspaces; see traceability matrix.
+- **Localization:** English, Hindi and Marathi; `en-IN-u-nu-latn`, `hi-IN-u-nu-deva`, `mr-IN-u-nu-deva`; Devanagari digits normalized on input; canonical identifiers untouched. `npm run check:i18n` enforces static and dynamic coverage.
 
 ## Tests and checks
 
 ```bash
+# Backend (SQLite, default test DB)
+cd backend && ./.venv/Scripts/python.exe -m pytest -q --disable-warnings
+
+# Backend (PostgreSQL)
+cd backend && TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:56115/evident_test" ./.venv/Scripts/python.exe -m pytest -q --disable-warnings
+
+# Frontend
 npm run typecheck
+npm run i18n:extract
+backend/.venv/Scripts/python.exe scripts/translate-ui-strings.py
+npm run check:i18n
 npm run build
-
-cd backend
-./.venv/Scripts/python.exe -m pytest -q          # SQLite: 56 passed, 1 skipped
-TEST_DATABASE_URL="$(cat data/postgres_uri.txt | sed 's#/evident#/evident_test#')" ./.venv/Scripts/python.exe -m pytest -q   # PostgreSQL: 56 passed, 1 skipped
 ```
 
-The skipped test needs a real Tesseract engine (absent on this machine). One test also starts an in-process synthetic HTTP server for the ERP REST connector; it never contacts a live ERP.
+## Account security endpoints
 
-Backend tests cover authentication, role and department access, upload validation, duplicate and replace flows, extraction/quality/OCR (with mocked OCR and a skipped real-Tesseract check), model-based classification (metrics, ranked candidates, uncertainty, feedback, fallback), review workflow, typed rule validation, rule-based scoring, quantitative inputs/eligibility/attainment, qualitative authorisation, what-if separation, granular reminders (subcriterion, expired/outdated, lead days, auto-resolve, dedupe), gap rules, framework draft/approval/publish/activation/history, tasks, backup/verify/restore, ERP CSV/XLSX parse/preview/commit and the REST connector against an isolated synthetic HTTP service (pagination, incremental watermark, SSRF block, failure, retry, cancellation, authorisation), support tickets and audit logging.
+- `POST /api/auth/change-password` — signed-in user changes own password (current password required; returns a fresh token; earlier sessions become invalid).
+- `POST /api/auth/forgot-password` — generic response for any address; sends a one-time code only when institutional SMTP is configured; records the request.
+- `POST /api/auth/reset-password` — completes a reset with a valid one-time code (single use, 30-minute expiry).
+- `POST /api/admin/users/{userId}/recovery-code` — administrator-only one-time recovery code for assisted recovery when SMTP is absent; shown once.
+- `GET /api/scoring/explain?departmentId=...` — department-scoped score explanation with permission checks.
+- `POST /api/reports/audit-pack` with `lang: en | hi | mr` — localized readiness PDF inside the scoped pack.
 
-## What is implemented
+Optional browser smoke test (needs `npm install --no-save playwright` and Microsoft Edge):
 
-- **Framework version management:** version list, clone-to-draft, edit criteria/sub-criteria/maximum marks and typed scoring rules (evidence requirement, quantitative, qualitative, attainment) as validated declarative JSON (draft only), validation status (`demo_provisional`, `source_declared`; administrators cannot mark rules externally validated), supporting document upload, advisory impact preview against the active framework including rule changes (affected evidence/gaps, provisional estimate), submit for approval, publish, activate per chosen cycle, archive, version timeline and preserved score-calculation history. Existing assessments are never overwritten by a draft; activation is explicit. The default framework is clearly labelled as a demonstration configuration.
-- **Evidence-driven provisional scoring:** rule-based/mixed/baseline modes; criteria without typed rules keep the original demonstration baseline. Separate evidence completeness, internal readiness, provisional marks, validated marks, what-if projections and an always-null official decision. Verified evidence only; byte-identical copies are counted once (`duplicatesExcluded`). Missing quantitative inputs produce `not_calculable` with missing input names; eligibility conditions produce `not_eligible`; qualitative rules need an authorised recorded assessment. Scoring & evidence readiness page shows rule results, formulas, inputs entry, qualitative assessment form and what-if preview. Scoring inputs and qualitative assessments are stored per framework, cycle and programme.
-- **Document reminders:** automatic reminder engine driven by real conditions: missing mandatory evidence per subcriterion (`missing_subcriterion` with `subCode`/`evidenceType`) plus criterion-level `missing_document` only when no verified evidence exists for the criterion, overdue/upcoming tasks and gaps, pending reviews, stale backups, expired/expiring documents, outdated academic year and low-quality evidence. Reminders reopen/resolve as conditions change, can be reassigned/re-prioritised, and have schedule, due-soon lead-day and expiry lead-day preferences. Optional SMTP email with STARTTLS/implicit TLS, non-secret configuration status, test-email, send/retry and delivery log endpoints. Recipients are active HODs/faculty of the department (configurable), assigned owners, or coordinators for institution reminders. A reminder is marked `sent` only after the SMTP server accepts the message; failures store the error, increment the attempt count and stay retryable. Delivery was verified against a controlled local SMTP test server, not a live institutional SMTP service.
-- **Bulk upload:** multi-file drag-and-drop and picker, per-batch metadata, optional gap link, per-file validation and results, partial success, per-file error details, duplicate handling (reject or keep as a new version with a conflict logged), upload progress, cancel and retry, completion summary.
-- **Advanced search:** server-side full-text search over titles, file names, descriptions, uploader, category and extracted document text, with filters (department, academic year, category, criterion, verification status, quality status), sorting, pagination and highlighted content snippets. Department scoping is enforced by the API.
-- **Document quality checks:** real checks on the stored file and extracted text with configurable document-type content templates (faculty record, student result, attendance, policy, attainment, course file, lab record, general). Reports missing required content fields with field-level recommendations; short readable documents get only a low-severity note and still pass. Checks cover empty/corrupt/encrypted files, blank pages, unreadable text, OCR availability/failure/failed pages/page limit, low resolution/blur, academic year/dates and duplicate content. Fine OCR/text metadata and processing history are stored on the document.
-- **Task assignment:** coordinator creates tasks for a department, assignee, criterion, gap, priority and deadline; faculty/HOD work on their own department/tasks; assignees start work, upload or link evidence (min. one evidence item to submit), comment and submit; coordinator approves or returns with a note. Completing a task resolves a linked gap only when an owner and verified replacement evidence exist.
-- **Backup and recovery:** real archive containing a PostgreSQL `pg_dump` (or consistent SQLite copy) plus stored files, SHA-256 checksum and manifest; integrity verification; restore with typed confirmation, automatic pre-restore safety backup, integrity gate and session invalidation; backup download; retention and automatic interval policy; real capability reporting.
-- **Model-based classification:** genuine local scikit-learn TF-IDF (word + char n-grams) + logistic regression model trained on a small author-written **synthetic** labelled corpus; keyword baseline preserved as `rule_based_keyword_baseline_v1` for comparison and fallback. Output shows predicted criterion/category/subcriterion, ranked candidates, supporting terms/text, uncalibrated model probabilities (explicitly not calibrated and not semantic similarity), uncertainty flag and mandatory human review. Classification review shows model method, evaluation metrics against the keyword baseline on a disjoint synthetic held-out split, confusion matrix, limitations and feedback count. Human corrections are stored in `classification_feedback` and are not used for automatic retraining. Coordinators/administrators can approve or reject feedback; an explicit controlled retraining endpoint trains a new local artifact from the synthetic corpus plus approved feedback only (rejected feedback excluded). The artifact is bound to the framework criteria signature and ignored when criteria change. Held-out metrics remain a synthetic wording test and do not claim real-world accuracy.
-- **Multi-language:** English, Hindi and Marathi selector in the top bar, persisted per user on the server. Navigation, shell, all page titles and eyebrow labels, common statuses/actions, the Login page, the Scoring & evidence readiness page and new controls are translated; `npm run check:i18n` checks dictionary parity, literal `t()` keys and PageHead titles/eyebrows, and reports untranslated PageHead descriptions and literal JSX/interface strings (use `--strict` to fail on them). Deep explanatory copy on older pages, form labels, tables and official NBA terminology remain English; full translation of every legacy page is still pending.
-- **ERP integration:** ERP import entities (students, faculty, departments, courses, results, attendance); CSV/XLSX parsing, automatic column mapping with common header aliases plus explicit JSON mapping, validated preview (valid/error/duplicate rows), commit/cancel, imported-records browser and history. Generic read-only REST connector: GET only, page/offset/cursor/no pagination, incremental watermark, mapping validation, preview-only import (never auto-commit), sync logs, failure messages, retry and cancellation. SSRF protection blocks private/loopback/link-local/reserved targets, non-http(s) schemes, embedded credentials and redirects by default. Encrypted API keys with a connectivity test. No live ERP vendor is connected; the REST connector is tested against isolated synthetic HTTP services.
-- **Help and support:** searchable guides and FAQ, support tickets with category, priority, optional attachment, conversation thread, and admin review/resolve/reopen.
-- **Real backend:** JWT auth with Argon2 hashes and login throttling, role- and department-scoped API access, audit trail for every action, notifications, seeded database, Alembic migration, protected file storage served only through authenticated endpoints, and real extraction/quality/classification pipeline with retry/reprocess.
-
-## What is partial, simulated or pending
-
-- **Official NBA framework/SAR rules were not supplied.** Scoring (weighted readiness, provisional marks, gaps, coverage matrix, attainment validator, simulator, recommendations, SAR drafts, mock visit) remains an explicitly provisional demonstration model on a demo framework. Eligibility is not evaluated.
-- **OCR binary is not installed locally.** The Tesseract adapter is implemented, but image OCR could not be tested against a real Tesseract engine here. Image-only documents are flagged honestly until Tesseract is installed on the server.
-- **Classifier limits.** The model is real trained scikit-learn code, but it is trained only on a small synthetic corpus written for this project. Its held-out metrics measure wording variation on synthetic templates, not accuracy on real institutional or scanned multilingual documents. Probabilities are uncalibrated and every suggestion needs human review.
-- **Deep-page translations are partial.** English is the default. Navigation, shell, shared statuses, the new Scoring page and updated controls have Hindi/Marathi strings; deep explanatory copy on older pages and official NBA terminology remain English.
-- **ERP vendor not finalised.** CSV/XLSX import is fully tested and the read-only REST connector was verified only against a synthetic in-test service. A live ERP connection still needs the vendor API docs, base URL, authorised credentials and pagination/mapping configuration.
-- **Live SMTP email not verified.** SMTP delivery, failure handling, retry and duplicate prevention were verified against a controlled local SMTP test server. No institutional SMTP account or approved SMTP credentials were supplied, so real external delivery remains unverified.
-- **Backup restore tested only in isolated test environments.** Automated tests restore the temporary SQLite/PostgreSQL test database and temp storage, including file content checks and a pre-restore safety backup. Do not run restore tests against the development or institutional data; the manual procedure is in `CHECKPOINT.md`.
-- **Bulk queue reliability improved.** SQLite now uses WAL with a 15s busy timeout; upload draining uses one worker that waits for any busy worker instead of leaving jobs queued; transient database-busy failures retry up to 3 attempts; stale `running` jobs are recovered to `queued`; job-level errors requeue before failing. All supported formats (PDF, DOCX, XLSX, CSV, image) are tested together.
-- **Some legacy prototype features remain browser-side or illustrative:** report PDF generation runs in the browser from live API data; the attainment validator and mock visit screens are still demonstration logic; seed evidence records have no stored file (upload real files to test protected download/versioning); department/user editing and deletion are limited to the implemented create/toggle/role actions; no virus scanning or multi-institution tenancy; no SSO/password reset.
-- **PWA offline support is not provided.** The app needs the backend API.
-
-## Demo walkthrough (real backend)
-
-1. Sign in as **Ananya Rao** (Coordinator). The dashboard loads live state from PostgreSQL: 68% readiness, 640/1000 provisional marks, 50 seed records, 17 open gaps at baseline.
-2. Open **Upload evidence**, add several files (for example a CSV or PDF plus one unsupported file), choose CSE and upload. The batch reports partial success: invalid files fail individually. Accepted files appear in **Processing queue** and move through queued → extracting → quality check → classifying → needs review.
-3. Open **Classification review**, inspect extracted text and quality findings, then Accept or Correct the suggestion. The document becomes verified and the audit trail records it.
-4. Open **Gap analysis**: assign an owner, link verified replacement evidence, then resolve the gap. Provisional marks and readiness recalculate.
-5. Create a task on **Tasks & assignments** for Priya Sharma (Faculty, CSE). Sign in as Priya (`priya.sharma@demo-polytechnic.edu.in`), start the task, upload evidence, submit. Sign back in as Ananya and approve it in the task panel.
-6. Review **Reminders & deadlines** (real conditions, regenerate, assign/priority) and **Evidence library** (server search, filters, detail modal, metadata correction, file download, version history, replace/reprocess/archive).
-7. Open **Scoring & evidence readiness** to see rule results, missing inputs, formula traces, separate readiness/evidence completeness/provisional/validated marks and the what-if preview. As a coordinator or administrator, record quantitative inputs and qualitative assessments when a framework has typed rules.
-8. Sign in as **Meera Iyer** (Administrator) and open **Accreditation framework**: create a draft clone, edit marks and typed rules (declarative JSON), preview impact including rule changes, submit, publish, activate for a cycle and archive (the active framework stays unchanged until you explicitly activate a published version). Then use **Backup & recovery** (create, verify, download; restore requires typing `RESTORE`), **ERP integration** (preview and commit a CSV/XLSX export; read-only REST sync creates a preview only) and **Help & support** (guides/FAQ and tickets).
-9. Switch language in the top bar to हिन्दी or मराठी; navigation, shared controls and the Scoring page update. Settings → **Reset demonstration data** restores the seeded database (and signs you out).
-
-## Role access summary
-
-| Area | Coordinator | HOD | Administrator | Faculty |
-| --- | --- | --- | --- | --- |
-| Dashboard, departments, notifications, evidence library, gaps, criteria, attainment, recommendations, progress, milestones, settings, design system | Yes | Yes (department-scoped) | Yes | Department-scoped read |
-| Upload, processing queue | Yes | Yes (own department) | No | No |
-| Classification review, conflicts, simulator, SAR assistant, mock visit | Yes | No | No | No |
-| Tasks & assignments, reminders | Yes (all) | Yes (own department) | Yes (all) | Own tasks; reminders assigned/own department |
-| Reports and exports, audit trail | Yes | No | Yes | No |
-| User management, department management, framework, backup, ERP | Framework: admin only; audit: coord+admin | No | Yes | No |
-| Help & support | Own tickets; admin can view/reply/resolve all | Own tickets | Own tickets; admin view/reply/resolve | Own tickets |
-
-The API enforces these rules; hiding navigation links is not the only control.
-
-## Project structure
-
-```text
-backend/
-  app/
-    main.py            FastAPI app, CORS, lifespan seed + scheduler
-    worker.py          standalone reminder/backup scheduler
-    config.py, database.py, security.py, models.py, schemas.py, serializers.py, seed.py
-    routers/           core.py, evidence.py, frameworks.py, operations.py
-    services/          __init__.py (audit/notifications/settings), documents.py (storage/extraction/OCR/quality/jobs), rules.py (typed rules), classifier.py + classification_corpus.py (TF-IDF + logreg model and synthetic corpus), engine.py (scoring/reminders/backup/ERP import), erp_connector.py (read-only SSRF-safe REST sync)
-  alembic/             migration environment, 0001_initial.py and 0002_phase2_rules_ai_connector.py
-  tests/               57 pytest tests (SQLite or PostgreSQL; 1 real-Tesseract test skipped when engine absent)
-  scripts/dev_postgres.py
-scripts/check-i18n.mjs  translation coverage check
-  .env.example
-src/
-  App.tsx, main.tsx, index.css, types.ts, vite-env.d.ts
-  data/seed.ts         synthetic seed source; backend/app/seed_data.json is exported from it
-  lib/
-    api.ts             typed fetch client, bearer token, XHR upload progress, authenticated download
-    store.tsx          API-backed store with the same interface as before plus polling
-    i18n.tsx           English/Hindi/Marathi dictionaries
-    navigation.ts      role-aware navigation
-    report.ts, pdf.ts, assistant.ts, utils.ts
-  components/          brand, UI primitives, charts, shell, gap drawer
-  pages/               one component per screen (including Tasks, Reminders, Help, Backup, Erp, Scoring)
-vite.config.ts         /api proxy for development
-vercel.json            SPA rewrites
-.env.example           frontend environment
+```bash
+EVIDENT_WEB_URL=http://127.0.0.1:5199 EVIDENT_E2E_OUT=backend/data/_browser node scripts/browser-smoke.mjs
 ```
 
-## Design system
+## Remaining external dependencies
 
-- **Palette:** olive (`#556B2F`, `#414F2B`, `#788B50`), cream `#F5F1E7`, linen `#E9E3D3`, ivory `#FDFBF5`, sage `#D6DFC6`, gold `#BA9655`, terracotta `#B76B51`, forest `#356449`, charcoal `#30382C`, muted `#6D7465`, stone `#DADCCD`, burgundy `#A34B4B`.
-- **Typography:** Manrope for display/headings, Inter for body text, DM Serif Display sparingly. Fonts are bundled locally through Fontsource packages.
-- **Icons:** Lucide only.
-- **Showcase:** the in-app **Design system** page documents palette, type scale, buttons, chips, badges, forms, callouts, data display and icons.
-
-## Notes
-
-- The Vite build emits a chunk-size warning because charting and PDF libraries are bundled with the app. It is a warning, not a failure.
-- Seed evidence records (`isDemoSeed`) have no stored file; protected preview/download/replace/reprocess only apply to real uploaded files.
-- Background processing uses short timers so the live workflow is visible in the queue; production processing runs the same jobs.
-- The demo deadline is a workspace setting (default 31 December 2026); the seed reference date is 15 December 2026.
+See the last section of `docs/REQUIREMENTS_TRACEABILITY.md`. The main ones are institutional SMTP/ERP credentials, a labelled real-document corpus for independent AI evaluation, native-language proofreading, NBA confirmation of the 2026 C4.1 assumption and 2019 eligibility interpretation, Docker host verification with a live ClamAV daemon, and an exhaustive browser/accessibility audit.
