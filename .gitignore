@@ -1,9 +1,55 @@
+
+# Frontend dependencies and build
 node_modules/
 dist/
-*.zip
-.freebuff/
-backend/.venv/
-backend/data/
-backend/.env
+
+# Python dependencies and caches
+.venv/
+venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Runtime data and uploaded evidence
+/data/
+/backend/data/
+
+# Generated release archives
+/release/
+*.zip
+
+# Local development configuration
+.freebuff/
+.vscode/
+.idea/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Testing artifacts
+coverage/
+.coverage
+playwright-report/
+test-results/
+
+# Operating system files
+.DS_Store
+Thumbs.db
