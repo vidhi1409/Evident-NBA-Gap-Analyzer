@@ -23,6 +23,9 @@ os.environ["EVIDENT_MODEL_DIR"] = str(TMP_ROOT / "models")
 os.environ["EVIDENT_SCHEDULER_ENABLED"] = "false"
 os.environ["EVIDENT_EMAIL_ENABLED"] = "false"
 os.environ["EVIDENT_DEMO_DATE"] = "2026-12-15"
+# Tests call run_all_jobs()/drain() explicitly. Disable the in-process background worker so a
+# thread from one test cannot hold the job lock while the next test resets the database.
+os.environ["EVIDENT_SYNC_PROCESSING"] = "1"
 
 from fastapi.testclient import TestClient  # noqa: E402
 

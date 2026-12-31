@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import io
-import shutil
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -146,13 +146,106 @@ def test_ocr_mocked_languages_preprocessing_and_confidence(monkeypatch):
     assert any(p.startswith("deskew") for p in meta["preprocessing"])
 
 
-@pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract engine is not installed on this host")
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def _require_real_ocr():
+    if not docs_service.tesseract_available():
+        pytest.skip("Tesseract binary is not installed on this host")
+    info = docs_service.ocr_available_info("eng+hin+mar")
+    missing = set(info.get("languagesRequested") or []) - set(info.get("installedLanguages") or [])
+    if not info.get("available") or missing:
+        pytest.skip(f"Tesseract language data missing: {sorted(missing)}")
+
+
 def test_real_tesseract_english_hindi_marathi_languages():
-    from app.services.documents import ocr_available_info
-    info = ocr_available_info("eng+hin+mar")
+    _require_real_ocr()
+    info = docs_service.ocr_available_info("eng+hin+mar")
     assert info["available"] is True
     installed = set(info.get("installedLanguages") or [])
-    assert "eng" in installed
+    assert {"eng", "hin", "mar"} <= installed
+    assert info["languagesMissing"] == []
+
+
+def test_real_tesseract_ocr_reads_english_hindi_marathi_and_mixed_images():
+    from PIL import Image
+    _require_real_ocr()
+    cases = [
+        ("ocr_en.png", "eng", "Student Result Register 2025-26", ["Computer Engineering"]),
+        ("ocr_hi.png", "hin", "छात्र परिणाम पंजीकरण 2025-26", ["कंप्यूटर", "विभाग"]),
+        ("ocr_mr.png", "mar", "विद्यार्थी निकाल नोंदणी 2025-26", ["संगणक", "विभाग"]),
+        ("ocr_mix.png", "eng+hin+mar", "Student Result Register 2025-26", ["छात्र परिणाम", "2025-26"]),
+    ]
+    for filename, lang, expected, extra_terms in cases:
+        image = Image.open(FIXTURES / filename)
+        text, note, meta = ocr_image_advanced(image, requested_languages=lang, timeout=45)
+        assert meta["failed"] is False, (filename, note, meta)
+        assert meta["engine_version"] and meta["engine_version"].startswith("5.")
+        assert meta["ocr_confidence"] is not None and meta["ocr_confidence"] >= 75, (filename, meta)
+        assert expected in " ".join(text.split()), (filename, text)
+        assert all(term in text for term in extra_terms), (filename, text)
+        assert any(step.startswith("deskew") for step in meta["preprocessing"])
+        if lang == "eng":
+            assert meta["languages_used"] == ["eng"]
+        else:
+            assert set(meta["languages_used"]) >= ({lang} if "+" not in lang else set(lang.split("+")))
+
+
+def test_real_tesseract_uploaded_image_and_multipage_scanned_pdf(client, coord):
+    import fitz
+    _require_real_ocr()
+    image_doc = _upload(client, coord, "student_result_scan.png", (FIXTURES / "ocr_en.png").read_bytes(), category="Student record")
+    status = wait_processed(client, coord, image_doc, timeout=45)
+    detail = client.get(f"/api/evidence/{image_doc}", headers=coord).json()
+    assert "Student Result Register" in detail["extractedText"]
+    ocr = detail["extractedMeta"]["ocr"]
+    assert ocr["pages_ocr"] == 1 and ocr["ocr_confidence"] is not None and ocr["ocr_confidence"] >= 75
+    assert set(ocr["languages_used"]) >= {"eng"}
+    assert status["processingStatus"] not in ("queued", "extracting", "ocr", "failed")
+
+    doc = fitz.open()
+    for name in ("ocr_en.png", "ocr_hi.png"):
+        page = doc.new_page(width=1400, height=420)
+        page.insert_image(page.rect, filename=str(FIXTURES / name))
+    pdf_bytes = doc.tobytes()
+    doc.close()
+    pdf_doc = _upload(client, coord, "multi_language_scan.pdf", pdf_bytes, category="Student record")
+    wait_processed(client, coord, pdf_doc, timeout=60)
+    pdf_detail = client.get(f"/api/evidence/{pdf_doc}", headers=coord).json()
+    pdf_ocr = pdf_detail["extractedMeta"]["ocr"]
+    assert pdf_detail["extractedMeta"]["pages"] == 2
+    assert pdf_ocr["pages_ocr"] == 2 and pdf_ocr["failed_pages"] == []
+    assert pdf_ocr["ocr_confidence"] is not None and pdf_ocr["ocr_confidence"] >= 75
+    assert {"eng", "hin"} <= set(pdf_ocr["languages_used"])
+    assert "Student Result Register" in pdf_detail["extractedText"]
+    assert "छात्र परिणाम" in pdf_detail["extractedText"]
+
+
+def test_real_tesseract_handles_skewed_image_and_flags_blurred_image():
+    from PIL import Image, ImageFilter
+    _require_real_ocr()
+    image = Image.open(FIXTURES / "ocr_en.png").convert("RGB")
+    rotated = image.rotate(3, resample=Image.BICUBIC, expand=True, fillcolor=(255, 255, 255))
+    text, note, meta = ocr_image_advanced(rotated, requested_languages="eng", timeout=45)
+    assert meta["failed"] is False and "Student Result Register" in " ".join(text.split()), (note, text)
+    assert any(step.startswith("deskew(") and not step.startswith("deskew(0") for step in meta["preprocessing"])
+
+    blurred = image.filter(ImageFilter.GaussianBlur(9))
+    _, _, blur_meta = ocr_image_advanced(blurred, requested_languages="eng", timeout=45)
+    assert blur_meta["failed"] is False
+    from app.services.documents import _blur_score, assess_quality
+    assert _blur_score(blurred) < 30
+    doc = SimpleNamespace(size_kb=20, academic_year="2025-26", file_name="blurred_scan.png", file_type="image",
+                          id="d-blur", sha256="blur-sha", category="Student record", title="Blurred scan")
+    extraction = {
+        "text": "x", "pages": 1, "blank_pages": 0, "encrypted": False, "ocr_used": True,
+        "ocr_note": "", "ocr_meta": {"ocr_confidence": blur_meta.get("ocr_confidence")},
+        "images": [{"page": 1, "width": blurred.width, "height": blurred.height, "blur": round(_blur_score(blurred), 1)}],
+        "meta": {"academic_years": ["2025-26"]},
+    }
+    quality = assess_quality(doc, extraction)
+    codes = {issue["code"] for issue in quality["issues"]}
+    assert "blurry_image" in codes or "unreadable_text" in codes or "low_resolution" in codes
 
 
 def test_long_multipage_scanned_pdf_ocr_pagewise(client, coord, monkeypatch):

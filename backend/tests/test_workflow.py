@@ -120,7 +120,7 @@ def test_task_assignment_workflow_and_no_automatic_marks(client, coord, faculty)
     # create real task linked to a gap
     r = client.post("/api/tasks", headers=coord, json={
         "title": "Submit missing evidence", "description": "Prepare signed records", "instructions": "Upload the signed PDF",
-        "gapId": gap["id"], "departmentId": "CSE", "assigneeId": "u-fac", "priority": "high", "dueDate": "2026-12-30",
+        "gapId": gap["id"], "departmentId": "CSE", "assigneeId": "u-fac", "priority": "high", "dueDate": "2027-01-15",
     })
     assert r.status_code == 200, r.text
     task = r.json()["task"]
@@ -166,11 +166,11 @@ def test_task_assignment_workflow_and_no_automatic_marks(client, coord, faculty)
     assert len(detail["activity"]) >= 4 and len(detail["evidence"]) == 1 and len(detail["comments"]) == 2
 
     # reassignment and deadline change
-    t2 = client.post("/api/tasks", headers=coord, json={"title": "Reassign me", "departmentId": "CSE", "assigneeId": "u-fac", "dueDate": "2026-12-29"}).json()["task"]
-    r = client.patch(f"/api/tasks/{t2['id']}", headers=coord, json={"assigneeId": "u-hod", "dueDate": "2026-12-31", "note": "Reassigned to HOD"})
+    t2 = client.post("/api/tasks", headers=coord, json={"title": "Reassign me", "departmentId": "CSE", "assigneeId": "u-fac", "dueDate": "2027-01-10"}).json()["task"]
+    r = client.patch(f"/api/tasks/{t2['id']}", headers=coord, json={"assigneeId": "u-hod", "dueDate": "2027-01-20", "note": "Reassigned to HOD"})
     assert r.status_code == 200
     upd = r.json()["task"]
-    assert upd["assigneeName"] == "Rohan Mehta" and upd["dueDate"] == "2026-12-31"
+    assert upd["assigneeName"] == "Rohan Mehta" and upd["dueDate"] == "2027-01-20"
     acts = [a["action"] for a in upd["activity"]]
     assert "Task reassigned" in acts and "Task deadline changed" in acts
     # faculty no longer sees the reassigned task
@@ -237,7 +237,9 @@ def test_reminders_are_generated_from_real_data_and_resolve(client, coord, hod, 
 
 
 def test_task_deadline_creates_overdue_reminder(client, coord, admin):
-    r = client.post("/api/tasks", headers=coord, json={"title": "Overdue test task", "departmentId": "CSE", "assigneeId": "u-fac", "dueDate": "2026-12-20", "priority": "high"})
+    from datetime import date, timedelta
+    future_due = (date.today() + timedelta(days=5)).isoformat()
+    r = client.post("/api/tasks", headers=coord, json={"title": "Overdue test task", "departmentId": "CSE", "assigneeId": "u-fac", "dueDate": future_due, "priority": "high"})
     tid = r.json()["task"]["id"]
     # Use the database directly to simulate an elapsed deadline, since the API refuses past dates
     from app.database import SessionLocal
