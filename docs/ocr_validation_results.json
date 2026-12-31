@@ -1,0 +1,289 @@
+{
+  "engine": {
+    "available": true,
+    "engine": "tesseract",
+    "engineVersion": "5.4.0.20240606",
+    "languagesRequested": [
+      "eng",
+      "hin",
+      "mar"
+    ],
+    "languagesAvailable": [
+      "eng",
+      "hin",
+      "mar"
+    ],
+    "languagesMissing": [],
+    "installedLanguages": [
+      "eng",
+      "hin",
+      "mar",
+      "osd"
+    ],
+    "note": "All requested OCR languages are installed."
+  },
+  "computedAt": "2026-12-30T20:25:15+05:30",
+  "method": "Tesseract OCR through app.services.documents.ocr_image_advanced; CER/WER by Levenshtein distance on normalized text.",
+  "cases": [
+    {
+      "case": "clean_ocr_en.png",
+      "languages": "eng",
+      "groundTruthCharacters": 63,
+      "extractedCharacters": 63,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 95.9,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(+0.5°)"
+      ],
+      "languagesUsed": [
+        "eng"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 Computer Engineering Department"
+    },
+    {
+      "case": "low_resolution_50pct_en",
+      "languages": "eng",
+      "groundTruthCharacters": 63,
+      "extractedCharacters": 63,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 96.0,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "deskew(+0.5°)"
+      ],
+      "languagesUsed": [
+        "eng"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 Computer Engineering Department"
+    },
+    {
+      "case": "mild_blur_en",
+      "languages": "eng",
+      "groundTruthCharacters": 63,
+      "extractedCharacters": 63,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 96.0,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(-0.5°)"
+      ],
+      "languagesUsed": [
+        "eng"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 Computer Engineering Department"
+    },
+    {
+      "case": "rotated_4deg_en",
+      "languages": "eng",
+      "groundTruthCharacters": 63,
+      "extractedCharacters": 63,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 96.0,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(-4.0°)"
+      ],
+      "languagesUsed": [
+        "eng"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 Computer Engineering Department"
+    },
+    {
+      "case": "low_illumination_en",
+      "languages": "eng",
+      "groundTruthCharacters": 63,
+      "extractedCharacters": 63,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 95.7,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(+0.5°)"
+      ],
+      "languagesUsed": [
+        "eng"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 Computer Engineering Department"
+    },
+    {
+      "case": "jpeg_artifacts_en",
+      "languages": "eng",
+      "groundTruthCharacters": 63,
+      "extractedCharacters": 63,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 96.0,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(-0.5°)"
+      ],
+      "languagesUsed": [
+        "eng"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 Computer Engineering Department"
+    },
+    {
+      "case": "clean_ocr_hi.png",
+      "languages": "hin",
+      "groundTruthCharacters": 55,
+      "extractedCharacters": 55,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 95.6,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(+0.5°)"
+      ],
+      "languagesUsed": [
+        "hin"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "छात्र परिणाम पंजीकरण 2025-26 कंप्यूटर इंजीनियरिंग विभाग"
+    },
+    {
+      "case": "clean_ocr_mr.png",
+      "languages": "mar",
+      "groundTruthCharacters": 56,
+      "extractedCharacters": 56,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 95.4,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(+0.5°)"
+      ],
+      "languagesUsed": [
+        "mar"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "विद्यार्थी निकाल नोंदणी 2025-26 संगणक अभियांत्रिकी विभाग"
+    },
+    {
+      "case": "clean_ocr_mix.png",
+      "languages": "eng+hin+mar",
+      "groundTruthCharacters": 60,
+      "extractedCharacters": 60,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 95.8,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(+0.5°)"
+      ],
+      "languagesUsed": [
+        "eng",
+        "hin",
+        "mar"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 छात्र परिणाम पंजीकरण 2025-26"
+    },
+    {
+      "case": "table_numeric_records_en",
+      "languages": "eng",
+      "groundTruthCharacters": 178,
+      "extractedCharacters": 178,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 90.0,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(0°)"
+      ],
+      "languagesUsed": [
+        "eng"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 Computer Engineering Department Roll No | Name | Internal | End Semester | Total 101 | Asha Patil | 24 | 56 | 80 102 | Rahul Jadhav | 22 | 51 | 73"
+    },
+    {
+      "case": "multipage_scanned_pdf_en_hi",
+      "languages": "eng+hin+mar",
+      "groundTruthCharacters": 119,
+      "extractedCharacters": 119,
+      "cer": 0.0,
+      "wer": 0.0,
+      "ocrConfidence": 95.5,
+      "failed": false,
+      "failedReason": "",
+      "preprocessing": [
+        "grayscale",
+        "contrast",
+        "noise_reduction",
+        "deskew(-0.5°)"
+      ],
+      "languagesUsed": [
+        "eng",
+        "hin",
+        "mar"
+      ],
+      "engineVersion": "5.4.0.20240606",
+      "note": "",
+      "extractedText": "Student Result Register 2025-26 Computer Engineering Department छात्र परिणाम पंजीकरण 2025-26 कंप्यूटर इंजीनियरिंग विभाग"
+    }
+  ],
+  "handwriting": {
+    "supported": false,
+    "note": "Handwriting recognition is not supported or validated. Tesseract is a printed-text engine; handwriting results are not claimed."
+  }
+}

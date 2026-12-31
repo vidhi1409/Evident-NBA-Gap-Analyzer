@@ -1,0 +1,535 @@
+{
+  "corpusVersion": "2.0.0",
+  "provenance": {
+    "name": "synthetic_curated_v2",
+    "type": "synthetic_curated_corpus",
+    "version": "2.0.0",
+    "source": "Author-written synthetic phrases and generated document compositions. No real institutional documents were used.",
+    "realInstitutionalData": false,
+    "generatedBy": "backend/app/services/classification_corpus_v2.py (deterministic seed 20261230)",
+    "languages": [
+      "en",
+      "hi",
+      "mr",
+      "mixed"
+    ],
+    "license": "Project-internal synthetic data"
+  },
+  "distribution": {
+    "version": "2.0.0",
+    "splitPolicy": "disjoint phrase pools; no shared content phrases between train and held-out",
+    "train": {
+      "total": 594,
+      "byCategory": {
+        "Policy document": 264,
+        "Course file": 66,
+        "Attainment sheet": 66,
+        "Student record": 66,
+        "Faculty record": 66,
+        "Laboratory record": 66
+      },
+      "byLanguage": {
+        "en": 310,
+        "hi_mr": 284
+      }
+    },
+    "heldout": {
+      "total": 189,
+      "byCategory": {
+        "Policy document": 84,
+        "Course file": 21,
+        "Attainment sheet": 21,
+        "Student record": 21,
+        "Faculty record": 21,
+        "Laboratory record": 21
+      },
+      "byLanguage": {
+        "en": 99,
+        "hi_mr": 90
+      }
+    },
+    "ood": {
+      "train": 32,
+      "heldout": 30
+    }
+  },
+  "criteriaFramework": "official_framework_2019.json (9 criteria)",
+  "candidates": [
+    {
+      "name": "Tfidf+LogReg C=6 balanced (active)",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 1.0,
+      "heldOutErrors": 0
+    },
+    {
+      "name": "Tfidf+LogReg C=6 unweighted",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 1.0,
+      "heldOutErrors": 0
+    },
+    {
+      "name": "Tfidf+MultinomialNB alpha=0.3",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 1.0,
+      "heldOutErrors": 0
+    },
+    {
+      "name": "Tfidf+ComplementNB alpha=0.5",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 1.0,
+      "heldOutErrors": 0
+    },
+    {
+      "name": "Tfidf+SGD log_loss alpha=1e-4",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 1.0,
+      "heldOutErrors": 0
+    },
+    {
+      "name": "Tfidf+LogReg C=1 balanced",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 0.9947,
+      "heldOutErrors": 1
+    },
+    {
+      "name": "Tfidf+LogReg C=3 balanced",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 0.9947,
+      "heldOutErrors": 1
+    },
+    {
+      "name": "Tfidf+LogReg C=10 balanced",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 0.9947,
+      "heldOutErrors": 1
+    },
+    {
+      "name": "Tfidf+LinearSVC C=1 (decision)",
+      "cvMacroF1Mean": 1.0,
+      "cvMacroF1Std": 0.0,
+      "heldOutAccuracy": 0.9947,
+      "heldOutErrors": 1
+    }
+  ],
+  "activeModelEvaluation": {
+    "available": true,
+    "evaluatedAt": "2026-12-30T20:24:51+05:30",
+    "model": "evident-tfidf-logreg",
+    "modelVersion": "1.0.0",
+    "method": "tfidf_logreg_hybrid_v1",
+    "retrainedWithFeedback": false,
+    "approvedFeedbackSamplesUsed": 0,
+    "dataset": {
+      "name": "synthetic_curated_v1",
+      "type": "synthetic_curated_templates",
+      "corpusVersion": "2.0.0",
+      "trainingSamples": 603,
+      "heldOutSamples": 189,
+      "split": "disjoint wording phrase pools; no document appears in both splits",
+      "realInstitutionalData": false,
+      "approvedFeedbackIncluded": false,
+      "feedbackReviewedOutOfSample": true,
+      "provenance": {
+        "name": "synthetic_curated_v2",
+        "type": "synthetic_curated_corpus",
+        "version": "2.0.0",
+        "source": "Author-written synthetic phrases and generated document compositions. No real institutional documents were used.",
+        "realInstitutionalData": false,
+        "generatedBy": "backend/app/services/classification_corpus_v2.py (deterministic seed 20261230)",
+        "languages": [
+          "en",
+          "hi",
+          "mr",
+          "mixed"
+        ],
+        "license": "Project-internal synthetic data"
+      },
+      "distribution": {
+        "version": "2.0.0",
+        "splitPolicy": "disjoint phrase pools; no shared content phrases between train and held-out",
+        "train": {
+          "total": 594,
+          "byCategory": {
+            "Policy document": 264,
+            "Course file": 66,
+            "Attainment sheet": 66,
+            "Student record": 66,
+            "Faculty record": 66,
+            "Laboratory record": 66
+          },
+          "byLanguage": {
+            "en": 310,
+            "hi_mr": 284
+          }
+        },
+        "heldout": {
+          "total": 189,
+          "byCategory": {
+            "Policy document": 84,
+            "Course file": 21,
+            "Attainment sheet": 21,
+            "Student record": 21,
+            "Faculty record": 21,
+            "Laboratory record": 21
+          },
+          "byLanguage": {
+            "en": 99,
+            "hi_mr": 90
+          }
+        },
+        "ood": {
+          "train": 32,
+          "heldout": 30
+        }
+      }
+    },
+    "metrics": {
+      "accuracy": 0.9947,
+      "macroPrecision": 0.995,
+      "macroRecall": 0.995,
+      "macroF1": 0.995,
+      "weightedPrecision": 0.995,
+      "weightedRecall": 0.995,
+      "weightedF1": 0.995
+    },
+    "perClass": [
+      {
+        "criterionId": "C1",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 21
+      },
+      {
+        "criterionId": "C2",
+        "precision": 0.955,
+        "recall": 1.0,
+        "f1": 0.977,
+        "support": 21
+      },
+      {
+        "criterionId": "C3",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 21
+      },
+      {
+        "criterionId": "C4",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 21
+      },
+      {
+        "criterionId": "C5",
+        "precision": 1.0,
+        "recall": 0.952,
+        "f1": 0.976,
+        "support": 21
+      },
+      {
+        "criterionId": "C6",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 21
+      },
+      {
+        "criterionId": "C7",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 21
+      },
+      {
+        "criterionId": "C8",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 21
+      },
+      {
+        "criterionId": "C9",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 21
+      }
+    ],
+    "confusionMatrix": {
+      "labels": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9"
+      ],
+      "matrix": [
+        [
+          21,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          21,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          21,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          21,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          20,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          21,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          21,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          21,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          21
+        ]
+      ]
+    },
+    "baselineComparison": {
+      "method": "rule_based_keyword_baseline_v1",
+      "accuracy": 0.7302,
+      "delta": 0.2646,
+      "note": "Both classifiers were scored on the same held-out synthetic split."
+    },
+    "topKAccuracy": {
+      "top1": 0.9947,
+      "top2": 1.0,
+      "top3": 1.0
+    },
+    "confidenceAnalysis": {
+      "reviewThreshold": 0.5,
+      "marginThreshold": 0.08,
+      "thresholdSweep": {
+        "0.4": {
+          "accepted": 179,
+          "coverage": 0.947,
+          "acceptedAccuracy": 1.0,
+          "rejectedForReview": 10
+        },
+        "0.5": {
+          "accepted": 166,
+          "coverage": 0.878,
+          "acceptedAccuracy": 1.0,
+          "rejectedForReview": 23
+        },
+        "0.6": {
+          "accepted": 152,
+          "coverage": 0.804,
+          "acceptedAccuracy": 1.0,
+          "rejectedForReview": 37
+        },
+        "0.7": {
+          "accepted": 135,
+          "coverage": 0.714,
+          "acceptedAccuracy": 1.0,
+          "rejectedForReview": 54
+        }
+      },
+      "calibration": {
+        "expectedCalibrationError": 0.2276,
+        "brierScore": 0.0839,
+        "calibrated": false,
+        "note": "Uncalibrated logistic-regression outputs. Diagnostics only; no post-hoc calibration is applied."
+      }
+    },
+    "outOfDomainDetection": {
+      "available": true,
+      "heldOutOodSamples": 30,
+      "oodDetectionRate": 0.833,
+      "relevantFalsePositiveRate": 0.0,
+      "threshold": 0.7,
+      "note": "Binary TF-IDF + logistic regression relevance detector trained on synthetic out-of-domain text. Routing signal only."
+    },
+    "inferenceLatency": {
+      "samplesMeasured": 40,
+      "meanMs": 3.28,
+      "p95Ms": 4.83
+    },
+    "misclassifiedSamples": [
+      {
+        "true": "C5",
+        "predicted": "C2",
+        "confidence": 0.273
+      }
+    ],
+    "limitations": [
+      "Training and evaluation use author-written synthetic samples, not real institutional documents.",
+      "Held-out samples test wording variation only; they do not estimate accuracy on real scanned or multilingual institutional records.",
+      "Probabilities are uncalibrated logistic-regression outputs and are not an accuracy guarantee.",
+      "Criterion metadata from the active framework was added to training, so results are version-specific.",
+      "The out-of-domain detector is a synthetic binary relevance model, not a guarantee that an irrelevant file will be rejected."
+    ],
+    "sliceEvaluation": {
+      "slices": {
+        "devanagari_or_mixed": {
+          "samples": 90,
+          "accuracy": 1.0
+        },
+        "ocr_noise_english": {
+          "samples": 27,
+          "accuracy": 1.0
+        }
+      },
+      "note": "Slices are subsets of the same synthetic held-out split; no separate real multilingual or scanned test set exists."
+    },
+    "candidateComparison": [
+      {
+        "name": "Tfidf+LogReg C=6 balanced (active)",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 1.0,
+        "heldOutErrors": 0
+      },
+      {
+        "name": "Tfidf+LogReg C=6 unweighted",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 1.0,
+        "heldOutErrors": 0
+      },
+      {
+        "name": "Tfidf+MultinomialNB alpha=0.3",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 1.0,
+        "heldOutErrors": 0
+      },
+      {
+        "name": "Tfidf+ComplementNB alpha=0.5",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 1.0,
+        "heldOutErrors": 0
+      },
+      {
+        "name": "Tfidf+SGD log_loss alpha=1e-4",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 1.0,
+        "heldOutErrors": 0
+      },
+      {
+        "name": "Tfidf+LogReg C=1 balanced",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 0.9947,
+        "heldOutErrors": 1
+      },
+      {
+        "name": "Tfidf+LogReg C=3 balanced",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 0.9947,
+        "heldOutErrors": 1
+      },
+      {
+        "name": "Tfidf+LogReg C=10 balanced",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 0.9947,
+        "heldOutErrors": 1
+      },
+      {
+        "name": "Tfidf+LinearSVC C=1 (decision)",
+        "cvMacroF1Mean": 1.0,
+        "cvMacroF1Std": 0.0,
+        "heldOutAccuracy": 0.9947,
+        "heldOutErrors": 1
+      }
+    ]
+  }
+}
