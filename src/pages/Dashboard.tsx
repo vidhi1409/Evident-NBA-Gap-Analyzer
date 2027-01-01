@@ -12,13 +12,11 @@ import {
   Clock,
   FileCheck2,
   FileText,
-  Flag,
   Gauge,
   Info,
   Layers,
   ShieldCheck,
   Sparkles,
-  Target,
   TrendingUp,
   UploadCloud,
 } from 'lucide-react';
@@ -38,6 +36,7 @@ import {
 import { ChartTooltip, LegendDots, ReadinessRing } from '../components/Charts';
 import { Badge, Btn, Tooltip } from '../components/ui';
 import { api } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import { institutionSnapshots, useStore } from '../lib/store';
 import { cn, fmtDate, localDateIso, PRIORITY_ORDER, priorityLabel, scoreTone } from '../lib/utils';
 import type { CriterionId, Gap, Priority } from '../types';
@@ -106,6 +105,7 @@ function warningRoute(w: EarlyWarning): string {
 
 export default function Dashboard() {
   const { state, metrics, currentUser } = useStore();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const user = currentUser!;
   const role = user.role;
@@ -260,7 +260,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-5 lg:space-y-6">
       {/* Page heading */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="page-header">
         <div>
           <p className="eyebrow">Overview · {fmtDate(localDateIso())}</p>
           <h1 className="page-title mt-1">Accreditation readiness</h1>
@@ -276,144 +276,80 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {early && early.warnings.length > 0 && (
-        <section className="rounded-[18px] border border-terracotta/25 bg-[#FBF4EC] px-4 py-3.5 shadow-[var(--shadow-card)]" aria-labelledby="early-warning-title">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#F8EAE3] text-[#8a452f]"><AlertTriangle size={16} aria-hidden="true" /></span>
-              <div>
-                <h2 id="early-warning-title" className="font-display text-[12.5px] font-extrabold text-charcoal">Early-warning system · {early.warnings.length} live signal(s)</h2>
-                <p className="text-[10.5px] text-muted">{early.counts.critical ?? 0} critical · {early.counts.high ?? 0} high · {early.counts.medium ?? 0} medium · {early.scope} scope · updates automatically as records change</p>
-              </div>
-            </div>
-            <button type="button" onClick={() => setEarlyOpen((v) => !v)} className="rounded-lg border border-stone/70 bg-ivory px-2.5 py-1.5 text-[10.5px] font-bold text-olive-800 transition-colors hover:border-olive-200 hover:bg-olive-50">{earlyOpen ? 'Show urgent only' : 'Show all warnings'}</button>
-          </div>
-          <ul className="mt-2.5 space-y-1.5">
-            {shownWarnings.map((w) => (
-              <li key={w.id}>
-                <button type="button" onClick={() => navigate(warningRoute(w))} className="flex w-full items-start justify-between gap-3 rounded-[11px] border border-stone/60 bg-ivory px-3 py-2 text-left transition-colors hover:border-terracotta/30 hover:bg-cream/45">
-                  <span className="min-w-0">
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide', w.severity === 'critical' ? 'bg-burgundy text-ivory' : w.severity === 'high' ? 'bg-terracotta text-ivory' : w.severity === 'medium' ? 'bg-gold-light text-[#6d5324]' : 'bg-linen text-muted')}>{w.severity}</span>
-                      {w.criterionId && <span className="chip chip-olive bg-ivory px-1.5 py-0 text-[9px]">{w.criterionId}</span>}
-                      {w.departmentId && <span className="chip chip-neutral bg-ivory px-1.5 py-0 text-[9px]">{w.departmentId}</span>}
-                    </span>
-                    <span className="mt-1 block text-[11.5px] font-semibold leading-snug text-charcoal">{w.title}</span>
-                    <span className="mt-0.5 block text-[10.5px] leading-snug text-muted">{w.triggeredBy} {w.whyItMatters} <span className="font-semibold text-olive-800">Action: {w.recommendedAction}</span></span>
-                  </span>
-                  <ArrowRight size={14} className="mt-1 shrink-0 text-muted" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {(early.predictiveLimitation || early.dedupeNote) && <p className="mt-2 text-[9.5px] leading-snug text-muted">{early.predictiveLimitation} {early.disclaimer}</p>}
-        </section>
-      )}
-
       {/* Hero + next best actions */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.62fr)_minmax(330px,0.78fr)]">
-        <section className="olive-mesh paper-grain relative overflow-hidden rounded-[26px] p-5 text-ivory shadow-[0_28px_60px_-34px_rgba(35,43,23,0.85)] sm:p-7 lg:p-8" aria-labelledby="hero-greeting">
-          {/* decorative concentric arcs */}
-          <svg className="pointer-events-none absolute -right-[130px] -top-[170px] h-[520px] w-[520px] text-ivory/[0.07]" viewBox="0 0 520 520" fill="none" aria-hidden="true">
-            <circle cx="260" cy="260" r="250" stroke="currentColor" />
-            <circle cx="260" cy="260" r="210" stroke="currentColor" />
-            <circle cx="260" cy="260" r="170" stroke="currentColor" />
-            <circle cx="260" cy="260" r="130" stroke="currentColor" strokeDasharray="3 7" />
-          </svg>
-          <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-gold/10 blur-3xl" aria-hidden="true" />
+        <section className="card flex flex-col gap-5 border-t-2 border-t-olive-600 p-5 sm:p-6" aria-labelledby="hero-greeting">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone pb-3">
+            <span className="text-[12px] font-semibold text-olive-800">
+              {milestone?.label ?? 'Preparation cycle'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted">
+              <Clock size={13} aria-hidden="true" /> {metrics.daysRemaining === null ? deadline : `${deadlineValue} days remaining`}
+            </span>
+          </div>
 
-          <div className="relative z-10 flex flex-col gap-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-gold-light/85">
-                <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
-                {milestone?.label ?? 'Preparation cycle'}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-ivory/15 bg-white/[0.06] px-2.5 py-1 text-[10.5px] font-semibold text-ivory/70">
-                <Clock size={11} aria-hidden="true" /> {metrics.daysRemaining === null ? deadline : `${deadlineValue} days remaining`}
-              </span>
-            </div>
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(156px,auto)] sm:items-center">
+            <div className="min-w-0">
+              <h2 id="hero-greeting" className="font-display text-[23px] font-extrabold leading-tight tracking-[-0.025em] text-charcoal sm:text-[27px]">
+                {t('Welcome, {name}', { name: firstName })}
+              </h2>
+              <p className="mt-2 max-w-[54ch] text-[13.5px] leading-relaxed text-muted">{heroCopy}</p>
 
-            <div className="grid gap-7 md:grid-cols-[minmax(0,1fr)_208px] md:items-center">
-              <div className="min-w-0">
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.16em] text-ivory/40">{state.settings.institutionName?.trim() || 'Institution'} · Three-month preparation cycle</p>
-                <h2 id="hero-greeting" className="font-serif-display text-[34px] leading-[1.05] tracking-[-0.015em] text-ivory sm:text-[42px]">
-                  Good morning, {firstName}.
-                </h2>
-                <p className="mt-3 max-w-[560px] text-[13.5px] leading-relaxed text-ivory/70">{heroCopy}</p>
-
-                <div className="mt-6 flex flex-wrap items-center gap-2.5">
-                  {isAdmin ? (
-                    <>
-                      <Btn variant="gold" icon={ShieldCheck} onClick={() => navigate('/audit')}>Review audit trail</Btn>
-                      <button type="button" onClick={() => navigate('/admin/users')} className="btn border border-ivory/20 bg-white/[0.06] text-ivory hover:bg-white/[0.12]">
-                        Manage accounts <ArrowRight size={15} />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      {canUpload && <Btn variant="gold" icon={UploadCloud} onClick={() => navigate('/upload')}>Upload evidence</Btn>}
-                      {role === 'faculty' && <Btn variant="gold" icon={ClipboardCheck} onClick={() => navigate('/tasks')}>Tasks &amp; assignments</Btn>}
-                      <button
-                        type="button"
-                        onClick={() => navigate(isHod ? '/progress' : '/reports')}
-                        className="btn border border-ivory/20 bg-white/[0.06] text-ivory hover:bg-white/[0.12]"
-                      >
-                        {isHod ? 'View preparation progress' : 'Open readiness report'} <ArrowRight size={15} />
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-col items-center justify-center gap-3 md:items-end">
-                <ReadinessRing value={heroReadiness} size={196} stroke={13} dark label={heroRingLabel} sublabel={heroRingSub} />
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-ivory/12 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-ivory/70">
-                  <TrendingUp size={13} className="text-gold-light" aria-hidden="true" />
-                  {isHod ? 'C1–C7 weighted coverage' : baselineSummary}
-                </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {isAdmin ? (
+                  <>
+                    <Btn variant="primary" icon={ShieldCheck} onClick={() => navigate('/audit')}>Review audit trail</Btn>
+                    <Btn variant="secondary" onClick={() => navigate('/admin/users')}>Manage accounts</Btn>
+                  </>
+                ) : (
+                  <>
+                    {canUpload && <Btn variant="primary" icon={UploadCloud} onClick={() => navigate('/upload')}>Upload evidence</Btn>}
+                    {role === 'faculty' && <Btn variant={canUpload ? 'secondary' : 'primary'} icon={ClipboardCheck} onClick={() => navigate('/tasks')}>Tasks &amp; assignments</Btn>}
+                    <Btn
+                      variant="secondary"
+                      onClick={() => navigate(isHod ? '/progress' : '/reports')}
+                    >
+                      {isHod ? 'View preparation progress' : 'Open readiness report'}
+                    </Btn>
+                  </>
+                )}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 border-t border-ivory/12 pt-5 sm:grid-cols-3 sm:gap-0">
-              {heroStats.map((s, i) => (
-                <div key={s.label} className={cn('sm:px-6', i === 0 && 'sm:pl-0', i === heroStats.length - 1 && 'sm:pr-0', i > 0 && 'sm:border-l sm:border-ivory/12')}>
-                  <p className="font-display text-[26px] font-extrabold leading-none tracking-[-0.035em] text-ivory tabular">
-                    {s.value}
-                    {'suffix' in s && s.suffix && <span className="ml-1 text-[13px] font-semibold tracking-normal text-ivory/45">{s.suffix}</span>}
-                  </p>
-                  <p className="mt-1.5 text-[11.5px] text-ivory/50">{s.label}</p>
-                </div>
-              ))}
+            <div className="flex flex-col items-center justify-center gap-2">
+              <ReadinessRing value={heroReadiness} size={154} stroke={9} compact tone="olive" label={heroRingLabel} sublabel={heroRingSub} />
+              <div className="inline-flex items-center gap-1.5 text-center text-[11px] font-medium text-muted">
+                <TrendingUp size={13} className="shrink-0 text-olive-700" aria-hidden="true" />
+                {isHod ? 'C1–C7 weighted coverage' : baselineSummary}
+              </div>
             </div>
+          </div>
+
+          <div className="mt-auto grid grid-cols-3 gap-2 border-t border-stone pt-4 sm:gap-0">
+            {heroStats.map((s, i) => (
+              <div key={s.label} className={cn('min-w-0 sm:px-4', i === 0 && 'sm:pl-0', i === heroStats.length - 1 && 'sm:pr-0', i > 0 && 'sm:border-l sm:border-stone')}>
+                <p className="font-display text-[23px] font-extrabold leading-none tracking-[-0.035em] text-charcoal tabular">
+                  {s.value}
+                  {'suffix' in s && s.suffix && <span className="ml-1 text-[12px] font-semibold tracking-normal text-muted">{s.suffix}</span>}
+                </p>
+                <p className="mt-1.5 text-[11.5px] leading-snug text-muted">{s.label}</p>
+              </div>
+            ))}
           </div>
         </section>
 
         {/* Next best actions */}
         <section className="card flex min-h-0 flex-col p-5 sm:p-6" aria-labelledby="next-actions-title">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="eyebrow flex items-center gap-1.5"><Sparkles size={12} className="text-gold-dark" aria-hidden="true" /> Priority action centre</p>
-              <h2 id="next-actions-title" className="section-title mt-1">Next best actions</h2>
-            </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold-light/50 text-gold-dark">
-              <Target size={17} aria-hidden="true" />
-            </span>
-          </div>
+          <h2 id="next-actions-title" className="section-title">{t('Priority actions')}</h2>
 
-          <div className="mt-4 min-h-0 flex-1 space-y-1">
-            {nextActions.map((a, i) => (
+          <div className="mt-3 min-h-0 flex-1 divide-y divide-stone/75 border-y border-stone/75">
+            {nextActions.map((a) => (
               <button
                 key={a.id}
                 type="button"
                 onClick={() => navigate(a.route)}
-                className={cn(
-                  'group flex w-full items-start gap-3 rounded-[14px] border px-3 py-2.5 text-left transition-all duration-200',
-                  i === 0 ? 'border-olive-100 bg-olive-50/70 hover:border-olive-200 hover:bg-olive-50' : 'border-transparent hover:border-stone/80 hover:bg-cream/60',
-                )}
+                className="group flex w-full items-start gap-3 px-2 py-2.5 text-left transition-colors hover:bg-olive-50/60"
               >
-                <span className={cn('mt-[3px] flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] text-ivory', i === 0 ? 'bg-olive-600' : 'bg-linen text-olive-700')}>
-                  {i === 0 ? <Sparkles size={14} aria-hidden="true" /> : <Flag size={13} aria-hidden="true" />}
-                </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-bold uppercase tracking-[0.1em]">
                     <span className={PRIORITY_TEXT[a.priority]}>{a.label}</span>
@@ -431,7 +367,7 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => navigate(isAdmin ? '/admin/framework' : '/gaps')}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-[12px] border border-stone/70 bg-linen/40 px-3 py-2.5 font-display text-[12px] font-bold text-olive-800 transition-colors hover:border-olive-200 hover:bg-olive-50"
+            className="btn btn-secondary mt-4 self-start whitespace-normal"
           >
             {isAdmin ? 'Open framework settings' : isHod ? `View all ${sortedGaps.length} department gaps` : `View all ${metrics.openGaps} open gaps`}
             <ArrowRight size={14} aria-hidden="true" />
@@ -441,32 +377,31 @@ export default function Dashboard() {
 
       {/* KPI strip */}
       <section aria-label="Key readiness indicators" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {kpis.map((k, i) => {
+        {kpis.map((k) => {
           const styleMap: Record<string, string> = {
-            sage: 'border-olive-100/80 bg-[#E8EEDD]',
-            gold: 'border-gold-light/80 bg-[#F6EEDD]',
-            cream: 'border-stone/70 bg-ivory',
-            terra: 'border-terracotta/15 bg-[#F8EAE3]',
-            linen: 'border-stone/70 bg-linen/65',
-            olive: 'border-olive-700 olive-mesh-soft text-ivory',
+            sage: 'bg-olive-50 text-olive-700',
+            gold: 'bg-gold-light/60 text-olive-900',
+            cream: 'bg-cream text-muted',
+            terra: 'bg-terracotta/15 text-[#8a452f]',
+            linen: 'bg-cream text-muted',
+            olive: 'bg-olive-100 text-olive-900',
           };
-          const dark = k.tone === 'olive';
           return (
-            <div key={k.label} className={cn('group relative flex flex-col justify-between overflow-hidden rounded-[18px] border p-4 shadow-[var(--shadow-card)] transition-transform duration-200 hover:-translate-y-0.5', styleMap[k.tone], i >= 4 && 'xl:col-span-1')}>
+            <div key={k.label} className="card flex min-w-0 flex-col justify-between p-3.5">
               <div className="flex items-start justify-between gap-2">
-                <p className={cn('text-[11px] font-semibold leading-snug', dark ? 'text-ivory/60' : 'text-muted')}>{k.label}</p>
-                <Tooltip text={k.tip}>
-                  <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px]', dark ? 'bg-white/10 text-gold-light' : 'bg-ivory/70 text-olive-700')} tabIndex={0} aria-label={k.tip}>
+                <p className="text-[12px] font-semibold leading-snug text-muted">{k.label}</p>
+                <Tooltip text={k.tip} align="end">
+                  <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-control', styleMap[k.tone])} tabIndex={0} aria-label={k.tip}>
                     <k.icon size={15} strokeWidth={1.9} aria-hidden="true" />
                   </span>
                 </Tooltip>
               </div>
               <div className="mt-3">
-                <p className={cn('font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular', dark ? 'text-ivory' : 'text-charcoal')}>
+                <p className="font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] text-charcoal tabular">
                   {k.value}
-                  {'suffix' in k && k.suffix && <span className={cn('ml-1 text-[12px] font-semibold tracking-normal', dark ? 'text-ivory/45' : 'text-muted')}>{k.suffix}</span>}
+                  {'suffix' in k && k.suffix && <span className="ml-1 text-[12px] font-semibold tracking-normal text-muted">{k.suffix}</span>}
                 </p>
-                <p className={cn('mt-1.5 text-[10.5px] leading-snug', dark ? 'text-ivory/50' : 'text-muted')}>{k.sub}</p>
+                <p className="mt-1.5 text-[11px] leading-snug text-muted">{k.sub}</p>
               </div>
             </div>
           );
@@ -476,6 +411,40 @@ export default function Dashboard() {
         <Info size={12} className="mt-[1px] shrink-0" aria-hidden="true" />
         Evidence readiness measures verified coverage. Illustrative marks are a separate estimate, not an official NBA score or proof of eligibility.
       </p>
+
+      {early && early.warnings.length > 0 && (
+        <section className="rounded-panel border border-terracotta/25 bg-[#FBF4EC] px-4 py-3.5 shadow-[var(--shadow-card)]" aria-labelledby="early-warning-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-control bg-[#F8EAE3] text-[#8a452f]"><AlertTriangle size={16} aria-hidden="true" /></span>
+              <div>
+                <h2 id="early-warning-title" className="font-display text-[12.5px] font-extrabold text-charcoal">Early-warning system · {early.warnings.length} live signal(s)</h2>
+                <p className="text-[10.5px] text-muted">{early.counts.critical ?? 0} critical · {early.counts.high ?? 0} high · {early.counts.medium ?? 0} medium · {early.scope} scope · updates automatically as records change</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setEarlyOpen((v) => !v)} className="rounded-lg border border-stone/70 bg-ivory px-2.5 py-1.5 text-[10.5px] font-bold text-olive-800 transition-colors hover:border-olive-200 hover:bg-olive-50">{earlyOpen ? 'Show urgent only' : 'Show all warnings'}</button>
+          </div>
+          <ul className="mt-2.5 space-y-1.5">
+            {shownWarnings.map((w) => (
+              <li key={w.id}>
+                <button type="button" onClick={() => navigate(warningRoute(w))} className="flex w-full items-start justify-between gap-3 rounded-control border border-stone/60 bg-ivory px-3 py-2 text-left transition-colors hover:border-terracotta/30 hover:bg-cream/45">
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide', w.severity === 'critical' ? 'bg-burgundy text-ivory' : w.severity === 'high' ? 'bg-terracotta text-ivory' : w.severity === 'medium' ? 'bg-gold-light text-[#6d5324]' : 'bg-linen text-muted')}>{w.severity}</span>
+                      {w.criterionId && <span className="chip chip-olive bg-ivory px-1.5 py-0 text-[9px]">{w.criterionId}</span>}
+                      {w.departmentId && <span className="chip chip-neutral bg-ivory px-1.5 py-0 text-[9px]">{w.departmentId}</span>}
+                    </span>
+                    <span className="mt-1 block text-[11.5px] font-semibold leading-snug text-charcoal">{w.title}</span>
+                    <span className="mt-0.5 block text-[10.5px] leading-snug text-muted">{w.triggeredBy} {w.whyItMatters} <span className="font-semibold text-olive-800">Action: {w.recommendedAction}</span></span>
+                  </span>
+                  <ArrowRight size={14} className="mt-1 shrink-0 text-muted" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {(early.predictiveLimitation || early.dedupeNote) && <p className="mt-2 text-[9.5px] leading-snug text-muted">{early.predictiveLimitation} {early.disclaimer}</p>}
+        </section>
+      )}
 
       {/* Criterion marks + gap severity */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,0.85fr)]">
@@ -499,9 +468,9 @@ export default function Dashboard() {
                 <li key={c.id}>
                   <Link
                     to={`/criteria?c=${c.id}`}
-                    className="group grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 rounded-[12px] px-2 py-2 transition-colors hover:bg-cream/70 sm:grid-cols-[40px_140px_minmax(0,1fr)_116px]"
+                    className="group grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 rounded-control px-2 py-2 transition-colors hover:bg-cream/70 sm:grid-cols-[40px_140px_minmax(0,1fr)_116px]"
                   >
-                    <span className="flex h-8 w-9 items-center justify-center rounded-[10px] bg-linen font-display text-[11px] font-extrabold text-olive-800">{c.id}</span>
+                    <span className="flex h-8 w-9 items-center justify-center rounded-control bg-linen font-display text-[11px] font-extrabold text-olive-800">{c.id}</span>
                     <span className="hidden min-w-0 sm:block">
                       <span className="block truncate text-[12px] font-semibold text-charcoal">{c.shortName}</span>
                       <span className="block text-[10px] text-muted">{c.kind === 'program' ? 'Program' : 'Institution'}</span>
@@ -525,7 +494,7 @@ export default function Dashboard() {
               );
             })}
           </ul>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[13px] bg-cream/70 px-3.5 py-2.5">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-control bg-cream/70 px-3.5 py-2.5">
             <span className="text-[11.5px] text-muted">Total illustrative estimate</span>
             <span className="font-display text-[13px] font-extrabold text-charcoal tabular">{metrics.marks} <span className="font-medium text-muted">/ {metrics.maxMarks}</span></span>
           </div>
@@ -576,7 +545,7 @@ export default function Dashboard() {
               <span className="text-muted">Resolved in this cycle</span>
               <span className="font-display font-bold text-forest tabular">{metrics.resolvedGaps} gaps</span>
             </div>
-            <Link to="/gaps" className="mt-3 flex items-center justify-between rounded-[12px] bg-olive-50/80 px-3.5 py-2.5 font-display text-[12px] font-bold text-olive-800 transition-colors hover:bg-olive-100/70">
+            <Link to="/gaps" className="mt-3 flex items-center justify-between rounded-control bg-olive-50/80 px-3.5 py-2.5 font-display text-[12px] font-bold text-olive-800 transition-colors hover:bg-olive-100/70">
               Review prioritized gaps <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
@@ -619,7 +588,7 @@ export default function Dashboard() {
               </ComposedChart>
             </ResponsiveContainer>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 rounded-[14px] bg-cream/70 p-3">
+          <div className="mt-4 grid grid-cols-3 gap-2 rounded-panel bg-cream/70 p-3">
             {[
               ['Readiness change', baseline ? `${metrics.readiness - baseline.readiness} pts` : '—'],
               ['Marks change', baseline ? `${metrics.marks - baseline.marks}` : '—'],
@@ -704,8 +673,8 @@ export default function Dashboard() {
                 const v = state.matrix[user.departmentId ?? '']?.[c.id as keyof (typeof state.matrix)[string]] ?? 0;
                 return (
                   <li key={c.id}>
-                    <button type="button" onClick={() => navigate(`/departments?dept=${user.departmentId}&crit=${c.id}`)} className="grid w-full grid-cols-[38px_minmax(0,1fr)_44px] items-center gap-3 rounded-[11px] px-1 py-1.5 text-left transition-colors hover:bg-cream/70">
-                      <span className="flex h-8 w-9 items-center justify-center rounded-[10px] bg-linen font-display text-[11px] font-extrabold text-olive-800">{c.id}</span>
+                    <button type="button" onClick={() => navigate(`/departments?dept=${user.departmentId}&crit=${c.id}`)} className="grid w-full grid-cols-[38px_minmax(0,1fr)_44px] items-center gap-3 rounded-control px-1 py-1.5 text-left transition-colors hover:bg-cream/70">
+                      <span className="flex h-8 w-9 items-center justify-center rounded-control bg-linen font-display text-[11px] font-extrabold text-olive-800">{c.id}</span>
                       <span className="min-w-0">
                         <span className="flex items-center justify-between gap-2 text-[11.5px]">
                           <span className="truncate font-semibold text-charcoal">{c.shortName}</span>
@@ -756,7 +725,7 @@ export default function Dashboard() {
                               onClick={() => navigate(`/departments?dept=${d.id}&crit=${c.id}`)}
                               title={`${d.name} · ${c.id} ${c.shortName}: ${v}% (${heatLabel(v)})`}
                               aria-label={`${d.name}, ${c.id} ${c.shortName}: ${v} percent, ${heatLabel(v)}. Open department detail.`}
-                              className={cn('flex h-9 w-full items-center justify-center rounded-[9px] font-display text-[12px] font-extrabold tabular transition-all duration-200 hover:scale-[1.04] hover:shadow-sm', heatClass(v))}
+                              className={cn('flex h-9 w-full items-center justify-center rounded-control font-display text-[12px] font-extrabold tabular transition-all duration-200 hover:scale-[1.04] hover:shadow-sm', heatClass(v))}
                             >
                               {v}
                             </button>
@@ -771,14 +740,14 @@ export default function Dashboard() {
                 </tbody>
               </table>
 
-              <div className="mt-4 flex flex-col gap-3 rounded-[14px] bg-cream/70 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-4 flex flex-col gap-3 rounded-panel bg-cream/70 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-display text-[12px] font-extrabold text-charcoal">Shared institution-level criteria</p>
                   <p className="text-[10.5px] text-muted">Not duplicated by department to avoid double counting.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {institutionCriteria.map((c) => (
-                    <span key={c.id} className="inline-flex items-center gap-2 rounded-[10px] border border-stone/70 bg-ivory px-2.5 py-1.5 text-[11px] font-semibold text-charcoal">
+                    <span key={c.id} className="inline-flex items-center gap-2 rounded-control border border-stone/70 bg-ivory px-2.5 py-1.5 text-[11px] font-semibold text-charcoal">
                       {c.id} · {c.shortName}
                       <span className="font-display font-extrabold text-olive-700 tabular">{metrics.criterionCoverage[c.id]}%</span>
                     </span>
@@ -827,7 +796,7 @@ export default function Dashboard() {
               );
             })}
           </ul>
-          <div className="mt-5 flex items-center justify-between rounded-[13px] border border-olive-100 bg-olive-50/70 px-3.5 py-3">
+          <div className="mt-5 flex items-center justify-between rounded-control border border-olive-100 bg-olive-50/70 px-3.5 py-3">
             <span className="flex items-center gap-2 text-[11.5px] font-semibold text-olive-900"><ShieldCheck size={15} aria-hidden="true" /> Weighted readiness</span>
             <span className="font-display text-[16px] font-extrabold text-olive-900 tabular">{metrics.readiness}%</span>
           </div>

@@ -318,19 +318,19 @@ export default function Classification() {
           </div>
           {modelInfo.available && modelInfo.metrics && modelInfo.dataset ? (
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+              <div className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Held-out accuracy</p>
                 <p className="mt-0.5 font-display text-[17px] font-extrabold text-charcoal">{(modelInfo.metrics.accuracy * 100).toFixed(1)}%</p>
               </div>
-              <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+              <div className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Keyword baseline</p>
                 <p className="mt-0.5 font-display text-[17px] font-extrabold text-charcoal">{((modelInfo.baselineComparison?.accuracy ?? 0) * 100).toFixed(1)}%</p>
               </div>
-              <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+              <div className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Samples</p>
                 <p className="mt-0.5 font-display text-[17px] font-extrabold text-charcoal">{modelInfo.dataset.trainingSamples} train · {modelInfo.dataset.heldOutSamples} held-out</p>
               </div>
-              <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+              <div className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Human corrections stored</p>
                 <p className="mt-0.5 font-display text-[17px] font-extrabold text-charcoal">{modelInfo.feedbackCount ?? 0}</p>
               </div>
@@ -365,7 +365,7 @@ export default function Classification() {
             </div>
           </div>
           {feedback.length === 0 ? (
-            <p className="mt-3 rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">No reviewer corrections have been recorded yet. A correction is stored when a reviewer verifies a document under a different criterion.</p>
+            <p className="mt-3 rounded-control border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">No reviewer corrections have been recorded yet. A correction is stored when a reviewer verifies a document under a different criterion.</p>
           ) : (
             <ul className="mt-3 divide-y divide-stone/55">
               {feedback.map((f) => (
@@ -399,7 +399,7 @@ export default function Classification() {
           { label: 'Average score', value: `${avgSimilarity}%`, sub: 'Uncalibrated model score or keyword match', icon: ScanSearch, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
           { label: 'Linked corrections', value: pending.filter((d) => d.supportsGapId).length, sub: 'Replacement evidence for open gaps', icon: Link2, cls: 'bg-ivory border-stone/70 text-charcoal' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
               <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
@@ -441,7 +441,7 @@ export default function Classification() {
                     onClick={() => pick(d.id)}
                     aria-pressed={active}
                     className={cn(
-                      'flex w-[248px] shrink-0 items-start gap-2.5 rounded-[14px] border px-3 py-2.5 text-left transition-all duration-200',
+                      'flex w-[248px] shrink-0 items-start gap-2.5 rounded-panel border px-3 py-2.5 text-left transition-all duration-200',
                       active ? 'border-olive-500 bg-olive-50 shadow-[0_8px_20px_-16px_rgba(65,79,43,0.8)] ring-1 ring-olive-500/20' : 'border-stone/65 bg-cream/35 hover:border-olive-300 hover:bg-cream/70',
                     )}
                   >
@@ -490,7 +490,7 @@ export default function Classification() {
                         aria-selected={pane === i}
                         onClick={() => setPane(i)}
                         className={cn(
-                          'rounded-[10px] px-3 py-1.5 font-display text-[11.5px] font-bold transition-colors',
+                          'rounded-control px-3 py-1.5 font-display text-[11.5px] font-bold transition-colors',
                           pane === i ? 'bg-olive-600 text-ivory' : 'bg-linen/70 text-muted hover:bg-olive-50 hover:text-olive-900',
                         )}
                       >
@@ -501,7 +501,7 @@ export default function Classification() {
                 </div>
 
                 <div className="p-4 sm:p-5">
-                  <div className="paper-grain relative overflow-hidden rounded-[16px] border border-stone/70 bg-ivory shadow-[0_18px_40px_-28px_rgba(48,56,44,0.45)]">
+                  <div className="paper-grain relative overflow-hidden rounded-panel border border-stone/70 bg-ivory shadow-[0_18px_40px_-28px_rgba(48,56,44,0.45)]">
                     <div className="flex items-center justify-between border-b border-stone/60 bg-linen/50 px-4 py-2.5">
                       <span className="font-display text-[9px] font-bold uppercase tracking-[0.16em] text-muted">{state.settings.institutionName?.trim() || 'Institution'} · {panes[pane].label}</span>
                       <span className="font-display text-[9.5px] font-bold text-muted">{pane + 1} / {panes.length}</span>
@@ -527,7 +527,7 @@ export default function Classification() {
                   </div>
 
                   {selected.supportsGapId && (
-                    <div className="mt-4 flex items-start gap-2.5 rounded-[14px] border border-gold-light bg-gold-light/30 px-3.5 py-3 text-[12px] leading-relaxed text-[#6d5324]">
+                    <div className="mt-4 flex items-start gap-2.5 rounded-panel border border-gold-light bg-gold-light/30 px-3.5 py-3 text-[12px] leading-relaxed text-[#6d5324]">
                       <Link2 size={15} className="mt-[2px] shrink-0" aria-hidden="true" />
                       <span>
                         Uploaded as replacement evidence for <strong className="font-bold">{selected.supportsGapId}</strong>. If you verify this record, the coordinator can resolve that gap from Gap analysis and readiness indicators will update.
@@ -568,12 +568,12 @@ export default function Classification() {
                   )}
 
                   {/* Suggestion */}
-                  <div className="rounded-[16px] border border-olive-100 bg-olive-50/65 p-4">
+                  <div className="rounded-panel border border-olive-100 bg-olive-50/65 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="eyebrow text-olive-700">{clsModel ? 'Model suggestion · human review required' : 'Suggested classification (keyword baseline)'}</p>
                         <div className="mt-2 flex items-center gap-2.5">
-                          <span className="flex h-10 w-11 shrink-0 items-center justify-center rounded-[12px] bg-olive-600 font-display text-[15px] font-extrabold text-ivory">{selected.criterionId}</span>
+                          <span className="flex h-10 w-11 shrink-0 items-center justify-center rounded-control bg-olive-600 font-display text-[15px] font-extrabold text-ivory">{selected.criterionId}</span>
                           <div className="min-w-0">
                             <p className="font-display text-[14px] font-extrabold leading-snug tracking-[-0.015em] text-charcoal">{CRITERION_MAP[selected.criterionId].name}</p>
                           </div>
@@ -598,7 +598,7 @@ export default function Classification() {
                       {(cls.predicted_category as string) && <Badge tone="neutral">Category: {String(cls.predicted_category)}</Badge>}
                       {cls.calibrated_probability === null && clsModel && <Badge tone="neutral">Not calibrated</Badge>}
                     </div>
-                    <div className="mt-3 rounded-[12px] bg-ivory/80 px-3 py-2.5">
+                    <div className="mt-3 rounded-control bg-ivory/80 px-3 py-2.5">
                       <p className="font-display text-[11.5px] font-bold text-charcoal">Why this suggestion was made</p>
                       <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
                         {typeof cls.rationale === 'string' && cls.rationale
@@ -623,7 +623,7 @@ export default function Classification() {
                       <p className="field-label">Ranked model candidates</p>
                       <ul className="mt-1.5 space-y-1.5">
                         {ranked.map((r) => (
-                          <li key={`${r.criterion_id}-${r.sub_item ?? ''}`} className="flex items-start justify-between gap-2 rounded-[10px] border border-stone/60 bg-cream/35 px-2.5 py-2 text-[11.5px]">
+                          <li key={`${r.criterion_id}-${r.sub_item ?? ''}`} className="flex items-start justify-between gap-2 rounded-control border border-stone/60 bg-cream/35 px-2.5 py-2 text-[11.5px]">
                             <span className="min-w-0">
                               <span className="font-semibold text-charcoal">{r.criterion_id}{r.criterion_name ? ` · ${r.criterion_name}` : ''}</span>
                               <span className="block text-[10.5px] text-muted">{r.sub_item}</span>
@@ -649,7 +649,7 @@ export default function Classification() {
                           type="button"
                           onClick={() => setChoice({ criterionId: alt.id, subItem: `${CRITERION_MAP[alt.id].checklist[0].id} · ${CRITERION_MAP[alt.id].checklist[0].label}` })}
                           className={cn(
-                            'flex items-center justify-between gap-2 rounded-[12px] border px-3 py-2.5 text-left transition-colors',
+                            'flex items-center justify-between gap-2 rounded-control border px-3 py-2.5 text-left transition-colors',
                             choice.criterionId === alt.id ? 'border-olive-400 bg-olive-50' : 'border-stone/70 bg-cream/35 hover:border-olive-200 hover:bg-olive-50/50',
                           )}
                         >
@@ -665,7 +665,7 @@ export default function Classification() {
                   </div>}
 
                   {/* Decision fields */}
-                  <div className="rounded-[16px] border border-stone/70 bg-cream/35 p-3.5">
+                  <div className="rounded-panel border border-stone/70 bg-cream/35 p-3.5">
                     <p className="eyebrow mb-3">Your decision</p>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Field label="NBA criterion" htmlFor="class-criterion">
@@ -697,7 +697,7 @@ export default function Classification() {
                       <TextArea id="class-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. CO2 must be recalculated using the approved weighted method. Please upload the corrected workbook linked to G-001." className="min-h-[74px] text-[12.5px]" />
                     </Field>
                     {changed && (
-                      <p className="mt-2 flex items-start gap-1.5 rounded-[10px] bg-gold-light/35 px-2.5 py-2 text-[11px] leading-snug text-[#6d5324]">
+                      <p className="mt-2 flex items-start gap-1.5 rounded-control bg-gold-light/35 px-2.5 py-2 text-[11px] leading-snug text-[#6d5324]">
                         <Pencil size={12} className="mt-[2px] shrink-0" aria-hidden="true" />
                         Manual override: {selected.criterionId} → <strong className="font-bold">{choice.criterionId}</strong>. Confirming will verify the record under the chosen criterion and write the override to the audit trail.
                       </p>
@@ -730,7 +730,7 @@ export default function Classification() {
                     </a>
                   </div>
 
-                  <div className="rounded-[13px] border border-stone/65 bg-cream/40 px-3.5 py-3">
+                  <div className="rounded-control border border-stone/65 bg-cream/40 px-3.5 py-3">
                     <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
                       <Info size={13} className="mt-[2px] shrink-0 text-olive-600" aria-hidden="true" />
                       Accepting, correcting or rejecting writes an audit event with your name and role. Only a coordinator can verify evidence. Archived and rejected records never count toward readiness.
@@ -796,7 +796,7 @@ export default function Classification() {
           <Field label="Description" htmlFor="cm-desc">
             <TextArea id="cm-desc" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           </Field>
-          <div className="rounded-[13px] border border-stone/65 bg-cream/45 px-3.5 py-1">
+          <div className="rounded-control border border-stone/65 bg-cream/45 px-3.5 py-1">
             <div className="flex items-start justify-between gap-3 border-b border-stone/50 py-2.5 text-[12px]"><span className="text-muted">File name</span><span className="text-right font-medium text-charcoal">{selected?.fileName}</span></div>
             <div className="flex items-start justify-between gap-3 border-b border-stone/50 py-2.5 text-[12px]"><span className="text-muted">Department / program</span><span className="text-right font-medium text-charcoal">{selected?.departmentId === 'INST' ? 'Institution-wide' : selected?.departmentId} · 2025–26</span></div>
             <div className="flex items-start justify-between gap-3 py-2.5 text-[12px]"><span className="text-muted">Suggested criterion</span><span className="text-right font-medium text-charcoal">{selected?.criterionId} · {selected ? CRITERION_MAP[selected.criterionId].shortName : ''}</span></div>

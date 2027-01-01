@@ -351,7 +351,7 @@ export default function Framework() {
         The official NBA Diploma Engineering SAR (January 2026, GAPC V4.0) is included as a separate published framework version built from the official source document. The default framework is still a demonstration configuration and stays active until an administrator explicitly activates another published version. Evident never issues an official accreditation decision. Draft changes never alter existing cycles or history, and previous score calculations are kept unchanged in history.
       </Callout>
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(270px,0.68fr)_minmax(0,1.32fr)]">
         <section className="space-y-2.5">
@@ -444,18 +444,18 @@ export default function Framework() {
                       ['Source reference', selected.sourceReference || '—'],
                       ['Publication info', selected.publicationInfo || '—'],
                     ].map(([l, v]) => (
-                      <div key={l} className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2">
+                      <div key={l} className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2">
                         <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">{l}</dt>
                         <dd className="mt-0.5 text-[11.5px] font-semibold text-charcoal">{v}</dd>
                       </div>
                     ))}
                   </dl>
                   {selected.validation && (
-                    <div className="rounded-[11px] border border-gold-light bg-gold-light/25 px-3 py-2 text-[11.5px] leading-relaxed text-[#6d5324]">
+                    <div className="rounded-control border border-gold-light bg-gold-light/25 px-3 py-2 text-[11.5px] leading-relaxed text-[#6d5324]">
                       <strong className="text-charcoal">Validation:</strong> {selected.validation.reason} {selected.validation.note}
                     </div>
                   )}
-                  {selected.notes && <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted"><strong className="text-charcoal">Notes:</strong> {selected.notes}</div>}
+                  {selected.notes && <div className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted"><strong className="text-charcoal">Notes:</strong> {selected.notes}</div>}
                   {selected.linkedCycles.length > 0 && (
                     <div>
                       <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Linked cycles</p>
@@ -464,7 +464,7 @@ export default function Framework() {
                   )}
 
                   {isDraft && canManage && (
-                    <div className="rounded-[12px] border border-stone/70 bg-cream/30 p-3.5">
+                    <div className="rounded-control border border-stone/70 bg-cream/30 p-3.5">
                       <h3 className="font-display text-[12px] font-bold text-charcoal">Draft details</h3>
                       <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
                         <label className="block sm:col-span-2"><span className="field-label">Label</span><input className="input h-9 text-[12px]" value={meta.label} onChange={(e) => setMeta({ ...meta, label: e.target.value })} /></label>
@@ -483,7 +483,7 @@ export default function Framework() {
                     </div>
                   )}
 
-                  <div className="rounded-[12px] border border-stone/70 bg-cream/30 p-3.5">
+                  <div className="rounded-control border border-stone/70 bg-cream/30 p-3.5">
                     <h3 className="font-display text-[12px] font-bold text-charcoal">Official framework document</h3>
                     <p className="mt-1 text-[11px] leading-relaxed text-muted">Attach the official framework PDF or spreadsheet for this version. It is stored in protected storage and only used as a reference; it is not parsed automatically.</p>
                     {selected.documentName && (
@@ -506,7 +506,7 @@ export default function Framework() {
               {tab === 'criteria' && (
                 <div className="mt-4 space-y-3">
                   {!isDraft && (
-                    <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">
+                    <div className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">
                       This version is {selected.rawStatus.replace('_', ' ')} and is read-only. Create a new draft (clone) to change criteria, sub-criteria or marks. Existing cycles stay linked to this version.
                     </div>
                   )}
@@ -519,9 +519,9 @@ export default function Framework() {
                           <Btn variant="primary" size="sm" icon={Save} onClick={() => void saveDraft(true)} disabled={busy === 'save-criteria'}>{busy === 'save-criteria' ? 'Saving…' : 'Save criteria'}</Btn>
                         </div>
                       </div>
-                      {saveError && <p role="alert" className="rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{saveError}</p>}
+                      {saveError && <p role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{saveError}</p>}
                       {criteria.map((c, ci) => (
-                        <div key={ci} className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                        <div key={ci} className="rounded-control border border-stone/70 bg-cream/25 p-3">
                           <div className="flex items-start justify-between gap-2">
                             <span className="font-display text-[11px] font-bold uppercase tracking-wide text-muted">Criterion {ci + 1}</span>
                             <button type="button" aria-label={`Remove criterion ${c.code || ci + 1}`} className="icon-btn h-7 w-7 text-burgundy" onClick={() => removeCriterion(ci)}><Trash2 size={13} /></button>
@@ -559,7 +559,7 @@ export default function Framework() {
                               </ul>
                             )}
                           </div>
-                          <div className="mt-3 rounded-[10px] border border-stone/60 bg-ivory/70 p-2.5">
+                          <div className="mt-3 rounded-control border border-stone/60 bg-ivory/70 p-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="field-label mb-0">Typed scoring rules ({(c.rules ?? []).length})</span>
                               <div className="flex flex-wrap gap-1.5">
@@ -584,7 +584,7 @@ export default function Framework() {
                   ) : (
                     <ul className="space-y-2">
                       {selected.criteria.map((c) => (
-                        <li key={c.code} className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                        <li key={c.code} className="rounded-control border border-stone/70 bg-cream/25 p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="font-display text-[12.5px] font-extrabold text-charcoal"><span className="chip chip-olive mr-2">{c.code}</span>{c.name}</p>
                             <span className="text-[11.5px] font-bold text-charcoal">{c.maxMarks} marks · {c.kind}</span>
@@ -593,7 +593,7 @@ export default function Framework() {
                           {c.subcriteria.length > 0 && (
                             <ul className="mt-2 grid gap-1 sm:grid-cols-2">
                               {c.subcriteria.map((s) => (
-                                <li key={s.code} className="rounded-[9px] border border-stone/50 bg-ivory px-2.5 py-1.5 text-[11px]">
+                                <li key={s.code} className="rounded-control border border-stone/50 bg-ivory px-2.5 py-1.5 text-[11px]">
                                   <span className="font-mono font-bold text-charcoal">{s.code}</span> · {s.label} {s.requiredEvidence && <span className="text-[10px] text-olive-700">(evidence required)</span>}
                                 </li>
                               ))}
@@ -620,15 +620,15 @@ export default function Framework() {
                   {!impact ? (
                     <EmptyState icon={GitCompareArrows} title="No impact preview yet" description="Press Preview impact to compare against the active framework, see affected evidence and gaps and view a provisional score estimate." />
                   ) : impact.baseFrameworkId === selected.id ? (
-                    <p className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">This is the active framework. Select another version to compare it against the active framework.</p>
+                    <p className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] text-muted">This is the active framework. Select another version to compare it against the active framework.</p>
                   ) : (
                     <>
-                      <div className="rounded-[12px] border border-stone/70 bg-cream/30 p-3">
+                      <div className="rounded-control border border-stone/70 bg-cream/30 p-3">
                         <p className="text-[12px] font-bold text-charcoal">Compared with: {impact.baseLabel ?? 'none'} ({impact.totalMarksBase ?? 0} marks) → {impact.targetLabel ?? selected.label} ({impact.totalMarksTarget} marks)</p>
                         <p className="mt-1 text-[11px] leading-relaxed text-muted">{impact.note}</p>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                        <div className="rounded-control border border-stone/70 bg-cream/25 p-3">
                           <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Criteria differences</p>
                           {impact.added.length === 0 && impact.removed.length === 0 && impact.changed.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No criteria differences.</p> : (
                             <ul className="mt-1.5 space-y-1 text-[11.5px]">
@@ -642,7 +642,7 @@ export default function Framework() {
                             </ul>
                           )}
                         </div>
-                        <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                        <div className="rounded-control border border-stone/70 bg-cream/25 p-3">
                           <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Provisional estimate (advisory only)</p>
                           <div className="mt-1.5 grid grid-cols-2 gap-2 text-[11.5px]">
                             <div><p className="text-muted">Current readiness</p><p className="font-display text-[16px] font-extrabold text-charcoal">{impact.currentEstimate ? `${impact.currentEstimate.readiness}%` : '—'}</p></div>
@@ -655,7 +655,7 @@ export default function Framework() {
                         </div>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                        <div className="rounded-control border border-stone/70 bg-cream/25 p-3">
                           <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Affected evidence ({impact.affectedEvidence.count}, {impact.affectedEvidence.verified} verified)</p>
                           {impact.affectedEvidence.items.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No evidence records reference changed or removed criteria.</p> : (
                             <ul className="mt-1.5 space-y-1 text-[11px]">
@@ -663,7 +663,7 @@ export default function Framework() {
                             </ul>
                           )}
                         </div>
-                        <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                        <div className="rounded-control border border-stone/70 bg-cream/25 p-3">
                           <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Affected open gaps ({impact.affectedGaps.count})</p>
                           {impact.affectedGaps.items.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No open gaps reference changed or removed criteria.</p> : (
                             <ul className="mt-1.5 space-y-1 text-[11px]">
@@ -679,7 +679,7 @@ export default function Framework() {
 
               {tab === 'timeline' && (
                 <div className="mt-4 space-y-4">
-                  <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                  <div className="rounded-control border border-stone/70 bg-cream/25 p-3">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Version timeline</p>
                     <ol className="mt-2 space-y-1.5">
                       {[...(list?.items ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((f) => (
@@ -693,7 +693,7 @@ export default function Framework() {
                       ))}
                     </ol>
                   </div>
-                  <div className="rounded-[12px] border border-stone/70 bg-cream/25 p-3">
+                  <div className="rounded-control border border-stone/70 bg-cream/25 p-3">
                     <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted"><History size={12} /> Recorded score calculations (history preserved, never overwritten)</p>
                     {history.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No score calculations recorded yet.</p> : (
                       <div className="mt-2 overflow-x-auto">
@@ -725,7 +725,7 @@ export default function Framework() {
 
       {createOpen && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-charcoal/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="New framework draft">
-          <div className="mt-8 w-full max-w-[580px] rounded-[20px] border border-stone/70 bg-ivory p-5 shadow-[var(--shadow-float)]">
+          <div className="mt-8 w-full max-w-[580px] rounded-panel border border-stone/70 bg-ivory p-5 shadow-[var(--shadow-float)]">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-display text-[16px] font-extrabold text-charcoal">New framework draft</h2>
@@ -750,7 +750,7 @@ export default function Framework() {
               <input type="checkbox" className="mt-0.5" checked={createForm.isDemoConfiguration} onChange={(e) => setCreateForm({ ...createForm, isDemoConfiguration: e.target.checked })} />
               <span>Demonstration configuration (not the official published framework). Keep this checked unless you are entering an official published framework and its source reference.</span>
             </label>
-            {createError && <p role="alert" className="mt-2 rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{createError}</p>}
+            {createError && <p role="alert" className="mt-2 rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{createError}</p>}
             <div className="mt-4 flex justify-end gap-2">
               <Btn variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Btn>
               <Btn variant="primary" icon={Plus} onClick={() => void createDraft()} disabled={busy === 'create'}>{busy === 'create' ? 'Creating…' : 'Create draft'}</Btn>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,10 +8,12 @@ import {
   Eye,
   EyeOff,
   FileCheck2,
+  GraduationCap,
   Lock,
   Mail,
+  Pause,
+  Play,
   ShieldCheck,
-  Sparkles,
   Target,
   TriangleAlert,
   Users,
@@ -23,22 +25,25 @@ import { Btn } from '../components/ui';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';
 import { useI18n } from '../lib/i18n';
-import { cn } from '../lib/utils';
 
 const CAPABILITIES = [
-  { icon: FileCheck2, title: 'Evidence library', text: 'Collect, extract, classify and verify institutional records in one reviewable place.' },
-  { icon: Target, title: 'Gap detection', text: 'See missing, stale and inconsistent evidence against the active NBA framework.' },
-  { icon: BarChart3, title: 'Readiness reports', text: 'Track provisional readiness, attainment and audit packs for your assessment cycle.' },
+  { icon: FileCheck2, title: 'Evidence library' },
+  { icon: Target, title: 'Gap detection' },
+  { icon: BarChart3, title: 'Readiness reports' },
 ] as const;
 
 const AUTHORIZED_ROLES = [
   { icon: ClipboardCheck, label: 'Accreditation Coordinator' },
   { icon: Users, label: 'Department Head' },
   { icon: ShieldCheck, label: 'Administrator' },
+  { icon: GraduationCap, label: 'Faculty' },
 ] as const;
 
 function LoginBackground() {
+  const { t } = useI18n();
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [canPlay, setCanPlay] = useState(false);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 64rem) and (prefers-reduced-motion: no-preference)');
@@ -48,31 +53,37 @@ function LoginBackground() {
     return () => media.removeEventListener('change', update);
   }, []);
 
-  const mediaClass = 'absolute inset-0 h-full w-full object-cover';
+  function togglePlayback() {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      void video.play().catch(() => setPaused(true));
+    } else {
+      video.pause();
+    }
+  }
 
   return (
-    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-      {canPlay ? (
-        <video className={mediaClass} src={loginVideo} poster={loginPoster} autoPlay muted loop playsInline />
-      ) : (
-        <img className={mediaClass} src={loginPoster} alt="" loading="lazy" />
+    <>
+      <div className="login-backdrop pointer-events-none absolute inset-0" aria-hidden="true">
+        {canPlay ? (
+          <video ref={videoRef} className="h-full w-full object-cover" src={loginVideo} poster={loginPoster} autoPlay muted loop playsInline onPause={() => setPaused(true)} onPlay={() => setPaused(false)} />
+        ) : (
+          <img className="h-full w-full object-cover" src={loginPoster} alt="" />
+        )}
+      </div>
+      {canPlay && (
+        <button type="button" className="login-video-control" onClick={togglePlayback} aria-label={paused ? t('Play background video') : t('Pause background video')}>
+          {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+        </button>
       )}
-      <div className="absolute inset-0 bg-linear-to-r from-olive-950/55 via-olive-950/30 to-olive-950/15" />
-    </div>
+    </>
   );
 }
 
 export default function Login() {
   const { currentUser, authenticate, toast } = useStore();
   const { t } = useI18n();
-  const authorizedRoles = AUTHORIZED_ROLES.map((role) => ({
-    icon: role.icon,
-    label: role.label === 'Accreditation Coordinator'
-      ? t('Accreditation Coordinator')
-      : role.label === 'Department Head'
-        ? t('Department Head')
-        : t('Administrator'),
-  }));
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
@@ -248,7 +259,7 @@ export default function Login() {
               </div>
               <div><label className="field-label" htmlFor="setup-pw">Administrator password</label><input id="setup-pw" type="password" className="input" required minLength={8} value={setup.password} onChange={(e) => setSetup({ ...setup, password: e.target.value })} placeholder="At least 8 characters" /></div>
               {setupKeyRequired && <div><label className="field-label" htmlFor="setup-key">Hosting setup key</label><input id="setup-key" type="password" autoComplete="off" className="input" required value={setupKey} onChange={(e) => setSetupKey(e.target.value)} /></div>}
-              <div className="rounded-[14px] border border-stone/70 bg-cream/40 p-4">
+              <div className="rounded-panel border border-stone/70 bg-cream/40 p-4">
                 <p className="font-display text-[12px] font-bold text-charcoal">First department and programme (optional)</p>
                 <p className="mt-1 text-[11px] text-muted">You can add more departments and programmes later. The official NBA 2019 Diploma Engineering framework is selected by default.</p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -257,7 +268,7 @@ export default function Login() {
                   <input aria-label="Programme name" className="input sm:col-span-2" value={setup.programName} onChange={(e) => setSetup({ ...setup, programName: e.target.value })} placeholder="Programme name (optional)" />
                 </div>
               </div>
-              {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+              {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
               <Btn type="submit" size="lg" className="w-full" disabled={busy}>{busy ? 'Creating workspace…' : <>Create workspace<ArrowRight size={16} /></>}</Btn>
             </form>
           </div>
@@ -268,66 +279,28 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-ivory lg:grid lg:grid-cols-[1.06fr_0.94fr]">
-      {/* Brand stage (desktop) */}
-      <section className="olive-mesh paper-grain relative isolate hidden min-h-screen overflow-hidden p-10 text-ivory lg:flex lg:flex-col xl:p-14" aria-label="About Evident">
+    <div className="login-layout min-h-screen lg:grid lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)]">
+      <section className="login-intro relative isolate hidden min-h-screen overflow-hidden text-ivory lg:flex lg:flex-col" aria-label={t('About Evident')}>
         <LoginBackground />
-        <div className="relative z-10 flex items-center justify-between">
-          <BrandLockup theme="dark" size={42} />
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-ivory/15 bg-white/[0.06] px-3 py-1.5 font-display text-[10px] font-bold uppercase tracking-[0.15em] text-ivory/65">
-            <Sparkles size={11} className="text-gold-light" /> Accreditation intelligence
-          </span>
-        </div>
-
-        <div className="relative z-10 my-auto max-w-[590px] py-12">
-          <p className="font-display text-[11px] font-bold uppercase tracking-[0.22em] text-gold-light/80">From evidence to accreditation readiness</p>
-          <h1 className="mt-5 font-serif-display text-[52px] leading-[1.04] tracking-[-0.02em] text-ivory xl:text-[66px]">
-            Every criterion.
-            <br />
-            Every department.
-            <br />
-            <span className="text-sage">One clear view.</span>
-          </h1>
-          <p className="mt-6 max-w-[470px] text-[14.5px] leading-relaxed text-ivory/65">
-            Evident turns scattered academic records into a continuous, reviewable accreditation readiness workspace — so your team can see the gaps early and act on them calmly.
+        <div className="relative"><BrandLockup theme="dark" size={40} /></div>
+        <div className="login-intro-copy relative">
+          <h2 className="font-serif-display">{t('Evidence for NBA accreditation')}</h2>
+          <p className="mt-4 max-w-[38ch] text-[15px] leading-relaxed text-ivory/90">
+            {t('Organize your records by criterion, follow up on missing evidence, and prepare for review.')}
           </p>
-
-          {/* Capability illustration (no institutional data) */}
-          <div className="mt-10 grid max-w-[500px] gap-3" aria-hidden="true">
-            {CAPABILITIES.map((item, i) => (
-              <div
-                key={item.title}
-                className={cn(
-                  'flex items-start gap-3.5 rounded-[18px] border border-ivory/12 bg-white/[0.055] p-4 shadow-[0_26px_50px_-34px_rgba(0,0,0,0.65)] backdrop-blur-sm',
-                  i === 0 && 'mr-10 rotate-[-1.4deg]',
-                  i === 1 && 'ml-6 rotate-[1.6deg]',
-                  i === 2 && 'mr-4 rotate-[-0.8deg]',
-                )}
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-ivory/12 bg-olive-950/45 text-gold-light">
-                  <item.icon size={18} strokeWidth={1.9} />
-                </span>
-                <span>
-                  <span className="block font-display text-[13px] font-bold text-ivory">{item.title}</span>
-                  <span className="mt-1 block text-[11.5px] leading-relaxed text-ivory/55">{item.text}</span>
-                </span>
-              </div>
+          <ul className="login-capabilities mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t border-ivory/30 pt-4 text-[13px] font-medium text-ivory/95">
+            {CAPABILITIES.map((item) => (
+              <li key={item.title} className="flex items-center gap-2">
+                <item.icon size={15} className="text-gold-light" aria-hidden="true" />
+                {t(item.title)}
+              </li>
             ))}
-          </div>
-        </div>
-
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-ivory/10 pt-5 text-[10.5px] text-ivory/40">
-          <span>Evident — Accreditation Readiness Platform</span>
-          <span className="inline-flex items-center gap-1.5"><ShieldCheck size={12} /> Internal readiness workspace · Not an official NBA tool</span>
+          </ul>
         </div>
       </section>
 
-      {/* Form side */}
-      <section className="relative flex min-h-screen flex-col overflow-hidden bg-ivory px-5 py-7 sm:px-10 lg:px-12 xl:px-20">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-olive-100/60 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-gold-light/30 blur-3xl" aria-hidden="true" />
-
-        <div className="relative z-10 flex items-center justify-between lg:hidden">
+      <main className="login-form-side flex min-h-screen min-w-0 flex-col px-5 py-7 sm:px-10 lg:px-12 xl:px-16">
+        <div className="flex items-center justify-between lg:hidden">
           <div className="flex items-center gap-2.5">
             <BrandMark size={36} />
             <div>
@@ -337,30 +310,15 @@ export default function Login() {
           </div>
         </div>
 
-        <div className="relative z-10 mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-center py-10 lg:py-6">
-          <p className="eyebrow text-olive-700">Welcome back</p>
-          <h2 className="mt-2 font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.035em] text-charcoal sm:text-[34px]">
-            Sign in to your readiness workspace.
-          </h2>
-          <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
+        <div className="login-form mx-auto flex w-full max-w-[560px] flex-1 flex-col justify-center py-9 lg:py-6">
+          <h1 className="font-display text-[36px] font-extrabold leading-[1.1] tracking-[-0.035em] text-charcoal sm:text-[45px]">
+            {t('Sign in')}
+          </h1>
+          <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
             Enter your institutional email address and password.
           </p>
 
-          <section className="mt-5 rounded-[14px] border border-stone/70 bg-cream/40 p-3.5" aria-labelledby="authorized-roles-title">
-            <p id="authorized-roles-title" className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-olive-800">{t('Authorized User Roles')}</p>
-            <ul className="mt-2.5 grid grid-cols-3 gap-2">
-              {authorizedRoles.map((role) => (
-                <li key={role.label} className="flex flex-col items-center gap-1.5 rounded-[10px] border border-stone/60 bg-ivory/80 px-1.5 py-2.5 text-center">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-olive-50 text-olive-700" aria-hidden="true">
-                    <role.icon size={14} strokeWidth={1.9} />
-                  </span>
-                  <span className="text-[10px] font-semibold leading-tight text-charcoal">{role.label}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <form onSubmit={submit} noValidate className="mt-5 space-y-4" aria-describedby={error ? 'login-error' : undefined}>
+          <form onSubmit={submit} noValidate className="mt-7 space-y-5" aria-describedby={error ? 'login-error' : undefined}>
             <div>
               <label className="field-label" htmlFor="login-email">Institutional email</label>
               <div className="relative">
@@ -371,7 +329,7 @@ export default function Login() {
                   autoComplete="username"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError(''); }}
-                  className={cn('input h-12 pl-10', error && 'border-burgundy/60 focus:border-burgundy focus:ring-burgundy/10')}
+                  className="input h-13 pl-10"
                   placeholder="Enter your institutional email"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? 'login-error' : undefined}
@@ -388,7 +346,7 @@ export default function Login() {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setError(''); }}
-                  className={cn('input h-12 pl-10 pr-11', error && 'border-burgundy/60 focus:border-burgundy focus:ring-burgundy/10')}
+                  className="input h-13 pl-10 pr-12"
                   placeholder="Enter your password"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? 'login-error' : undefined}
@@ -397,14 +355,14 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
                   aria-label={showPw ? 'Hide password' : 'Show password'}
-                  className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted transition-colors hover:bg-olive-50 hover:text-olive-900"
+                  className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-control text-muted transition-colors hover:bg-olive-50 hover:text-olive-900"
                 >
                   {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-semibold">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13px] font-semibold">
               {panel === 'none' ? (
                 <>
                   <button type="button" onClick={() => openPanel('forgot')} className="text-olive-700 hover:text-olive-900 hover:underline">Forgot password?</button>
@@ -416,7 +374,7 @@ export default function Login() {
             </div>
 
             {panel === 'forgot' && (
-              <div className="space-y-2.5 rounded-[14px] border border-stone/70 bg-cream/40 p-3.5">
+              <div className="space-y-2.5 rounded-panel border border-stone/70 bg-cream/40 p-3.5">
                 <p className="font-display text-[12px] font-bold text-charcoal">Password recovery</p>
                 <p className="text-[11.5px] leading-relaxed text-muted">Enter your institutional email above. If email delivery is configured, the server sends a one-time code. If email is not configured, ask an administrator for a recovery code.</p>
                 <Btn type="button" variant="secondary" size="sm" onClick={requestReset} disabled={recoverBusy}>{recoverBusy ? 'Sending…' : 'Send recovery instructions'}</Btn>
@@ -424,7 +382,7 @@ export default function Login() {
             )}
 
             {panel === 'reset' && (
-              <div className="space-y-3 rounded-[14px] border border-stone/70 bg-cream/40 p-3.5">
+              <div className="space-y-3 rounded-panel border border-stone/70 bg-cream/40 p-3.5">
                 <p className="font-display text-[12px] font-bold text-charcoal">Reset with a recovery code</p>
                 <div>
                   <label className="field-label" htmlFor="recover-email">Institutional email</label>
@@ -443,26 +401,26 @@ export default function Login() {
             )}
 
             {recoverError && (
-              <div role="alert" className="flex items-start gap-2 rounded-[12px] border border-burgundy/20 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] font-medium leading-snug text-wine">
+              <div role="alert" className="flex items-start gap-2 rounded-control border border-burgundy/20 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] font-medium leading-snug text-wine">
                 <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{recoverError}</span>
               </div>
             )}
             {notice && (
-              <div role="status" className="flex items-start gap-2 rounded-[12px] border border-olive-200 bg-olive-50/70 px-3 py-2.5 text-[12px] font-medium leading-snug text-olive-900">
+              <div role="status" className="flex items-start gap-2 rounded-control border border-olive-200 bg-olive-50/70 px-3 py-2.5 text-[12px] font-medium leading-snug text-olive-900">
                 <Check size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{notice}</span>
               </div>
             )}
 
             {error && (
-              <div id="login-error" role="alert" className="flex items-start gap-2 rounded-[12px] border border-burgundy/20 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] font-medium leading-snug text-wine">
+              <div id="login-error" role="alert" className="flex items-start gap-2 rounded-control border border-burgundy/20 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] font-medium leading-snug text-wine">
                 <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
-            <Btn type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
+            <Btn type="submit" variant="primary" size="lg" className="min-h-[50px] w-full" disabled={busy}>
               {busy ? (
                 <>
                   <span className="h-4 w-4 animate-spin-slow rounded-full border-2 border-ivory/40 border-t-ivory" aria-hidden="true" />
@@ -477,7 +435,19 @@ export default function Login() {
             </Btn>
           </form>
 
-          <p className="mt-5 flex items-start gap-2 text-[11px] leading-relaxed text-muted">
+          <section className="mt-7 border-t border-stone pt-4" aria-labelledby="authorized-roles-title">
+            <p id="authorized-roles-title" className="text-[12px] font-semibold text-muted">{t('Authorized User Roles')}</p>
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+              {AUTHORIZED_ROLES.map((role) => (
+                <li key={role.label} className="flex items-center gap-1.5 text-[12px] font-medium text-charcoal">
+                  <role.icon size={14} className="text-olive-700" aria-hidden="true" />
+                  {t(role.label)}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <p className="mt-5 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
             <ShieldCheck size={14} className="mt-[2px] shrink-0 text-olive-600" aria-hidden="true" />
             <span>
               Evident is an internal accreditation readiness assistant. Estimated scores are provisional and do not replace official NBA evaluation.
@@ -489,7 +459,7 @@ export default function Login() {
           <span>Evident — Accreditation Readiness Platform</span>
           <span>Authorized institutional access only</span>
         </div>
-      </section>
+      </main>
     </div>
   );
 }

@@ -165,7 +165,7 @@ export default function Shell() {
       <aside
         aria-label="Primary navigation"
         className={cn(
-          'olive-mesh paper-grain fixed inset-y-0 left-0 z-50 flex flex-col text-ivory transition-[width,transform] duration-300 ease-out lg:translate-x-0',
+          'workspace-sidebar fixed inset-y-0 left-0 z-50 flex flex-col text-ivory transition-[width,transform] duration-200 ease-out lg:translate-x-0',
           collapsed ? 'w-[272px] lg:w-[84px]' : 'w-[272px]',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
         )}
@@ -174,7 +174,7 @@ export default function Shell() {
           <Link to="/" aria-label="Evident home" className="min-w-0">
             {collapsed ? <span className="hidden lg:block"><BrandLockup compact size={40} /></span> : null}
             <span className={cn(collapsed && 'lg:hidden')}>
-              <BrandLockup theme="dark" size={38} />
+              <BrandLockup theme="dark" size={38} subtitle={false} />
             </span>
           </Link>
           {!collapsed && (
@@ -223,7 +223,7 @@ export default function Shell() {
                     type="button"
                     onClick={() => toggleNavGroup(group.label)}
                     aria-expanded={open}
-                    className="group flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left font-display text-[9.5px] font-bold uppercase tracking-[0.19em] text-ivory/45 transition-colors hover:bg-white/[0.05] hover:text-ivory/80"
+                    className="group flex min-h-8 w-full items-center justify-between gap-2 rounded-control px-3 py-1.5 text-left text-[11.5px] font-semibold text-ivory/70 transition-colors hover:bg-white/[0.06] hover:text-ivory"
                   >
                     <span className="truncate">{t(group.label)}</span>
                     <ChevronDown size={13} className={cn('shrink-0 transition-transform duration-200', open && 'rotate-180')} aria-hidden="true" />
@@ -249,7 +249,7 @@ export default function Shell() {
                           >
                             {({ isActive }) => (
                               <>
-                                <span className={cn('relative flex h-5 w-5 shrink-0 items-center justify-center', isActive ? 'text-olive-700' : 'text-ivory/55 group-hover:text-ivory')}>
+                                <span className={cn('relative flex h-5 w-5 shrink-0 items-center justify-center', isActive ? 'text-olive-800' : 'text-ivory/75')}>
                                   <item.icon size={18} strokeWidth={isActive ? 2.2 : 1.85} />
                                   {collapsed && count > 0 && (
                                     <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-olive-900 lg:block" aria-hidden="true" />
@@ -267,7 +267,6 @@ export default function Shell() {
                                     {count}
                                   </span>
                                 )}
-                                {isActive && !collapsed && <span className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" aria-hidden="true" />}
                               </>
                             )}
                           </NavLink>
@@ -283,9 +282,9 @@ export default function Shell() {
 
         <div className={cn('relative z-10 shrink-0 border-t border-ivory/10', collapsed ? 'p-3' : 'p-4')}>
           {!collapsed ? (
-            <div className="rounded-[16px] border border-ivory/10 bg-white/[0.055] p-3.5">
+            <div className="rounded-panel border border-ivory/20 bg-white/[0.04] p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-[11px] font-bold uppercase tracking-[0.13em] text-ivory/45">Cycle · Final review</span>
+                <span className="text-[11px] font-semibold text-ivory/75">Cycle · Final review</span>
                 {metrics.daysRemaining !== null && <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-bold text-gold-light">
                   <Clock size={10} /> {metrics.daysRemaining}d left
                 </span>}
@@ -295,20 +294,20 @@ export default function Shell() {
                 <span className="font-display text-[15px] font-extrabold text-ivory tabular">{metrics.readiness}%</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-gradient-to-r from-sage to-gold transition-[width] duration-700" style={{ width: `${metrics.readiness}%` }} />
+                <div className="h-full rounded-full bg-sage transition-[width] duration-500" style={{ width: `${metrics.readiness}%` }} />
               </div>
-              <div className="mt-2 flex items-center justify-between text-[10.5px] text-ivory/40">
+              <div className="mt-2 flex items-center justify-between text-[11px] text-ivory/70">
                 <span>{baseline && `Baseline ${baseline.readiness}%`}</span>
                 <span>{deadline}</span>
               </div>
             </div>
           ) : (
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-[11px] font-bold text-gold-light tabular" title={metrics.daysRemaining === null ? deadline : `${metrics.daysRemaining} days remaining`}>
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-control bg-white/[0.06] text-[11px] font-bold text-gold-light tabular" title={metrics.daysRemaining === null ? deadline : `${metrics.daysRemaining} days remaining`}>
               {metrics.daysRemaining === null ? '—' : `${metrics.daysRemaining}d`}
             </div>
           )}
           {!collapsed && (
-            <p className="mt-3 px-1 text-[10px] leading-relaxed text-ivory/30">
+            <p className="mt-3 px-1 text-[11px] leading-relaxed text-ivory/70">
               Internal readiness workspace. Not an official NBA tool.
             </p>
           )}
@@ -317,7 +316,7 @@ export default function Shell() {
 
       {/* Main column */}
       <div className={cn('flex min-h-screen min-w-0 flex-col transition-[padding] duration-300', collapsed ? 'lg:pl-[84px]' : 'lg:pl-[272px]')}>
-        <header className="sticky top-0 z-30 border-b border-stone/55 bg-cream/85 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-stone bg-ivory">
           <div className="flex h-[66px] items-center gap-1.5 px-3 sm:gap-3 sm:px-5 lg:px-7">
             <button
               type="button"
@@ -335,7 +334,7 @@ export default function Shell() {
 
             {/* Institution */}
             <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone/70 bg-ivory text-olive-700 shadow-sm">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-olive-50 text-olive-700">
                 <Landmark size={16} strokeWidth={1.9} aria-hidden="true" />
               </span>
               <span className="hidden min-w-0 xl:block">
@@ -350,7 +349,7 @@ export default function Shell() {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-stone/70 bg-ivory/70 px-3 text-left text-[12.5px] text-muted shadow-[var(--shadow-inset)] transition-all hover:border-olive-300 hover:bg-ivory md:flex lg:max-w-[230px] xl:max-w-[300px]"
+              className="hidden h-9 min-w-0 flex-1 items-center gap-2 rounded-control border border-stone/70 bg-ivory/70 px-3 text-left text-[12.5px] text-muted transition-all hover:border-olive-300 hover:bg-ivory md:flex lg:max-w-[230px] xl:max-w-[300px]"
               aria-label="Search everything"
             >
               <Search size={15} className="shrink-0" aria-hidden="true" />
@@ -370,7 +369,7 @@ export default function Shell() {
                   value={lang}
                   onChange={(e) => setLang(e.target.value as Language)}
                   aria-label={t('Language')}
-                  className="h-9 appearance-none rounded-xl border border-stone/70 bg-ivory/70 pl-8 pr-2 font-display text-[12px] font-bold text-charcoal shadow-[var(--shadow-inset)] transition-colors hover:border-olive-300 focus:border-olive-500 focus:outline-none"
+                  className="h-9 appearance-none rounded-control border border-stone/70 bg-ivory/70 pl-8 pr-2 font-display text-[12px] font-bold text-charcoal transition-colors hover:border-olive-300 focus:border-olive-500"
                 >
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>{l.native}</option>
@@ -385,7 +384,7 @@ export default function Shell() {
                 <select
                   value={state.selectedAcademicYear}
                   onChange={(e) => setAcademicYear(e.target.value)}
-                  className="h-9 appearance-none rounded-xl border border-stone/70 bg-ivory/70 pl-8 pr-6 font-display text-[12px] font-bold text-charcoal shadow-[var(--shadow-inset)] transition-colors hover:border-olive-300 focus:border-olive-500 focus:outline-none"
+                  className="h-9 appearance-none rounded-control border border-stone/70 bg-ivory/70 pl-8 pr-6 font-display text-[12px] font-bold text-charcoal transition-colors hover:border-olive-300 focus:border-olive-500"
                 >
                   <option value="2025-26">AY 2025–26</option>
                   <option value="2024-25">AY 2024–25</option>
@@ -404,7 +403,7 @@ export default function Shell() {
                     if (prog && prog.departmentId !== 'ALL') navigate(`/departments?dept=${prog.departmentId}`);
                     if (prog && prog.departmentId === 'ALL' && location.pathname === '/departments') navigate('/departments');
                   }}
-                  className="h-9 max-w-[210px] appearance-none rounded-xl border border-stone/70 bg-ivory/70 pl-3 pr-7 font-display text-[12px] font-bold text-charcoal shadow-[var(--shadow-inset)] transition-colors hover:border-olive-300 focus:border-olive-500 focus:outline-none"
+                  className="h-9 max-w-[210px] appearance-none rounded-control border border-stone/70 bg-ivory/70 pl-3 pr-7 font-display text-[12px] font-bold text-charcoal transition-colors hover:border-olive-300 focus:border-olive-500"
                 >
                   {state.programs.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -422,7 +421,7 @@ export default function Shell() {
               <button
                 type="button"
                 onClick={() => setNotifOpen(true)}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl text-charcoal/75 transition-colors hover:bg-olive-50 hover:text-olive-900"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-control text-charcoal/75 transition-colors hover:bg-olive-50 hover:text-olive-900"
                 aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
               >
                 <Bell size={18} strokeWidth={1.9} />
@@ -438,7 +437,7 @@ export default function Shell() {
                 <button
                   type="button"
                   onClick={() => setProfileOpen((v) => !v)}
-                  className="flex items-center gap-2 rounded-xl p-0.5 pr-1 transition-colors hover:bg-olive-50"
+                  className="flex items-center gap-2 rounded-control p-0.5 pr-1 transition-colors hover:bg-olive-50"
                   aria-haspopup="menu"
                   aria-expanded={profileOpen}
                   aria-label="Open profile menu"
@@ -449,7 +448,7 @@ export default function Shell() {
                 {profileOpen && (
                   <>
                     <button type="button" className="fixed inset-0 z-40 cursor-default" aria-label="Close profile menu" onClick={() => setProfileOpen(false)} />
-                    <div className="absolute right-0 top-full z-50 mt-2 w-[292px] overflow-hidden rounded-[18px] border border-stone/80 bg-ivory shadow-[var(--shadow-float)] animate-scale-in" role="menu">
+                    <div className="absolute right-0 top-full z-50 mt-2 w-[292px] overflow-hidden rounded-panel border border-stone/80 bg-ivory shadow-[var(--shadow-float)] animate-scale-in" role="menu">
                       <div className="border-b border-stone/60 bg-cream/70 px-4 py-3.5">
                         <p className="font-display text-[14px] font-extrabold text-charcoal">{currentUser?.name}</p>
                         <p className="mt-0.5 text-[11.5px] text-muted">{currentUser?.title}</p>
@@ -459,7 +458,7 @@ export default function Shell() {
                         <button
                           type="button"
                           role="menuitem"
-                          className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
+                          className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
                           onClick={() => {
                             setProfileOpen(false);
                             setPwOpen(true);
@@ -470,7 +469,7 @@ export default function Shell() {
                         <button
                           type="button"
                           role="menuitem"
-                          className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
+                          className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
                           onClick={() => {
                             setProfileOpen(false);
                             navigate('/settings');
@@ -481,7 +480,7 @@ export default function Shell() {
                         <button
                           type="button"
                           role="menuitem"
-                          className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
+                          className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
                           onClick={() => {
                             setProfileOpen(false);
                             navigate('/help');
@@ -499,7 +498,7 @@ export default function Shell() {
                             logout();
                             navigate('/login');
                           }}
-                          className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-[12.5px] font-semibold text-burgundy hover:bg-burgundy/[0.06]"
+                          className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-semibold text-burgundy hover:bg-burgundy/[0.06]"
                         >
                           <LogOut size={15} /> {t('Sign out')}
                         </button>
@@ -573,11 +572,11 @@ export default function Shell() {
                     navigate(n.route);
                   }}
                   className={cn(
-                    'flex w-full items-start gap-3 rounded-[15px] border px-3.5 py-3 text-left transition-colors',
+                    'flex w-full items-start gap-3 rounded-panel border px-3.5 py-3 text-left transition-colors',
                     n.readAt ? 'border-stone/55 bg-ivory hover:bg-linen/40' : 'border-olive-100 bg-olive-50/60 hover:bg-olive-50',
                   )}
                 >
-                  <span className={cn('mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', n.readAt ? 'bg-linen text-muted' : 'bg-olive-600 text-ivory')}>
+                  <span className={cn('mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-control', n.readAt ? 'bg-linen text-muted' : 'bg-olive-600 text-ivory')}>
                     <Icon size={15} />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -607,7 +606,7 @@ export default function Shell() {
             key={t.id}
             role="status"
             className={cn(
-              'pointer-events-auto flex items-start gap-2.5 rounded-[14px] border px-3.5 py-3 text-[12.5px] shadow-[var(--shadow-float)] animate-scale-in',
+              'pointer-events-auto flex items-start gap-2.5 rounded-panel border px-3.5 py-3 text-[12.5px] shadow-[var(--shadow-float)] animate-scale-in',
               t.tone === 'success' && 'border-olive-200 bg-olive-900 text-ivory',
               t.tone === 'error' && 'border-burgundy/30 bg-ivory text-wine',
               t.tone === 'info' && 'border-stone bg-ivory text-charcoal',
@@ -685,7 +684,7 @@ function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => 
           <label className="field-label" htmlFor="pw-confirm">Confirm new password</label>
           <input id="pw-confirm" type="password" autoComplete="new-password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </div>
-        {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+        {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
       </div>
     </Modal>
   );
@@ -747,7 +746,7 @@ function GlobalSearch({
 
       <div className="mt-4 max-h-[56vh] overflow-y-auto pr-1">
         {empty ? (
-          <div className="rounded-[16px] border border-dashed border-stone bg-cream/50 px-5 py-9 text-center">
+          <div className="rounded-panel border border-dashed border-stone bg-cream/50 px-5 py-9 text-center">
             <Search size={22} className="mx-auto text-muted" />
             <p className="mt-3 font-display text-[14px] font-bold text-charcoal">No results for “{query}”</p>
             <p className="mt-1 text-[12.5px] text-muted">Try a file name, gap ID, criterion code, or a shorter phrase.</p>
@@ -825,8 +824,8 @@ function SearchGroup({ label, children }: { label: string; children: React.React
 
 function SearchRow({ icon, title, meta, right, onClick }: { icon: React.ReactNode; title: string; meta: string; right?: React.ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 rounded-[13px] border border-transparent px-2.5 py-2.5 text-left transition-colors hover:border-olive-100 hover:bg-olive-50/70">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-linen text-olive-700">{icon}</span>
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 rounded-control border border-transparent px-2.5 py-2.5 text-left transition-colors hover:border-olive-100 hover:bg-olive-50/70">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-linen text-olive-700">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[12.5px] font-semibold text-charcoal">{title}</span>
         <span className="block truncate text-[11px] text-muted">{meta}</span>

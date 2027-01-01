@@ -75,7 +75,7 @@ function PreviewSection({ index, title, children }: { index: number; title: stri
 
 function StatTile({ value, label, sub, dark = false, gold = false }: { value: string; label: string; sub?: string; dark?: boolean; gold?: boolean }) {
   return (
-    <div className={cn('rounded-[13px] border px-3 py-3', dark ? 'border-olive-700 bg-olive-700 text-ivory' : gold ? 'border-gold-light bg-gold-light/40 text-[#5f4720]' : 'border-stone/70 bg-cream/45 text-charcoal')}>
+    <div className={cn('rounded-control border px-3 py-3', dark ? 'border-olive-700 bg-olive-700 text-ivory' : gold ? 'border-gold-light bg-gold-light/40 text-[#5f4720]' : 'border-stone/70 bg-cream/45 text-charcoal')}>
       <p className="font-display text-[21px] font-extrabold leading-none tracking-[-0.035em] tabular">{value}</p>
       <p className={cn('mt-1.5 text-[10px] font-semibold uppercase tracking-[0.1em]', dark ? 'text-ivory/65' : 'text-muted')}>{label}</p>
       {sub && <p className={cn('mt-0.5 text-[10px] leading-snug', dark ? 'text-ivory/55' : 'text-muted')}>{sub}</p>}
@@ -290,7 +290,7 @@ export default function Reports() {
           </>
         )}
         {liveScoring && (
-          <div className="rounded-[12px] border border-stone/65 bg-cream/40 px-3.5 py-3">
+          <div className="rounded-control border border-stone/65 bg-cream/40 px-3.5 py-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Server scoring &amp; eligibility position</p>
             <p className="mt-1"><strong className="font-semibold text-charcoal">{liveScoring.marks}/{liveScoring.maxMarks} estimated marks</strong> · {liveScoring.readiness}% evidence readiness · framework {liveScoring.frameworkId} ({liveScoring.frameworkLabel}).</p>
             {liveScoring.eligibility ? (
@@ -336,7 +336,7 @@ export default function Reports() {
     return (
       <div className="space-y-3">
         <p className="text-[11.5px] leading-relaxed text-muted">Criterion-wise illustrative estimates against reference maximum marks. Coverage is weighted verified-evidence percentage. “In reach” is the illustrative marks potential of open gaps in scope.</p>
-        <div className="overflow-x-auto rounded-[12px] border border-stone/65">
+        <div className="overflow-x-auto rounded-control border border-stone/65">
           <table className="w-full min-w-[520px] text-left text-[11px]">
             <thead>
               <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
@@ -381,7 +381,7 @@ export default function Reports() {
     }
     return (
       <div className="space-y-3">
-        <div className="overflow-x-auto rounded-[12px] border border-stone/65">
+        <div className="overflow-x-auto rounded-control border border-stone/65">
           <table className="w-full min-w-[560px] text-left text-[11px]">
             <thead>
               <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
@@ -415,13 +415,13 @@ export default function Reports() {
           {scopeOpenGaps.length} open gaps in scope ({scopeOpenGaps.filter((g) => g.priority === 'critical').length} critical, {scopeOpenGaps.filter((g) => g.priority === 'high').length} high, {scopeOpenGaps.filter((g) => g.priority === 'medium').length} medium, {scopeOpenGaps.filter((g) => g.priority === 'low').length} low). Up to six highest-priority gaps are shown in this preview; the PDF lists up to eight.
         </p>
         {scopeGapsSorted.length === 0 ? (
-          <p className="rounded-[12px] border border-dashed border-stone bg-cream/40 px-4 py-5 text-center text-[12px] text-muted">No open gaps are recorded for the selected scope.</p>
+          <p className="rounded-control border border-dashed border-stone bg-cream/40 px-4 py-5 text-center text-[12px] text-muted">No open gaps are recorded for the selected scope.</p>
         ) : (
           <ul className="space-y-2">
             {scopeGapsSorted.slice(0, 6).map((g) => {
               const bar = g.priority === 'critical' ? 'bg-burgundy' : g.priority === 'high' ? 'bg-terracotta' : g.priority === 'medium' ? 'bg-gold' : 'bg-olive-300';
               return (
-                <li key={g.id} className="relative overflow-hidden rounded-[12px] border border-stone/65 bg-cream/35 py-3 pl-4 pr-3.5">
+                <li key={g.id} className="relative overflow-hidden rounded-control border border-stone/65 bg-cream/35 py-3 pl-4 pr-3.5">
                   <span className={cn('absolute inset-y-0 left-0 w-[3px]', bar)} aria-hidden="true" />
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -456,7 +456,7 @@ export default function Reports() {
         {scopeGapsSorted.slice(0, 4).map((g) => {
           const bar = g.priority === 'critical' ? 'bg-burgundy' : g.priority === 'high' ? 'bg-terracotta' : g.priority === 'medium' ? 'bg-gold' : 'bg-olive-300';
           return (
-            <div key={g.id} className="relative overflow-hidden rounded-[13px] border border-stone/65 bg-ivory py-3 pl-4 pr-3.5 shadow-[var(--shadow-card)]">
+            <div key={g.id} className="relative overflow-hidden rounded-control border border-stone/65 bg-ivory py-3 pl-4 pr-3.5 shadow-[var(--shadow-card)]">
               <span className={cn('absolute inset-y-0 left-0 w-[3px]', bar)} aria-hidden="true" />
               <p className="font-display text-[12.5px] font-bold leading-snug text-charcoal">{g.id} · {g.title}</p>
               <p className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">{priorityLabel(g.priority)} · {g.criterionId} · {g.departmentId === 'INST' ? 'Institution-wide' : state.departments.find((d) => d.id === g.departmentId)?.name ?? g.departmentId} · Owner: {g.assignedTo ?? g.owner} · Due {fmtDate(g.dueDate)} · +{g.marksPotential} marks potential</p>
@@ -475,9 +475,9 @@ export default function Reports() {
       <div className="space-y-3">
         <p className="text-[11.5px] leading-relaxed text-muted">{scopeVerified.length} verified evidence records and {pendingInScope.length} records awaiting review are in scope. Up to seven verified records are shown below, newest first; the PDF lists up to nine.</p>
         {verifiedSorted.length === 0 ? (
-          <p className="rounded-[12px] border border-dashed border-stone bg-cream/40 px-4 py-5 text-center text-[12px] text-muted">No verified evidence records are available for this scope.</p>
+          <p className="rounded-control border border-dashed border-stone bg-cream/40 px-4 py-5 text-center text-[12px] text-muted">No verified evidence records are available for this scope.</p>
         ) : (
-          <ul className="divide-y divide-stone/55 overflow-hidden rounded-[12px] border border-stone/65">
+          <ul className="divide-y divide-stone/55 overflow-hidden rounded-control border border-stone/65">
             {verifiedSorted.map((d) => (
               <li key={d.id} className="flex items-start gap-3 bg-ivory px-3.5 py-2.5">
                 <FileTypeIcon type={d.fileType} size="sm" />
@@ -521,7 +521,7 @@ export default function Reports() {
           const co = ds.records.filter((r) => r.kind === 'CO');
           const flagged = new Set(ds.findings.map((f) => f.outcomeCode));
           return (
-            <div key={ds.id} className="space-y-2 rounded-[12px] border border-stone/65 bg-cream/30 p-3">
+            <div key={ds.id} className="space-y-2 rounded-control border border-stone/65 bg-cream/30 p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-display text-[12px] font-extrabold text-charcoal">{ds.courseName || ds.courseCode || ds.id} · {idToName.get(ds.departmentId) ?? ds.departmentId}</p>
@@ -529,7 +529,7 @@ export default function Reports() {
                 </div>
                 <Badge tone={ds.status === 'consistent' ? 'sage' : ds.status === 'needs_correction' ? 'gold' : 'neutral'}>{ds.status.replace(/_/g, ' ')}</Badge>
               </div>
-              <div className="overflow-x-auto rounded-[10px] border border-stone/60">
+              <div className="overflow-x-auto rounded-control border border-stone/60">
                 <table className="w-full min-w-[420px] text-left text-[11px]">
                   <thead><tr className="border-b border-stone/60 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800"><th scope="col" className="px-3 py-2">Outcome</th><th scope="col" className="px-2 py-2 text-right">Internal</th><th scope="col" className="px-2 py-2 text-right">End sem</th><th scope="col" className="px-2 py-2 text-right">Reported</th><th scope="col" className="px-2 py-2 text-right">Calculated</th><th scope="col" className="px-3 py-2">Status</th></tr></thead>
                   <tbody>
@@ -553,7 +553,7 @@ export default function Reports() {
               {ds.findings.length > 0 && (
                 <ul className="space-y-1.5">
                   {ds.findings.map((f) => (
-                    <li key={f.id} className="rounded-[9px] border border-stone/60 bg-ivory px-2.5 py-2 text-[10.5px] leading-snug text-charcoal/85">
+                    <li key={f.id} className="rounded-control border border-stone/60 bg-ivory px-2.5 py-2 text-[10.5px] leading-snug text-charcoal/85">
                       <span className="font-semibold text-[#8a452f]">{f.severity.toUpperCase()} · {f.outcomeCode || 'Dataset'} · {f.category.replace(/_/g, ' ')}:</span> {f.message} <span className="text-muted">Action: {f.recommendation}</span>
                     </li>
                   ))}
@@ -574,7 +574,7 @@ export default function Reports() {
     const first = recentSnapshots[0];
     return (
       <div className="space-y-3">
-        <div className="overflow-x-auto rounded-[12px] border border-stone/65">
+        <div className="overflow-x-auto rounded-control border border-stone/65">
           <table className="w-full min-w-[560px] text-left text-[11px]">
             <thead>
               <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
@@ -614,9 +614,9 @@ export default function Reports() {
       <div className="space-y-3">
         <p className="text-[11.5px] leading-relaxed text-muted">Most recent {auditEvents.length} audit events in scope. The audit trail records human actions, deterministic system events and configuration changes. Historical audit records are not editable or deletable through ordinary user interfaces.</p>
         {auditEvents.length === 0 ? (
-          <p className="rounded-[12px] border border-dashed border-stone bg-cream/40 px-4 py-5 text-center text-[12px] text-muted">No audit events are recorded for this scope.</p>
+          <p className="rounded-control border border-dashed border-stone bg-cream/40 px-4 py-5 text-center text-[12px] text-muted">No audit events are recorded for this scope.</p>
         ) : (
-          <div className="overflow-x-auto rounded-[12px] border border-stone/65">
+          <div className="overflow-x-auto rounded-control border border-stone/65">
             <table className="w-full min-w-[580px] text-left text-[10.5px]">
               <thead>
                 <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
@@ -775,7 +775,7 @@ export default function Reports() {
                 </SelectInput>
               </Field>
 
-              <div className="flex items-center gap-2.5 rounded-[13px] border border-stone/65 bg-cream/45 px-3 py-2.5">
+              <div className="flex items-center gap-2.5 rounded-control border border-stone/65 bg-cream/45 px-3 py-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-olive-600 font-display text-[11px] font-extrabold text-ivory">{user.initials}</span>
                 <div className="min-w-0">
                   <p className="truncate text-[12px] font-semibold text-charcoal">{user.name}</p>
@@ -801,7 +801,7 @@ export default function Reports() {
                 const checked = config.sections.includes(s.key);
                 return (
                   <li key={s.key}>
-                    <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-[11px] border px-2.5 py-2 transition-colors', checked ? 'border-olive-200 bg-olive-50/60' : 'border-transparent hover:bg-cream/55')}>
+                    <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-control border px-2.5 py-2 transition-colors', checked ? 'border-olive-200 bg-olive-50/60' : 'border-transparent hover:bg-cream/55')}>
                       <input
                         type="checkbox"
                         checked={checked}
@@ -867,7 +867,7 @@ export default function Reports() {
               {lastPack && <p className="mt-1.5 text-[10px] leading-snug text-muted">Downloaded {lastPack.fileName} · {lastPack.files} manifest file(s) · {fmtDateTime(lastPack.at)}</p>}
             </div>
             {lastExport && (
-              <div className="mt-3 rounded-[13px] border border-forest/20 bg-sage/30 px-3.5 py-3">
+              <div className="mt-3 rounded-control border border-forest/20 bg-sage/30 px-3.5 py-3">
                 <p className="flex items-center gap-1.5 font-display text-[11.5px] font-bold text-forest"><CheckCircle2 size={13} aria-hidden="true" /> Last export downloaded</p>
                 <p className="mt-1 break-all text-[10.5px] font-medium leading-snug text-charcoal/85">{lastExport.fileName}</p>
                 <p className="mt-1 text-[10px] text-muted">{lastExport.pages} pages · {fmtDateTime(lastExport.at)}</p>
@@ -878,9 +878,9 @@ export default function Reports() {
 
         {/* Preview */}
         <div className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-stone/70 bg-ivory/85 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-stone/70 bg-ivory/85 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-olive-50 text-olive-700"><FileText size={16} aria-hidden="true" /></span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-olive-50 text-olive-700"><FileText size={16} aria-hidden="true" /></span>
               <div className="min-w-0">
                 <p className="font-display text-[12.5px] font-extrabold text-charcoal">Live report preview</p>
                 <p className="truncate text-[10.5px] text-muted">{typeDef.short} · {scopeLabel} · AY {config.academicYear.replace('-', '–')}</p>
@@ -892,8 +892,8 @@ export default function Reports() {
             </div>
           </div>
 
-          <div className="rounded-[22px] border border-stone/70 bg-linen/80 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] sm:p-5 lg:p-6">
-            <article data-print-report className="mx-auto max-w-[860px] overflow-hidden rounded-[15px] bg-ivory shadow-[0_26px_60px_-34px_rgba(47,59,32,0.5),0_2px_8px_rgba(47,59,32,0.06)] ring-1 ring-charcoal/[0.06]" aria-label="Report preview">
+          <div className="rounded-panel border border-stone/70 bg-linen/80 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] sm:p-5 lg:p-6">
+            <article data-print-report className="mx-auto max-w-[860px] overflow-hidden rounded-panel bg-ivory shadow-[0_26px_60px_-34px_rgba(47,59,32,0.5),0_2px_8px_rgba(47,59,32,0.06)] ring-1 ring-charcoal/[0.06]" aria-label="Report preview">
               {/* Cover */}
               <header className="relative overflow-hidden bg-[linear-gradient(128deg,#2F3B20_0%,#3B4A27_38%,#556B2F_74%,#687E3F_100%)] px-5 pb-7 pt-6 text-ivory sm:px-9 sm:pb-9 sm:pt-8">
                 <span className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full border border-ivory/10" aria-hidden="true" />
@@ -919,7 +919,7 @@ export default function Reports() {
                     [`${metrics.openGaps}`, 'Open gaps'],
                     [`${metrics.verifiedDocs}/${metrics.totalDocs}`, 'Verified evidence'],
                   ].map(([value, label]) => (
-                    <div key={label} className="rounded-[11px] border border-ivory/12 bg-ivory/[0.08] px-3 py-2.5 backdrop-blur-[2px]">
+                    <div key={label} className="rounded-control border border-ivory/12 bg-ivory/[0.08] px-3 py-2.5 backdrop-blur-[2px]">
                       <p className="font-display text-[20px] font-extrabold leading-none tracking-[-0.035em] text-ivory tabular sm:text-[22px]">{value}</p>
                       <p className="mt-1.5 text-[9.5px] font-medium uppercase tracking-[0.08em] text-ivory/60">{label}</p>
                     </div>
@@ -929,7 +929,7 @@ export default function Reports() {
 
               <div className="px-5 py-6 sm:px-9 sm:py-8">
                 {selectedSections.length === 0 ? (
-                  <div className="rounded-[14px] border border-dashed border-stone bg-cream/40 px-5 py-10 text-center">
+                  <div className="rounded-panel border border-dashed border-stone bg-cream/40 px-5 py-10 text-center">
                     <AlertTriangle size={22} className="mx-auto text-gold-dark" aria-hidden="true" />
                     <p className="mt-3 font-display text-[14px] font-extrabold text-charcoal">No sections selected</p>
                     <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-muted">Choose at least one section in the report setup panel to build the preview. The executive summary and disclaimer are recommended for every report.</p>
@@ -944,7 +944,7 @@ export default function Reports() {
                   </div>
                 )}
 
-                <div className="mt-8 rounded-[13px] border border-gold/30 bg-gold-light/30 px-4 py-3.5">
+                <div className="mt-8 rounded-control border border-gold/30 bg-gold-light/30 px-4 py-3.5">
                   <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[#6d5324]">
                     <Info size={13} className="mt-[2px] shrink-0" aria-hidden="true" />
                     <span><strong className="font-bold">Provisional assessment — not an official NBA submission.</strong> This document is an internal accreditation readiness assessment generated from stored workspace and server records. Simulated marks are estimates, an official decision is never issued, and this report must not be submitted as an official Self-Assessment Report or treated as an NBA decision.</span>

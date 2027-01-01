@@ -131,7 +131,7 @@ export default function Departments() {
           { label: 'Needs most attention', value: lowDept ? `${metrics.deptReadiness[lowDept.id] ?? 0}%` : '—', sub: lowDept?.name ?? '—', icon: Target, cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#7c3a26]' },
           { label: 'Readiness spread', value: `${spread} pts`, sub: 'Top to lowest department', icon: Layers, cls: 'bg-[#F6EEDD] border-gold-light text-[#6d5324]' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
               <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
@@ -186,9 +186,9 @@ export default function Departments() {
                 const rowHighlight = d.id === flashDept && !critParam;
                 return (
                   <tr key={d.id} className={cn(rowHighlight && 'bg-olive-50/60')}>
-                    <th scope="row" className="rounded-[12px] px-2 py-1.5 text-left align-middle">
-                      <button type="button" onClick={() => { const next = new URLSearchParams(searchParams); next.set('dept', d.id); next.delete('crit'); setSearchParams(next); }} className="group flex w-full items-center gap-3 rounded-[10px] px-1.5 py-1.5 text-left transition-colors hover:bg-cream/70">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-linen font-display text-[11px] font-extrabold text-olive-800">{d.id}</span>
+                    <th scope="row" className="rounded-control px-2 py-1.5 text-left align-middle">
+                      <button type="button" onClick={() => { const next = new URLSearchParams(searchParams); next.set('dept', d.id); next.delete('crit'); setSearchParams(next); }} className="group flex w-full items-center gap-3 rounded-control px-1.5 py-1.5 text-left transition-colors hover:bg-cream/70">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-linen font-display text-[11px] font-extrabold text-olive-800">{d.id}</span>
                         <span className="min-w-0">
                           <span className="block truncate text-[12.5px] font-bold text-charcoal group-hover:text-olive-700">{d.name}</span>
                           <span className="block truncate text-[10.5px] text-muted">{d.hod} · {d.intake} seats</span>
@@ -204,7 +204,7 @@ export default function Departments() {
                             onClick={() => openCell(d.id, c.id)}
                             aria-label={`${d.name}, ${c.id} ${c.shortName}: ${v} percent, ${heatLabel(v)}. Open detail.`}
                             title={`${d.name} · ${c.id} ${c.shortName}: ${v}% (${heatLabel(v)})`}
-                            className={cn('flex h-[52px] w-full min-w-[66px] flex-col items-center justify-center gap-0.5 rounded-[13px] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]', heatClass(v), d.id === flashDept && critParam === c.id && 'ring-2 ring-gold ring-offset-2 ring-offset-ivory')}
+                            className={cn('flex h-[52px] w-full min-w-[66px] flex-col items-center justify-center gap-0.5 rounded-control transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]', heatClass(v), d.id === flashDept && critParam === c.id && 'ring-2 ring-gold ring-offset-2 ring-offset-ivory')}
                           >
                             <span className="font-display text-[15px] font-extrabold leading-none tabular">{v}<span className="text-[10px] font-semibold opacity-70">%</span></span>
                             <span className="text-[8.5px] font-semibold leading-none opacity-75">{heatLabel(v)}</span>
@@ -226,7 +226,7 @@ export default function Departments() {
           </table>
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 rounded-[15px] bg-cream/70 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mt-4 flex flex-col gap-3 rounded-panel bg-cream/70 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="font-display text-[12.5px] font-extrabold text-charcoal">Shared institution-level criteria</p>
             <p className="mt-0.5 text-[11px] text-muted">Displayed once at institution level; not duplicated into each department row.</p>
@@ -239,9 +239,9 @@ export default function Departments() {
                   key={c.id}
                   type="button"
                   onClick={() => { const next = new URLSearchParams(searchParams); next.set('dept', topDept?.id ?? visibleDepts[0]?.id ?? 'CSE'); next.set('crit', c.id); setSearchParams(next); }}
-                  className="flex min-w-[190px] flex-1 items-center gap-3 rounded-[13px] border border-stone/70 bg-ivory px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-olive-200 hover:shadow-[var(--shadow-card)] lg:flex-none"
+                  className="flex min-w-[190px] flex-1 items-center gap-3 rounded-control border border-stone/70 bg-ivory px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-olive-200 hover:shadow-[var(--shadow-card)] lg:flex-none"
                 >
-                  <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] font-display text-[11px] font-extrabold', heatClass(v))}>{c.id}</span>
+                  <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-control font-display text-[11px] font-extrabold', heatClass(v))}>{c.id}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[11.5px] font-semibold text-charcoal">{c.shortName}</span>
                     <span className="block text-[10px] text-muted">Institution-wide · {c.maxMarks} marks</span>
@@ -306,7 +306,7 @@ export default function Departments() {
                 const gap = state.gaps.find((g) => g.status !== 'resolved' && g.departmentId === cell.deptId && g.criterionId === cell.critId);
                 if (!d || !c) return null;
                 return (
-                  <button key={`${cell.deptId}-${cell.critId}`} type="button" onClick={() => openCell(cell.deptId, cell.critId)} className="group rounded-[15px] border border-stone/65 bg-cream/35 p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-olive-200 hover:bg-ivory hover:shadow-[var(--shadow-card)]">
+                  <button key={`${cell.deptId}-${cell.critId}`} type="button" onClick={() => openCell(cell.deptId, cell.critId)} className="group rounded-panel border border-stone/65 bg-cream/35 p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-olive-200 hover:bg-ivory hover:shadow-[var(--shadow-card)]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5">
                         <span className="chip chip-olive font-display">{cell.critId}</span>
@@ -350,7 +350,7 @@ export default function Departments() {
                   </div>
                 </div>
               ))}
-              <div className="rounded-[13px] bg-cream/65 px-3.5 py-3">
+              <div className="rounded-control bg-cream/65 px-3.5 py-3">
                 <p className="eyebrow">Common gap categories in the synthetic cohort</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <Badge tone="neutral">Outdated laboratory inventory</Badge>
@@ -394,7 +394,7 @@ export default function Departments() {
               {drawerGaps.length > 0 && <Badge tone="gold">{drawerGaps.length} open gap{drawerGaps.length === 1 ? '' : 's'}</Badge>}
             </div>
 
-            <div className="rounded-[18px] border border-olive-100 bg-olive-50/65 p-4">
+            <div className="rounded-panel border border-olive-100 bg-olive-50/65 p-4">
               <div className="flex items-end justify-between gap-4">
                 <div>
                   <p className="eyebrow text-olive-700">Verified evidence coverage</p>
@@ -416,14 +416,14 @@ export default function Departments() {
             <section>
               <p className="eyebrow">Open gaps in this cell</p>
               {drawerGaps.length === 0 ? (
-                <div className="mt-2 rounded-[13px] border border-dashed border-stone bg-cream/35 px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">
+                <div className="mt-2 rounded-control border border-dashed border-stone bg-cream/35 px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">
                   No open gap is recorded for this department and criterion. Keep the evidence current and refresh it at the next checkpoint.
                 </div>
               ) : (
                 <ul className="mt-2.5 space-y-2">
                   {drawerGaps.map((g) => (
                     <li key={g.id}>
-                      <button type="button" onClick={() => { closeDrawer(); navigate(`/gaps?gap=${g.id}`); }} className="flex w-full items-start justify-between gap-3 rounded-[13px] border border-stone/65 bg-ivory px-3.5 py-3 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
+                      <button type="button" onClick={() => { closeDrawer(); navigate(`/gaps?gap=${g.id}`); }} className="flex w-full items-start justify-between gap-3 rounded-control border border-stone/65 bg-ivory px-3.5 py-3 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
                         <span className="min-w-0">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <span className="chip chip-neutral font-display">{g.id}</span>
@@ -443,12 +443,12 @@ export default function Departments() {
             <section>
               <p className="eyebrow">Related evidence records</p>
               {drawerDocs.length === 0 ? (
-                <div className="mt-2 rounded-[13px] border border-dashed border-stone bg-cream/35 px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">No evidence record exists for this cell yet. Upload the required document for this criterion.</div>
+                <div className="mt-2 rounded-control border border-dashed border-stone bg-cream/35 px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">No evidence record exists for this cell yet. Upload the required document for this criterion.</div>
               ) : (
                 <ul className="mt-2.5 space-y-2">
                   {drawerDocs.slice(0, 6).map((d) => (
                     <li key={d.id}>
-                      <button type="button" onClick={() => { closeDrawer(); navigate(`/evidence?doc=${d.id}`); }} className="flex w-full items-start gap-3 rounded-[13px] border border-stone/65 bg-ivory px-3.5 py-2.5 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
+                      <button type="button" onClick={() => { closeDrawer(); navigate(`/evidence?doc=${d.id}`); }} className="flex w-full items-start gap-3 rounded-control border border-stone/65 bg-ivory px-3.5 py-2.5 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
                         <FileTypeIcon type={d.fileType} size="sm" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[12.5px] font-semibold text-charcoal">{d.title}</span>

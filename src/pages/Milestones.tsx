@@ -211,14 +211,14 @@ export default function Milestones() {
                 ['Evidence', `${c.evidence}`, 'bg-ivory border-stone/70 text-charcoal'],
                 ['Gaps', `${c.open} open`, 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]'],
               ].map(([label, value, cls]) => (
-                <div key={label} className={cn('rounded-[13px] border px-3 py-3', cls)}>
+                <div key={label} className={cn('rounded-control border px-3 py-3', cls)}>
                   <p className="font-display text-[21px] font-extrabold leading-none tracking-[-0.035em] tabular">{value}</p>
                   <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] opacity-65">{label}</p>
                 </div>
               ))}
             </div>
 
-            <div className="mt-4 flex items-start gap-2 rounded-[13px] bg-cream/60 px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">
+            <div className="mt-4 flex items-start gap-2 rounded-control bg-cream/60 px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">
               <Flag size={14} className="mt-[2px] shrink-0 text-olive-600" aria-hidden="true" />
               <span><strong className="font-semibold text-charcoal">Focus at this checkpoint:</strong> {c.nextAction}</span>
             </div>
@@ -239,7 +239,7 @@ export default function Milestones() {
           {deltas.map((d) => {
             const good = d.delta === 0 ? null : d.goodUp ? d.delta > 0 : d.delta < 0;
             return (
-              <div key={d.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', d.delta === 0 ? 'border-stone/70 bg-ivory' : good ? 'border-olive-100 bg-[#E8EEDD]' : 'border-terracotta/20 bg-[#F8EAE3]')}>
+              <div key={d.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', d.delta === 0 ? 'border-stone/70 bg-ivory' : good ? 'border-olive-100 bg-[#E8EEDD]' : 'border-terracotta/20 bg-[#F8EAE3]')}>
                 <p className="text-[11px] font-semibold text-muted">{d.label}</p>
                 <p className="mt-2.5 font-display text-[26px] font-extrabold leading-none tracking-[-0.04em] tabular">
                   <span className="text-charcoal/80">{d.a}{d.suffix}</span>
@@ -328,7 +328,7 @@ export default function Milestones() {
           <ul className="mt-4 space-y-2">
             {topActions.map((g) => (
               <li key={g.id}>
-                <button type="button" onClick={() => navigate(`/gaps?gap=${g.id}`)} className="flex w-full items-start justify-between gap-3 rounded-[13px] border border-stone/65 bg-cream/35 px-3.5 py-3 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
+                <button type="button" onClick={() => navigate(`/gaps?gap=${g.id}`)} className="flex w-full items-start justify-between gap-3 rounded-control border border-stone/65 bg-cream/35 px-3.5 py-3 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span className="chip chip-neutral font-display">{g.id}</span>
@@ -342,7 +342,7 @@ export default function Milestones() {
                 </button>
               </li>
             ))}
-            {topActions.length === 0 && <li className="rounded-[13px] border border-dashed border-stone px-3.5 py-4 text-center text-[11.5px] text-muted">No open gaps in your scope.</li>}
+            {topActions.length === 0 && <li className="rounded-control border border-dashed border-stone px-3.5 py-4 text-center text-[11.5px] text-muted">No open gaps in your scope.</li>}
           </ul>
           <div className="mt-4 grid gap-2">
             <Btn variant="primary" iconRight={ArrowRight} onClick={() => navigate(isHod ? '/progress' : '/reports')}>{isHod ? 'Open preparation progress' : 'Generate final readiness report'}</Btn>

@@ -166,7 +166,7 @@ export default function Settings() {
                 </SelectInput>
               </Field>
             </div>
-            <div className="mt-4 rounded-[15px] border border-stone/70 bg-cream/40 px-4 py-3.5">
+            <div className="mt-4 rounded-panel border border-stone/70 bg-cream/40 px-4 py-3.5">
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-[220px] flex-1">
                   <label className="field-label" htmlFor="set-institution">Institution name</label>
@@ -225,7 +225,7 @@ export default function Settings() {
             </div>
 
             {/* Threshold */}
-            <div className="mt-5 rounded-[15px] border border-stone/70 bg-cream/40 px-4 py-4">
+            <div className="mt-5 rounded-panel border border-stone/70 bg-cream/40 px-4 py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <label htmlFor="set-threshold" className="font-display text-[12.5px] font-bold text-charcoal">Classification review threshold</label>
@@ -267,7 +267,7 @@ export default function Settings() {
                 <span>40% — lower threshold for suggestions</span>
                 <span>95% — strict manual review</span>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[11px] bg-ivory px-3 py-2 text-[11.5px] text-charcoal/85">
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-control bg-ivory px-3 py-2 text-[11.5px] text-charcoal/85">
                 <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
                 At <strong className="font-semibold text-charcoal">{state.settings.lowConfidenceThreshold}%</strong> saved threshold, <strong className="font-semibold text-charcoal">{state.docs.filter((d) => d.status === 'review' && d.confidence < state.settings.lowConfidenceThreshold).length}</strong> record(s) in review need manual classification.
                 {threshold !== state.settings.lowConfidenceThreshold && (
@@ -292,7 +292,7 @@ export default function Settings() {
                 />
               </Field>
               <div className="flex items-end">
-                <div className="w-full rounded-[13px] border border-gold/25 bg-gold-light/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#6d5324]">
+                <div className="w-full rounded-control border border-gold/25 bg-gold-light/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#6d5324]">
                   {!state.settings.deadline ? (
                     <span>No deadline set</span>
                   ) : state.settings.deadline < localDateIso() ? (
@@ -347,7 +347,7 @@ export default function Settings() {
             </div>
             <p className="mt-3 text-[12px] font-medium text-charcoal/85">{user.title}</p>
             <p className="mt-2 text-[11.5px] leading-relaxed text-muted">{ROLE_SCOPE[user.role]}</p>
-            <div className="mt-3 flex items-start gap-2 rounded-[12px] bg-cream/55 px-3 py-2.5 text-[10.5px] leading-snug text-muted">
+            <div className="mt-3 flex items-start gap-2 rounded-control bg-cream/55 px-3 py-2.5 text-[10.5px] leading-snug text-muted">
               <ShieldCheck size={13} className="mt-[1px] shrink-0 text-olive-600" aria-hidden="true" />
               <span>To change account details or role, sign out and use an administrator account. You cannot edit your own profile here; profile editing is pending.</span>
             </div>
@@ -370,7 +370,7 @@ export default function Settings() {
             <p className="mt-3 text-[11px] leading-relaxed text-muted">State is saved under the browser key <code className="rounded bg-cream px-1 py-0.5 text-[10px]">evident-demo-state-v1</code>. Clearing browser storage or resetting the demo restores the seed dataset.</p>
           </section>
 
-          <section className="rounded-[20px] border border-burgundy/20 bg-[#FBF4EE] p-5 shadow-[var(--shadow-card)]" aria-labelledby="set-reset-title">
+          <section className="rounded-panel border border-burgundy/20 bg-[#FBF4EE] p-5 shadow-[var(--shadow-card)]" aria-labelledby="set-reset-title">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="eyebrow !text-[#8a452f]">Danger zone</p>

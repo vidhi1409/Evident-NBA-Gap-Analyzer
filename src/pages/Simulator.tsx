@@ -165,7 +165,7 @@ export default function Simulator() {
         actions={<div className="flex flex-wrap gap-2"><Badge tone="gold" dot className="bg-ivory/80">Hypothetical · not an official NBA score</Badge><Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => { void loadCurrent(); toast('Live scoring and scenario projection refreshed.', 'info'); }} disabled={loading || busy}>Refresh</Btn></div>}
       />
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       {loading && !current ? <div className="card h-52 animate-pulse" /> : !current ? null : (
         <>
@@ -177,7 +177,7 @@ export default function Simulator() {
           </Callout>
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.78fr)]">
-            <section className="olive-mesh paper-grain relative overflow-hidden rounded-[26px] p-5 text-ivory shadow-[0_28px_60px_-34px_rgba(35,43,23,0.85)] sm:p-7" aria-labelledby="sim-score-title">
+            <section className="olive-mesh paper-grain relative overflow-hidden rounded-panel p-5 text-ivory sm:p-7" aria-labelledby="sim-score-title">
               <div className="relative z-10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-2 font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-gold-light/85"><span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" /> Scenario modeller · AY {state.selectedAcademicYear.replace('-', '–')}</span>
@@ -195,7 +195,7 @@ export default function Simulator() {
                     <span className="flex items-center gap-1 text-ivory/30"><span className="h-px w-7 bg-ivory/20" /><ArrowRight size={15} /></span>
                     <span className="font-display text-[9px] font-bold uppercase tracking-[0.14em] text-ivory/35">modelled gain</span>
                   </div>
-                  <div className="min-w-0 rounded-[20px] border border-ivory/15 bg-ivory/[0.07] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm sm:p-5">
+                  <div className="min-w-0 rounded-panel border border-ivory/15 bg-ivory/[0.07] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm sm:p-5">
                     <div className="flex items-center justify-between gap-2"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-light/80">Projected scenario</p><TrendingUp size={16} className="text-gold-light" aria-hidden="true" /></div>
                     <p className="mt-1.5 font-display text-[54px] font-extrabold leading-[0.95] tracking-[-0.055em] text-ivory tabular sm:text-[62px]" aria-live="polite">{displayProjected}<span className="ml-1.5 font-display text-[18px] font-semibold tracking-normal text-ivory/40">/ {maxPossible}</span></p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -228,19 +228,19 @@ export default function Simulator() {
               </div>
 
               {!eligibility || eligibility.status === 'not_configured' ? (
-                <div className="mt-4 rounded-[16px] border border-gold/40 bg-gold-light/30 p-4">
+                <div className="mt-4 rounded-panel border border-gold/40 bg-gold-light/30 p-4">
                   <p className="font-display text-[14px] font-extrabold text-[#5f471d]">Eligibility not confirmed</p>
                   <p className="mt-1.5 text-[12px] leading-relaxed text-[#6d5324]">This framework version has no eligibility rules configured. Total marks alone never determine accreditation eligibility, so eligibility is not evaluated.</p>
                 </div>
               ) : eligibility.status === 'insufficient_information' ? (
-                <div className="mt-4 rounded-[16px] border border-gold/40 bg-gold-light/30 p-4">
+                <div className="mt-4 rounded-panel border border-gold/40 bg-gold-light/30 p-4">
                   <p className="font-display text-[14px] font-extrabold text-[#5f471d]">Insufficient information to estimate eligibility</p>
                   <p className="mt-1.5 text-[12px] leading-relaxed text-[#6d5324]">{eligibility.reason}</p>
                   <p className="mt-1.5 text-[11px] font-semibold text-[#6d5324]">Missing inputs: {eligibility.missingInputs.join(', ')}</p>
                   <Btn variant="secondary" size="sm" iconRight={ArrowRight} className="mt-2.5" onClick={() => navigate('/scoring')}>Enter eligibility inputs</Btn>
                 </div>
               ) : (
-                <div className={cn('mt-4 rounded-[16px] border p-4', eligibility.outcomeCode === 'not_accredited' ? 'border-gold/40 bg-gold-light/30' : 'border-sage bg-sage/25')}>
+                <div className={cn('mt-4 rounded-panel border p-4', eligibility.outcomeCode === 'not_accredited' ? 'border-gold/40 bg-gold-light/30' : 'border-sage bg-sage/25')}>
                   <p className="font-display text-[14px] font-extrabold text-charcoal">{eligibility.expectedOutcome}</p>
                   <p className="mt-1.5 text-[12px] leading-relaxed text-charcoal/75">{eligibility.reason}</p>
                   {eligibility.hypothetical && <Badge tone="gold" className="mt-2">Hypothetical scenario outcome</Badge>}
@@ -257,7 +257,7 @@ export default function Simulator() {
                   </dl>
                   <div className="mt-4 space-y-2">
                     {eligibility.outcomes.map((o) => (
-                      <div key={o.id} className="rounded-[12px] border border-stone/65 bg-cream/35 p-3">
+                      <div key={o.id} className="rounded-control border border-stone/65 bg-cream/35 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-display text-[12px] font-extrabold text-charcoal">{o.label}</span>
                           <Badge tone={o.satisfied ? 'sage' : o.status === 'insufficient_information' ? 'gold' : 'neutral'}>{o.status.replace(/_/g, ' ')}</Badge>
@@ -295,7 +295,7 @@ export default function Simulator() {
                     const checked = selectedSet.has(g.id);
                     return (
                       <li key={g.id}>
-                        <label className={cn('flex cursor-pointer items-start gap-3 rounded-[13px] border p-3 transition-colors', checked ? 'border-olive-300 bg-olive-50/60' : 'border-stone/65 bg-ivory hover:border-olive-200 hover:bg-cream/40')}>
+                        <label className={cn('flex cursor-pointer items-start gap-3 rounded-control border p-3 transition-colors', checked ? 'border-olive-300 bg-olive-50/60' : 'border-stone/65 bg-ivory hover:border-olive-200 hover:bg-cream/40')}>
                           <input type="checkbox" checked={checked} onChange={() => toggle(g.id)} className="mt-0.5 h-4 w-4 accent-[#556B2F]" />
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5"><PriorityBadge priority={g.priority} /><span className="chip chip-neutral font-display">{g.id}</span><span className="chip chip-olive">{g.criterionId}</span><span className="chip chip-neutral">{g.departmentId}</span></span>
@@ -348,7 +348,7 @@ export default function Simulator() {
                   <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Applied scenario adjustments</p>
                   <ul className="mt-1.5 space-y-1.5">
                     {adjustments.map((a) => (
-                      <li key={a.gapId} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-stone/60 bg-cream/40 px-2.5 py-2 text-[11px]">
+                      <li key={a.gapId} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2 text-[11px]">
                         <span className="font-semibold text-charcoal">{a.gapId} · {a.criterionId} · {a.departmentId}</span>
                         <span className={cn('tabular font-semibold', a.capped ? 'text-[#8a452f]' : 'text-forest')}>requested {a.requested}, applied +{a.applied}{a.capped ? ' (capped)' : ''}</span>
                       </li>

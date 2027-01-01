@@ -69,7 +69,7 @@ export default function AdminDepartments() {
           { label: 'Total sanctioned intake', value: totalIntake, sub: 'First-year seats in demo data', icon: Users, cls: 'bg-gold-light/30 border-gold/25 text-[#6d5324]' },
           { label: 'Average department readiness', value: `${avgReadiness}%`, sub: 'Weighted verified coverage, C1–C7', icon: Layers, cls: 'bg-sage/35 border-olive-100 text-forest' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <div className="flex items-start justify-between gap-2"><p className="text-[11px] font-semibold opacity-70">{s.label}</p><s.icon size={16} className="opacity-55" aria-hidden="true" /></div>
             <p className="mt-2 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 text-[10.5px] opacity-60">{s.sub}</p>
@@ -91,7 +91,7 @@ export default function AdminDepartments() {
             <article key={d.id} className="card p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="flex h-11 w-12 shrink-0 items-center justify-center rounded-[13px] bg-olive-600 font-display text-[12px] font-extrabold tracking-[0.02em] text-ivory">{d.id}</span>
+                  <span className="flex h-11 w-12 shrink-0 items-center justify-center rounded-control bg-olive-600 font-display text-[12px] font-extrabold tracking-[0.02em] text-ivory">{d.id}</span>
                   <div className="min-w-0">
                     <h3 className="font-display text-[16px] font-extrabold leading-snug tracking-[-0.02em] text-charcoal">{d.name}</h3>
                     <p className="mt-0.5 text-[11.5px] text-muted">Established {d.established} · Intake {d.intake} · HOD {d.hod}</p>
@@ -117,7 +117,7 @@ export default function AdminDepartments() {
                   { label: 'In review', value: inReview },
                   { label: 'Open gaps', value: openGaps },
                 ].map((s) => (
-                  <div key={s.label} className="rounded-[12px] border border-stone/65 bg-cream/40 px-3 py-2.5">
+                  <div key={s.label} className="rounded-control border border-stone/65 bg-cream/40 px-3 py-2.5">
                     <p className="font-display text-[17px] font-extrabold leading-none text-charcoal tabular">{s.value}</p>
                     <p className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted">{s.label}</p>
                   </div>

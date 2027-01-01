@@ -136,7 +136,7 @@ export default function Conflicts() {
           { label: 'Version conflicts', value: groups.filter((g) => g.type === 'version' && g.status === 'open').length, sub: 'Older and newer records coexist', icon: Files, cls: 'bg-[#EEF2E6] border-olive-100 text-olive-900' },
           { label: 'Resolved & archived', value: groups.filter((g) => g.status === 'resolved').length, sub: 'Nothing was deleted', icon: CheckCircle2, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
               <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
@@ -169,7 +169,7 @@ export default function Conflicts() {
                       onClick={() => pick(g.id)}
                       aria-current={active ? 'true' : undefined}
                       className={cn(
-                        'w-full rounded-[14px] border px-3.5 py-3 text-left transition-all duration-200',
+                        'w-full rounded-panel border px-3.5 py-3 text-left transition-all duration-200',
                         active ? 'border-olive-400 bg-olive-50 shadow-[0_8px_20px_-18px_rgba(65,79,43,0.9)] ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
                       )}
                     >
@@ -243,7 +243,7 @@ export default function Conflicts() {
                       <article
                         key={doc.id}
                         className={cn(
-                          'flex min-w-0 flex-col overflow-hidden rounded-[18px] border bg-ivory',
+                          'flex min-w-0 flex-col overflow-hidden rounded-panel border bg-ivory',
                           isRetained ? 'border-forest/40 ring-2 ring-forest/10' : isRecommended ? 'border-olive-400 ring-2 ring-olive-500/10' : 'border-stone/70',
                         )}
                       >
@@ -282,7 +282,7 @@ export default function Conflicts() {
                             ))}
                           </dl>
 
-                          <div className="mt-3 rounded-[12px] border border-stone/60 bg-cream/40 px-3 py-2.5">
+                          <div className="mt-3 rounded-control border border-stone/60 bg-cream/40 px-3 py-2.5">
                             <p className="eyebrow">Preview excerpt · synthetic</p>
                             <p className="mt-1.5 line-clamp-4 whitespace-pre-line text-[11.5px] leading-relaxed text-charcoal/80">{doc.excerpt}</p>
                           </div>
@@ -344,7 +344,7 @@ export default function Conflicts() {
       >
         {selected && keepTarget && (
           <div className="space-y-3">
-            <div className="flex items-start gap-3 rounded-[14px] border border-olive-100 bg-olive-50/70 px-3.5 py-3">
+            <div className="flex items-start gap-3 rounded-panel border border-olive-100 bg-olive-50/70 px-3.5 py-3">
               <FileTypeIcon type={keepTarget.fileType} size="sm" />
               <div className="min-w-0">
                 <p className="text-[12.5px] font-semibold text-charcoal">{keepTarget.fileName}</p>

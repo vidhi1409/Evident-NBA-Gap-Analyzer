@@ -169,7 +169,7 @@ export default function Recommendations() {
         {data?.rankingBasis ?? 'Recommendations are generated from recorded gap priority, criterion weightage, recorded marks potential, eligibility conditions, deadline proximity, readiness and task state.'} No institutional fact is invented. Answers quote only stored records and state when data is unavailable.
       </Callout>
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
@@ -178,7 +178,7 @@ export default function Recommendations() {
           { label: 'Recorded marks potential', value: `+${potential}`, sub: 'Planning estimates on gap records', icon: Flag, cls: 'bg-[#F6EEDD] border-gold-light text-[#6d5324]' },
           { label: 'Live position', value: `${data?.scores.marks ?? '—'} / ${data?.scores.maxMarks ?? '—'}`, sub: `${data?.scores.readiness ?? '—'}% readiness · ${data?.scores.expectedSimulatedOutcome?.label ?? 'eligibility not evaluated'}`, icon: BookOpen, cls: 'bg-ivory border-stone/70 text-charcoal' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <div className="flex items-center justify-between gap-2"><p className="text-[11px] font-semibold opacity-75">{s.label}</p><s.icon size={17} aria-hidden="true" /></div>
             <p className="mt-2.5 font-display text-[25px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 text-[11px] leading-snug opacity-65">{s.sub}</p>
@@ -213,7 +213,7 @@ export default function Recommendations() {
             {plannerFilter === 'low_effort' && plannerItems.length === 0 && <p className="mt-2 text-[11px] text-muted">No action is marked low effort yet. Set effort on any action below.</p>}
             <ul className="mt-2.5 space-y-2">
               {plannerItems.slice(0, 8).map((item, idx) => (
-                <li key={item.id} className="rounded-[13px] border border-stone/65 bg-cream/30 p-3">
+                <li key={item.id} className="rounded-control border border-stone/65 bg-cream/30 p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -239,7 +239,7 @@ export default function Recommendations() {
                   </div>
                 </li>
               ))}
-              {plannerItems.length === 0 && <li className="rounded-[12px] border border-dashed border-stone px-3 py-4 text-center text-[11px] text-muted">No actions in this planner category.</li>}
+              {plannerItems.length === 0 && <li className="rounded-control border border-dashed border-stone px-3 py-4 text-center text-[11px] text-muted">No actions in this planner category.</li>}
             </ul>
             <p className="mt-2.5 text-[10px] leading-snug text-muted">{planner.doubleCountingNote} {planner.effortScaleNote}</p>
           </div>
@@ -284,7 +284,7 @@ export default function Recommendations() {
                     </div>
                   </div>
                   {items.map((r) => (
-                    <article key={r.id} className="overflow-hidden rounded-[18px] border border-stone/70 bg-ivory shadow-[var(--shadow-card)]">
+                    <article key={r.id} className="overflow-hidden rounded-panel border border-stone/70 bg-ivory shadow-[var(--shadow-card)]">
                       <div className={cn('border-b border-stone/55 px-4 py-4 sm:px-5', group.soft)}>
                         <div className="flex flex-wrap items-start justify-between gap-2.5">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -309,12 +309,12 @@ export default function Recommendations() {
                             <p className="mt-1 text-[12px] leading-relaxed text-charcoal/85">{r.why}</p>
                           </div>
                         </div>
-                        <div className="rounded-[13px] border border-stone/65 bg-cream/45 px-3.5 py-2.5">
+                        <div className="rounded-control border border-stone/65 bg-cream/45 px-3.5 py-2.5">
                           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Missing or inadequate evidence</p>
                           <p className="mt-1 text-[12px] leading-relaxed text-charcoal/85">{r.evidenceMissing}</p>
                           {r.weakEvidence.length > 0 && <p className="mt-1 text-[11px] text-[#8a452f]">Weak / unverified: {r.weakEvidence.join('; ')}</p>}
                         </div>
-                        <div className="rounded-[13px] border border-gold-light bg-gold-light/25 px-3.5 py-2.5">
+                        <div className="rounded-control border border-gold-light bg-gold-light/25 px-3.5 py-2.5">
                           <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#6d5324]"><Sparkles size={11} aria-hidden="true" /> Corrective action</p>
                           <p className="mt-1 text-[12px] font-medium leading-relaxed text-charcoal">{r.action}</p>
                           <p className="mt-1.5 text-[11px] leading-relaxed text-charcoal/75"><span className="font-semibold">Collect:</span> {r.documentToCollect}</p>
@@ -329,7 +329,7 @@ export default function Recommendations() {
                         {r.citations.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 border-t border-stone/55 pt-2.5">
                             {r.citations.slice(0, 4).map((c) => (
-                              <button key={`${c.type}-${c.id}`} type="button" onClick={() => navigate(citationRoute(c))} className="inline-flex max-w-full items-center gap-1.5 rounded-[9px] border border-stone/70 bg-cream/45 px-2 py-1.5 text-left text-[10.5px] font-semibold text-olive-800 transition-colors hover:border-olive-300 hover:bg-olive-50">
+                              <button key={`${c.type}-${c.id}`} type="button" onClick={() => navigate(citationRoute(c))} className="inline-flex max-w-full items-center gap-1.5 rounded-control border border-stone/70 bg-cream/45 px-2 py-1.5 text-left text-[10.5px] font-semibold text-olive-800 transition-colors hover:border-olive-300 hover:bg-olive-50">
                                 {c.type === 'gap' ? <Flag size={11} aria-hidden="true" /> : c.type === 'document' ? <FileText size={11} aria-hidden="true" /> : <ArrowUpRight size={11} aria-hidden="true" />}
                                 <span className="truncate">{c.label}</span>
                               </button>
@@ -354,7 +354,7 @@ export default function Recommendations() {
           <div className="olive-mesh-soft relative overflow-hidden px-5 py-4 text-ivory">
             <div className="relative flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-ivory/15 bg-white/[0.08] text-gold-light"><Sparkles size={19} aria-hidden="true" /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-ivory/15 bg-white/[0.08] text-gold-light"><Sparkles size={19} aria-hidden="true" /></span>
                 <div>
                   <h2 id="assistant-title" className="font-display text-[16px] font-extrabold tracking-[-0.02em] text-ivory">Evidence-linked assistant</h2>
                   <p className="mt-0.5 text-[11.5px] leading-snug text-ivory/60">{isHod ? 'Scoped to your department · answers cite stored records' : 'Answers cite stored records · no external AI call required'}</p>
@@ -368,23 +368,23 @@ export default function Recommendations() {
 
           <div ref={chatBoxRef} className="max-h-[560px] min-h-[340px] flex-1 space-y-4 overflow-y-auto bg-cream/35 px-4 py-4 sm:px-5" aria-live="polite">
             {messages.length === 0 && (
-              <div className="rounded-[15px] border border-stone/65 bg-ivory px-4 py-3.5 text-[12px] leading-relaxed text-charcoal/80">
+              <div className="rounded-panel border border-stone/65 bg-ivory px-4 py-3.5 text-[12px] leading-relaxed text-charcoal/80">
                 <p className="font-display text-[13px] font-extrabold text-charcoal">Ask about the current workspace</p>
                 <p className="mt-1.5">The assistant uses stored gaps, evidence records, framework rules, attainment findings, tasks and scores. Every answer lists the records it used.</p>
               </div>
             )}
             {messages.map((m) => m.role === 'user' ? (
               <div key={m.id} className="flex justify-end">
-                <div className="max-w-[88%] rounded-[16px] rounded-br-[5px] bg-olive-600 px-3.5 py-2.5 text-[12.5px] font-medium leading-relaxed text-ivory shadow-[0_10px_20px_-16px_rgba(65,79,43,0.9)]">{m.text}</div>
+                <div className="max-w-[88%] rounded-panel rounded-br-[5px] bg-olive-600 px-3.5 py-2.5 text-[12.5px] font-medium leading-relaxed text-ivory shadow-[0_10px_20px_-16px_rgba(65,79,43,0.9)]">{m.text}</div>
               </div>
             ) : m.answer ? (
               <div key={m.id} className="animate-fade-up flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-gold-light/60 text-gold-dark"><Sparkles size={14} aria-hidden="true" /></span>
-                <div className="min-w-0 flex-1 rounded-[16px] rounded-tl-[5px] border border-stone/65 bg-ivory px-3.5 py-3 shadow-[0_10px_24px_-22px_rgba(48,56,44,0.5)]">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-gold-light/60 text-gold-dark"><Sparkles size={14} aria-hidden="true" /></span>
+                <div className="min-w-0 flex-1 rounded-panel rounded-tl-[5px] border border-stone/65 bg-ivory px-3.5 py-3 shadow-[0_10px_24px_-22px_rgba(48,56,44,0.5)]">
                   <p className="font-display text-[13px] font-extrabold leading-snug text-charcoal">{m.answer.title}</p>
                   <p className="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-charcoal/80">{m.answer.answer}</p>
                   {m.answer.facts.length > 0 && (
-                    <dl className="mt-2.5 space-y-1 rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2">
+                    <dl className="mt-2.5 space-y-1 rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2">
                       {m.answer.facts.slice(0, 6).map((f, i) => (
                         <div key={i} className="flex flex-wrap gap-x-2 text-[11px] leading-snug">
                           <dt className="font-semibold text-charcoal/75">{f.label}:</dt>
@@ -398,7 +398,7 @@ export default function Recommendations() {
                       <p className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-muted">Records used in this answer</p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {m.answer.citations.slice(0, 8).map((c, i) => (
-                          <button key={`${c.type}-${c.id}-${i}`} type="button" title={c.detail} onClick={() => navigate(citationRoute(c))} className="inline-flex max-w-full items-center gap-1.5 rounded-[9px] border border-stone/70 bg-cream/45 px-2 py-1.5 text-left text-[11px] font-semibold text-olive-800 transition-colors hover:border-olive-300 hover:bg-olive-50">
+                          <button key={`${c.type}-${c.id}-${i}`} type="button" title={c.detail} onClick={() => navigate(citationRoute(c))} className="inline-flex max-w-full items-center gap-1.5 rounded-control border border-stone/70 bg-cream/45 px-2 py-1.5 text-left text-[11px] font-semibold text-olive-800 transition-colors hover:border-olive-300 hover:bg-olive-50">
                             {c.type === 'gap' ? <Flag size={11} className="shrink-0" aria-hidden="true" /> : c.type === 'document' ? <FileText size={11} className="shrink-0" aria-hidden="true" /> : c.type === 'task' ? <CheckCircle2 size={11} className="shrink-0" aria-hidden="true" /> : c.type === 'score' || c.type === 'framework' ? <BookOpen size={11} className="shrink-0" aria-hidden="true" /> : <ArrowUpRight size={11} className="shrink-0" aria-hidden="true" />}
                             <span className="truncate">{c.label}</span>
                           </button>
@@ -409,7 +409,7 @@ export default function Recommendations() {
                   {m.answer.suggestedActions.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {m.answer.suggestedActions.map((a) => (
-                        <button key={a.route + a.label} type="button" onClick={() => navigate(a.route)} className="inline-flex items-center gap-1.5 rounded-[10px] bg-olive-600 px-3 py-2 font-display text-[11.5px] font-bold text-ivory transition-colors hover:bg-olive-800">{a.label} <ArrowRight size={12} aria-hidden="true" /></button>
+                        <button key={a.route + a.label} type="button" onClick={() => navigate(a.route)} className="inline-flex items-center gap-1.5 rounded-control bg-olive-600 px-3 py-2 font-display text-[11.5px] font-bold text-ivory transition-colors hover:bg-olive-800">{a.label} <ArrowRight size={12} aria-hidden="true" /></button>
                       ))}
                     </div>
                   )}
@@ -419,8 +419,8 @@ export default function Recommendations() {
             ) : null)}
             {thinking && (
               <div className="flex items-start gap-2.5" role="status" aria-label="Preparing a grounded answer">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-gold-light/60 text-gold-dark"><Sparkles size={14} aria-hidden="true" /></span>
-                <div className="inline-flex items-center gap-1.5 rounded-[16px] rounded-tl-[5px] border border-stone/65 bg-ivory px-4 py-3">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-gold-light/60 text-gold-dark"><Sparkles size={14} aria-hidden="true" /></span>
+                <div className="inline-flex items-center gap-1.5 rounded-panel rounded-tl-[5px] border border-stone/65 bg-ivory px-4 py-3">
                   <span className="h-1.5 w-1.5 animate-soft-pulse rounded-full bg-olive-500" />
                   <span className="h-1.5 w-1.5 animate-soft-pulse rounded-full bg-olive-500" style={{ animationDelay: '150ms' }} />
                   <span className="h-1.5 w-1.5 animate-soft-pulse rounded-full bg-olive-500" style={{ animationDelay: '300ms' }} />

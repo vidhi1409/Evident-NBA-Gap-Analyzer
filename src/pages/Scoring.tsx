@@ -205,7 +205,7 @@ export default function Scoring() {
         }
       />
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
@@ -270,7 +270,7 @@ export default function Scoring() {
                   </div>
                   <div className="mt-3 grid gap-2 lg:grid-cols-2">
                     {scoring.eligibility.outcomes.map((o) => (
-                      <div key={o.id} className="rounded-[12px] border border-stone/65 bg-cream/35 p-3">
+                      <div key={o.id} className="rounded-control border border-stone/65 bg-cream/35 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-display text-[12px] font-extrabold text-charcoal">{o.label}</span><Badge tone={o.satisfied ? 'sage' : 'neutral'}>{o.status.replace(/_/g, ' ')}</Badge></div>
                         <ul className="mt-1.5 space-y-1">
                           {o.conditions.map((c) => (
@@ -312,7 +312,7 @@ export default function Scoring() {
                     </div>
                   </div>
                   {explain[crit.criterionId] && (
-                    <details className="mt-3 rounded-[12px] border border-olive-100 bg-olive-50/40 px-3 py-2.5">
+                    <details className="mt-3 rounded-control border border-olive-100 bg-olive-50/40 px-3 py-2.5">
                       <summary className="cursor-pointer font-display text-[11.5px] font-bold text-olive-900">{t('Why this score?')} · {t('Inputs, evidence and limitations')}</summary>
                       <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-charcoal/85">
                         <p>{explain[crit.criterionId].explanation}</p>
@@ -333,7 +333,7 @@ export default function Scoring() {
                     </details>
                   )}
                   {traceId === crit.criterionId && (
-                    <div className="mt-3 rounded-[12px] border border-gold/40 bg-gold-light/20 p-3">
+                    <div className="mt-3 rounded-control border border-gold/40 bg-gold-light/20 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-display text-[11.5px] font-extrabold text-charcoal">{t('Evidence-to-score traceability')} · {crit.criterionId}</p>
                         <Btn variant="ghost" size="sm" onClick={() => { setTraceId(''); setTrace(null); }}>{t('Close')}</Btn>
@@ -342,7 +342,7 @@ export default function Scoring() {
                         <div className="mt-2 space-y-2">
                           <p className="text-[10.5px] text-muted">{trace.chain.join(' → ')}</p>
                           {(trace.criteria.find((c) => c.criterionId === crit.criterionId)?.rules ?? []).map((rule) => (
-                            <div key={rule.ruleId} className="rounded-[10px] border border-stone/60 bg-ivory/80 p-2.5 text-[11px]">
+                            <div key={rule.ruleId} className="rounded-control border border-stone/60 bg-ivory/80 p-2.5 text-[11px]">
                               <p className="font-semibold text-charcoal">{rule.ruleId} · {rule.title} — {rule.scoreContribution} / {rule.maxMarks}</p>
                               {rule.formula && <p className="mt-0.5 font-mono text-[10px] text-muted">{rule.formula}</p>}
                               {rule.requirements.length === 0 && <p className="mt-1 text-[10.5px] text-muted">{t('No evidence requirement is attached to this rule.')}</p>}
@@ -369,7 +369,7 @@ export default function Scoring() {
                   )}
                   <div className="mt-3 space-y-2.5">
                     {(crit.rules ?? []).map((rule) => (
-                      <div key={rule.ruleId} className="rounded-[12px] border border-stone/65 bg-cream/30 p-3">
+                      <div key={rule.ruleId} className="rounded-control border border-stone/65 bg-cream/30 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-mono text-[11px] font-bold text-charcoal">{rule.ruleId}</span>
@@ -483,7 +483,7 @@ export default function Scoring() {
               <Btn variant="secondary" size="sm" onClick={() => void runWhatIf()} disabled={busy === 'whatif'}>{t('Preview what-if')}</Btn>
             </div>
             {floatResult && (
-              <div className="mt-3 rounded-[12px] border border-stone/65 bg-cream/30 p-3 text-[11.5px]">
+              <div className="mt-3 rounded-control border border-stone/65 bg-cream/30 p-3 text-[11.5px]">
                 <p className="font-semibold text-charcoal">{t('What-if preview')}: {floatResult.readiness}% · {floatResult.marks} / {floatResult.maxMarks} {t('marks')}</p>
                 <p className="mt-0.5 text-[11px] text-muted">{floatResult.note}</p>
               </div>

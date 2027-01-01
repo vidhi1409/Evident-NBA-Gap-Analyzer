@@ -128,7 +128,7 @@ export default function AdminUsers() {
           { label: 'Department heads', value: hodCount, sub: 'Department-scoped access', icon: UserCheck, cls: 'bg-gold-light/30 border-gold/25 text-[#6d5324]' },
           { label: 'Inactive accounts', value: inactiveCount, sub: 'Blocked from sign-in', icon: UserX, cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <div className="flex items-start justify-between gap-2"><p className="text-[11px] font-semibold opacity-70">{s.label}</p><s.icon size={16} className="opacity-55" aria-hidden="true" /></div>
             <p className="mt-2 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 text-[10.5px] opacity-60">{s.sub}</p>
@@ -290,7 +290,7 @@ export default function AdminUsers() {
 
       <div className="grid gap-3 md:grid-cols-3">
         {ROLE_OPTIONS.map((r) => (
-          <div key={r.value} className="rounded-[16px] border border-stone/65 bg-ivory/70 px-4 py-3.5">
+          <div key={r.value} className="rounded-panel border border-stone/65 bg-ivory/70 px-4 py-3.5">
             <p className="flex items-center gap-2 font-display text-[12px] font-extrabold text-charcoal"><Badge tone={ROLE_TONE[r.value]}>{r.label}</Badge></p>
             <p className="mt-2 text-[11.5px] leading-relaxed text-muted">{r.hint}</p>
           </div>
@@ -312,7 +312,7 @@ export default function AdminUsers() {
       >
         {recoveryInfo && (
           <div className="space-y-3">
-            <div className="rounded-[14px] border border-olive-200 bg-olive-50/60 px-4 py-3.5 text-center">
+            <div className="rounded-panel border border-olive-200 bg-olive-50/60 px-4 py-3.5 text-center">
               <p className="font-mono text-[17px] font-bold tracking-[0.04em] text-olive-900 break-all select-all">{recoveryInfo.code}</p>
             </div>
             <p className="text-[11.5px] leading-relaxed text-muted">The code is stored only as a one-time hash. It is shown once and cannot be viewed again. The user enters it in the recovery form on the sign-in page with a new password.</p>

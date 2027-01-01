@@ -260,7 +260,7 @@ export default function Help() {
       {tab === 'tickets' && (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(380px,1.1fr)]">
           <section className="space-y-2.5">
-            {ticketsError && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{ticketsError}</div>}
+            {ticketsError && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{ticketsError}</div>}
             {filteredTickets.length === 0 ? (
               <div className="card p-6"><EmptyState icon={LifeBuoy} title="No support tickets yet" description="When something does not work as expected, create a ticket and track the conversation here." /></div>
             ) : (
@@ -286,7 +286,7 @@ export default function Help() {
                 <div className="flex justify-center"><Btn variant="primary" size="sm" icon={Plus} onClick={() => { setFormError(''); setCreateOpen(true); }}>New support ticket</Btn></div>
               </div>
             ) : detailBusy && !detail ? (
-              <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-9 animate-pulse rounded-[10px] bg-stone/40" />)}</div>
+              <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-9 animate-pulse rounded-control bg-stone/40" />)}</div>
             ) : detail ? (
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
@@ -303,7 +303,7 @@ export default function Help() {
                 </div>
 
                 {isAdmin && detail.status !== 'resolved' && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-[11px] border border-stone/60 bg-cream/30 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-2 rounded-control border border-stone/60 bg-cream/30 px-3 py-2">
                     <span className="text-[11px] font-semibold text-charcoal">Admin actions:</span>
                     {detail.status === 'open' && <Btn variant="secondary" size="sm" disabled={busy === 'patch'} onClick={() => void patchTicket('in_review')}>Mark in review</Btn>}
                     <Btn variant="primary" size="sm" disabled={busy === 'patch'} onClick={() => void patchTicket('resolved')}>Mark resolved</Btn>
@@ -324,7 +324,7 @@ export default function Help() {
 
                 <ul className="space-y-2">
                   {(detail.messages ?? []).map((m) => (
-                    <li key={m.id} className={cn('rounded-[12px] border px-3 py-2.5', m.authorRole === 'admin' ? 'border-olive-300/60 bg-olive-50/50' : 'border-stone/60 bg-cream/30')}>
+                    <li key={m.id} className={cn('rounded-control border px-3 py-2.5', m.authorRole === 'admin' ? 'border-olive-300/60 bg-olive-50/50' : 'border-stone/60 bg-cream/30')}>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-muted">
                         <span className="font-bold text-charcoal">{m.authorName}{m.authorRole === 'admin' ? ' · Support' : ''}</span>
                         <span>{fmtDateTime(m.createdAt)}</span>
@@ -335,7 +335,7 @@ export default function Help() {
                 </ul>
 
                 {detail.status === 'resolved' && !isAdmin ? (
-                  <p className="rounded-[11px] border border-stone/60 bg-cream/30 px-3 py-2 text-[11.5px] text-muted">This ticket is resolved. Open a new ticket if the problem returns.</p>
+                  <p className="rounded-control border border-stone/60 bg-cream/30 px-3 py-2 text-[11.5px] text-muted">This ticket is resolved. Open a new ticket if the problem returns.</p>
                 ) : (
                   <div>
                     <textarea className="input min-h-[70px] text-[12px]" value={reply} onChange={(e) => setReply(e.target.value)} placeholder={isAdmin ? 'Write a support reply…' : 'Add more information or reply to support…'} />
@@ -352,7 +352,7 @@ export default function Help() {
 
       {createOpen && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-charcoal/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Create support ticket">
-          <div className="mt-6 w-full max-w-[560px] rounded-[20px] border border-stone/70 bg-ivory p-5 shadow-[var(--shadow-float)]">
+          <div className="mt-6 w-full max-w-[560px] rounded-panel border border-stone/70 bg-ivory p-5 shadow-[var(--shadow-float)]">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-display text-[16px] font-extrabold text-charcoal">New support ticket</h2>
@@ -376,7 +376,7 @@ export default function Help() {
               <label className="block"><span className="field-label">Subject</span><input className="input" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Short summary of the problem" /></label>
               <label className="block"><span className="field-label">Description</span><textarea className="input min-h-[110px]" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What did you do, what did you expect, and what happened?" /></label>
               <label className="block"><span className="field-label">Attachment (optional, max 10 MB)</span><input type="file" accept=".png,.jpg,.jpeg,.pdf,.docx,.xlsx,.csv,.txt,.log" onChange={(e) => setAttachment(e.target.files?.[0] ?? null)} className="text-[11.5px]" /></label>
-              {formError && <p role="alert" className="rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{formError}</p>}
+              {formError && <p role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{formError}</p>}
               <div className="flex justify-end gap-2">
                 <Btn variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Btn>
                 <Btn variant="primary" icon={Plus} onClick={() => void createTicket()} disabled={busy === 'create'}>{busy === 'create' ? 'Creating…' : 'Create ticket'}</Btn>

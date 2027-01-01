@@ -98,7 +98,7 @@ export default function Notifications() {
           { label: 'Read', value: readCount, sub: 'Already reviewed', cls: 'bg-ivory border-stone/70 text-charcoal' },
           { label: 'In your view', value: visibleAll.length, sub: user.role === 'coordinator' ? 'All workspace updates' : 'Filtered for your role', cls: 'bg-olive-50/70 border-olive-100 text-olive-900' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <p className="text-[11px] font-semibold opacity-70">{s.label}</p>
             <p className="mt-2 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 hidden text-[10.5px] opacity-60 sm:block">{s.sub}</p>
@@ -130,8 +130,8 @@ export default function Notifications() {
             const unread = !n.readAt;
             return (
               <li key={n.id}>
-                <article className={cn('group flex items-start gap-3.5 rounded-[18px] border px-4 py-4 shadow-[var(--shadow-card)] transition-all duration-200 sm:px-5', unread ? 'border-gold/35 bg-ivory' : 'border-stone/65 bg-ivory/70')}>
-                  <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px]', meta.tone)}>
+                <article className={cn('group flex items-start gap-3.5 rounded-panel border px-4 py-4 shadow-[var(--shadow-card)] transition-all duration-200 sm:px-5', unread ? 'border-gold/35 bg-ivory' : 'border-stone/65 bg-ivory/70')}>
+                  <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-control', meta.tone)}>
                     <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
                   </span>
                   <button type="button" onClick={() => openNotification(n)} className="min-w-0 flex-1 text-left focus-visible:outline-none">
@@ -148,7 +148,7 @@ export default function Notifications() {
                     <button
                       type="button"
                       onClick={() => openNotification(n)}
-                      className="inline-flex items-center gap-1.5 rounded-[10px] border border-stone/70 bg-ivory px-2.5 py-2 font-display text-[11px] font-bold text-olive-800 transition-colors hover:border-olive-300 hover:bg-olive-50"
+                      className="inline-flex items-center gap-1.5 rounded-control border border-stone/70 bg-ivory px-2.5 py-2 font-display text-[11px] font-bold text-olive-800 transition-colors hover:border-olive-300 hover:bg-olive-50"
                       aria-label={`Open notification: ${n.title}`}
                     >
                       Open <ArrowRight size={13} aria-hidden="true" />
@@ -174,7 +174,7 @@ export default function Notifications() {
       )}
 
       {user.role !== 'coordinator' && (
-        <div className="flex items-start gap-2.5 rounded-[14px] border border-stone/65 bg-cream/45 px-4 py-3 text-[11.5px] leading-relaxed text-muted">
+        <div className="flex items-start gap-2.5 rounded-panel border border-stone/65 bg-cream/45 px-4 py-3 text-[11.5px] leading-relaxed text-muted">
           <Info size={14} className="mt-[2px] shrink-0 text-olive-600" aria-hidden="true" />
           <span>
             {user.role === 'hod'
@@ -186,7 +186,7 @@ export default function Notifications() {
       )}
 
       {user.role === 'coordinator' && unreadCount > 0 && (
-        <div className="flex items-center justify-between gap-3 rounded-[14px] border border-gold/30 bg-gold-light/20 px-4 py-3 text-[11.5px] text-[#6d5324]">
+        <div className="flex items-center justify-between gap-3 rounded-panel border border-gold/30 bg-gold-light/20 px-4 py-3 text-[11.5px] text-[#6d5324]">
           <span className="flex items-start gap-2"><GitCompareArrows size={14} className="mt-[2px] shrink-0" aria-hidden="true" /> {unreadCount} unread update{unreadCount === 1 ? '' : 's'} in the coordinator view. Open each item to act on the linked record.</span>
           <button type="button" onClick={markAll} className="shrink-0 rounded-lg border border-gold/35 bg-ivory px-2.5 py-1.5 font-display text-[11px] font-bold text-[#6d5324] transition-colors hover:bg-gold-light/30">Mark all read</button>
         </div>

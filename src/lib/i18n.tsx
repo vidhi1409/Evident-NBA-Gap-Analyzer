@@ -24,6 +24,15 @@ type Dict = Record<string, string>;
 const EN: Dict = {};
 
 const HI: Dict = {
+  'About Evident': 'Evident के बारे में',
+  'Evidence for NBA accreditation': 'NBA प्रत्यायन के लिए प्रमाण',
+  'Organize your records by criterion, follow up on missing evidence, and prepare for review.': 'मानदंड के अनुसार अपने रिकॉर्ड व्यवस्थित करें, लापता प्रमाण जुटाएँ और समीक्षा की तैयारी करें।',
+  'Gap detection': 'कमियों की पहचान',
+  'Readiness reports': 'तैयारी रिपोर्ट',
+  'Play background video': 'पृष्ठभूमि वीडियो चलाएँ',
+  'Pause background video': 'पृष्ठभूमि वीडियो रोकें',
+  'Welcome, {name}': 'स्वागत है, {name}',
+  'Priority actions': 'प्राथमिक कार्य',
   'Hosting setup key': 'होस्टिंग सेटअप कुंजी',
   'Department access is scoped to this selection.': 'विभाग की पहुँच इस चयन तक सीमित है।',
   '40% — lower threshold for suggestions': '40% — सुझावों के लिए कम सीमा',
@@ -284,6 +293,15 @@ const HI: Dict = {
 };
 
 const MR: Dict = {
+  'About Evident': 'Evident विषयी',
+  'Evidence for NBA accreditation': 'NBA मान्यतेसाठी पुरावे',
+  'Organize your records by criterion, follow up on missing evidence, and prepare for review.': 'निकषांनुसार नोंदी लावा, उणीव असलेल्या पुराव्यांचा पाठपुरावा करा आणि पुनरावलोकनाची तयारी करा.',
+  'Gap detection': 'उणिवा शोधणे',
+  'Readiness reports': 'तयारी अहवाल',
+  'Play background video': 'पार्श्वभूमीतील व्हिडिओ चालू करा',
+  'Pause background video': 'पार्श्वभूमीतील व्हिडिओ थांबवा',
+  'Welcome, {name}': 'स्वागत आहे, {name}',
+  'Priority actions': 'प्राधान्याची कामे',
   'Hosting setup key': 'होस्टिंग सेटअप की',
   'Department access is scoped to this selection.': 'विभागाचा प्रवेश या निवडीपुरता आहे.',
   '40% — lower threshold for suggestions': '40% — सूचनांसाठी कमी मर्यादा',

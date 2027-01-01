@@ -310,7 +310,7 @@ export default function Upload() {
               onDragLeave={() => setDragOver(false)}
               onDrop={onDrop}
               className={cn(
-                'mt-4 flex flex-col items-center justify-center rounded-[16px] border-2 border-dashed px-4 py-9 text-center transition-colors',
+                'mt-4 flex flex-col items-center justify-center rounded-panel border-2 border-dashed px-4 py-9 text-center transition-colors',
                 dragOver ? 'border-olive-500 bg-olive-50/70' : 'border-stone bg-cream/40',
               )}
             >
@@ -320,7 +320,7 @@ export default function Upload() {
             </div>
 
             {error && (
-              <div role="alert" className="mt-3 flex items-start gap-2 rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">
+              <div role="alert" className="mt-3 flex items-start gap-2 rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">
                 <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </div>
@@ -336,7 +336,7 @@ export default function Upload() {
                 </div>
                 <ul className="mt-2 space-y-2">
                   {items.map((it) => (
-                    <li key={it.id} className="rounded-[13px] border border-stone/70 bg-ivory px-3 py-2.5">
+                    <li key={it.id} className="rounded-control border border-stone/70 bg-ivory px-3 py-2.5">
                       <div className="flex items-start gap-2.5">
                         <FileTypeIcon type={it.file.name.split('.').pop()?.toLowerCase() === 'pdf' ? 'pdf' : /xlsx?|csv/.test(it.file.name.split('.').pop()?.toLowerCase() ?? '') ? 'xlsx' : /docx?/.test(it.file.name.split('.').pop()?.toLowerCase() ?? '') ? 'docx' : 'image'} size="md" />
                         <div className="min-w-0 flex-1">
@@ -411,7 +411,7 @@ export default function Upload() {
                   ['Failed / rejected', summary.failed],
                   ['Duplicates', summary.duplicates],
                 ].map(([label, value]) => (
-                  <div key={String(label)} className="rounded-[12px] border border-stone/70 bg-cream/40 px-3 py-2.5">
+                  <div key={String(label)} className="rounded-control border border-stone/70 bg-cream/40 px-3 py-2.5">
                     <dt className="text-[10.5px] font-semibold uppercase tracking-wide text-muted">{label}</dt>
                     <dd className="mt-0.5 font-display text-[20px] font-extrabold text-charcoal">{value}</dd>
                   </div>

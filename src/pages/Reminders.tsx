@@ -250,7 +250,7 @@ export default function Reminders() {
             <span className="text-[10.5px] text-muted">Assigned owners receive their own task reminders. Institution reminders go to coordinators.</span>
             {prefs.emailConfigured && <Btn variant="secondary" size="sm" icon={Mail} onClick={() => void sendTestEmail()} disabled={busy === 'test-email'}>{busy === 'test-email' ? 'Sending…' : 'Send test email'}</Btn>}
           </div>
-          <div className={cn('mt-3 rounded-[11px] border px-3 py-2 text-[11px] leading-relaxed', prefs.emailConfigured ? 'border-olive-100 bg-olive-50/60 text-forest' : 'border-gold-light bg-[#F6EEDD]/70 text-[#6d5324]')}>
+          <div className={cn('mt-3 rounded-control border px-3 py-2 text-[11px] leading-relaxed', prefs.emailConfigured ? 'border-olive-100 bg-olive-50/60 text-forest' : 'border-gold-light bg-[#F6EEDD]/70 text-[#6d5324]')}>
             {prefs.emailConfigured ? (
               <span>SMTP server configured: <strong>{prefs.smtp?.host}:{prefs.smtp?.port}</strong> · From {prefs.smtp?.from} · {prefs.smtp?.ssl ? 'implicit TLS' : prefs.smtp?.starttls ? 'STARTTLS when offered' : 'no TLS'} · credentials {prefs.smtp?.usernameSet ? 'set on server' : 'not set'}. Emails are marked sent only after the SMTP server accepts them.</span>
             ) : (
@@ -298,7 +298,7 @@ export default function Reminders() {
         <button type="button" className="link ml-auto inline-flex items-center gap-1 text-[11.5px]" onClick={() => void load()}><RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh</button>
       </div>
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       {loading && !data ? (
         <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="card h-20 animate-pulse" />)}</div>
@@ -322,7 +322,7 @@ export default function Reminders() {
                     {r.emailStatus === 'not_sent' && prefs?.emailConfigured && prefs?.emailReminders && r.status === 'open' && <Badge tone="neutral">Email not sent</Badge>}
                   </div>
                   {r.emailStatus === 'failed' && r.emailError && (
-                    <p className="mt-1.5 rounded-[9px] border border-burgundy/20 bg-burgundy/[0.05] px-2.5 py-1.5 text-[10.5px] text-wine">{r.emailError}{r.emailRecipients ? ` · Recipients: ${r.emailRecipients}` : ''}</p>
+                    <p className="mt-1.5 rounded-control border border-burgundy/20 bg-burgundy/[0.05] px-2.5 py-1.5 text-[10.5px] text-wine">{r.emailError}{r.emailRecipients ? ` · Recipients: ${r.emailRecipients}` : ''}</p>
                   )}
                   {r.emailRecipients && r.emailStatus === 'sent' && <p className="mt-1 text-[10px] text-muted">Email recipients: {r.emailRecipients}</p>}
                   <p className="mt-1.5 font-display text-[13px] font-extrabold text-charcoal">{r.title}</p>

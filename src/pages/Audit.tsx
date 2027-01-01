@@ -154,7 +154,7 @@ export default function Audit() {
           { label: 'System & simulated', value: systemCount, sub: 'Scheduler, classifier, snapshots', cls: 'bg-gold-light/30 border-gold/25 text-[#6d5324]' },
           { label: 'Recorded today', value: todayCount, sub: '15 December 2026', cls: 'bg-sage/35 border-olive-100 text-forest' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <div className="flex items-start justify-between gap-2"><p className="text-[11px] font-semibold opacity-70">{s.label}</p><History size={15} className="opacity-50" aria-hidden="true" /></div>
             <p className="mt-2 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 text-[10.5px] opacity-60">{s.sub}</p>
@@ -321,7 +321,7 @@ function FragmentRow({ e, isOpen, onToggle }: { e: AuditEvent; isOpen: boolean; 
       {isOpen && (
         <tr className="bg-cream/45">
           <td colSpan={6} className="!py-3.5">
-            <div className="flex items-start gap-3 rounded-[13px] border border-stone/65 bg-ivory px-4 py-3">
+            <div className="flex items-start gap-3 rounded-control border border-stone/65 bg-ivory px-4 py-3">
               <span className="mt-[1px] flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-olive-50 text-olive-700"><ShieldCheck size={14} aria-hidden="true" /></span>
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.11em] text-muted">Event details · {e.id}</p>

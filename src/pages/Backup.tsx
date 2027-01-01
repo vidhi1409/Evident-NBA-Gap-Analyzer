@@ -149,7 +149,7 @@ export default function Backup() {
       </Callout>
 
       {capabilities && (!capabilities.pgDumpAvailable || capabilities.dbEngine === 'sqlite') && (
-        <div className="flex items-start gap-2 rounded-[12px] border border-gold/50 bg-gold-light/40 px-3 py-2.5 text-[12px] leading-relaxed text-[#6d5324]">
+        <div className="flex items-start gap-2 rounded-control border border-gold/50 bg-gold-light/40 px-3 py-2.5 text-[12px] leading-relaxed text-[#6d5324]">
           <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
             {capabilities.dbEngine === 'sqlite'
@@ -159,7 +159,7 @@ export default function Backup() {
         </div>
       )}
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
@@ -192,7 +192,7 @@ export default function Backup() {
           <button type="button" className="link inline-flex items-center gap-1 text-[11.5px]" onClick={() => void load()}><RotateCcw size={12} className={loading ? 'animate-spin' : ''} /> Refresh</button>
         </div>
         {loading && !data ? (
-          <div className="space-y-2 p-4">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-[10px] bg-stone/40" />)}</div>
+          <div className="space-y-2 p-4">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-control bg-stone/40" />)}</div>
         ) : !data || data.items.length === 0 ? (
           <div className="p-6"><EmptyState icon={DatabaseBackup} title="No backups yet" description="Create the first backup to protect evidence records, audit history and settings." /></div>
         ) : (
@@ -210,7 +210,7 @@ export default function Backup() {
                     <p className="mt-1 text-[11px] text-muted">{fmtBytes(b.sizeBytes)} · created {fmtDateTime(b.createdAt)} by {b.createdBy} · SHA-256 <span className="font-mono">{b.sha256.slice(0, 20)}…</span></p>
                     {b.note && <p className="mt-0.5 text-[11px] text-muted">{b.note}</p>}
                     {verify?.id === b.id && (
-                      <div className={cn('mt-2 rounded-[11px] border px-3 py-2 text-[11px]', verify.result.ok ? 'border-olive-300 bg-olive-50/60' : 'border-burgundy/25 bg-burgundy/[0.05]')}>
+                      <div className={cn('mt-2 rounded-control border px-3 py-2 text-[11px]', verify.result.ok ? 'border-olive-300 bg-olive-50/60' : 'border-burgundy/25 bg-burgundy/[0.05]')}>
                         <p className="font-semibold text-charcoal">{verify.result.ok ? 'All integrity checks passed' : 'Verification found problems'}</p>
                         <ul className="mt-1 space-y-0.5">
                           {verify.result.checks.map((c, i) => (
@@ -236,7 +236,7 @@ export default function Backup() {
 
       {restoreTarget && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-charcoal/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Restore backup">
-          <div className="mt-8 w-full max-w-[560px] rounded-[20px] border border-burgundy/30 bg-ivory p-5 shadow-[var(--shadow-float)]">
+          <div className="mt-8 w-full max-w-[560px] rounded-panel border border-burgundy/30 bg-ivory p-5 shadow-[var(--shadow-float)]">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="eyebrow text-burgundy">Dangerous action</p>
@@ -247,7 +247,7 @@ export default function Backup() {
             <p className="mt-2 text-[12px] leading-relaxed text-muted">
               Restoring replaces the current database and stored evidence files with this backup from {fmtDateTime(restoreTarget.createdAt)}. A safety backup of the current state is taken first. All other sessions are signed out. This cannot be undone beyond restoring the safety backup.
             </p>
-            <div className="mt-3 rounded-[12px] border border-stone/70 bg-cream/40 px-3 py-2.5">
+            <div className="mt-3 rounded-control border border-stone/70 bg-cream/40 px-3 py-2.5">
               <p className="text-[11.5px] font-semibold text-charcoal">Integrity verification before restore</p>
               {verify?.id === restoreTarget.id ? (
                 <ul className="mt-1 space-y-0.5 text-[11px]">
@@ -261,7 +261,7 @@ export default function Backup() {
               <span className="field-label">Type RESTORE to confirm</span>
               <input className="input font-mono" value={restoreText} onChange={(e) => { setRestoreText(e.target.value); setRestoreError(''); }} placeholder="RESTORE" autoComplete="off" />
             </label>
-            {restoreError && <p role="alert" className="mt-2 rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{restoreError}</p>}
+            {restoreError && <p role="alert" className="mt-2 rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{restoreError}</p>}
             {!restoreChecksPassed && verify?.id === restoreTarget.id && <p className="mt-2 text-[11.5px] font-semibold text-wine">Restore is blocked because integrity checks failed.</p>}
             <div className="mt-4 flex justify-end gap-2">
               <Btn variant="ghost" onClick={() => setRestoreTarget(null)}>Cancel</Btn>

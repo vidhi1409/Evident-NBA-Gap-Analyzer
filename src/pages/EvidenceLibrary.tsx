@@ -428,7 +428,7 @@ export default function EvidenceLibrary() {
       </Callout>
 
       {loadError && (
-        <div role="alert" className="flex items-start gap-2 rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">
+        <div role="alert" className="flex items-start gap-2 rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">
           <AlertTriangle size={15} className="mt-0.5 shrink-0" /><span>{loadError}</span>
         </div>
       )}
@@ -440,7 +440,7 @@ export default function EvidenceLibrary() {
 
       {loading && !data ? (
         <div className="card grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-[14px] bg-stone/40" />)}
+          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-panel bg-stone/40" />)}
         </div>
       ) : data && data.items.length === 0 ? (
         <div className="card p-6">
@@ -486,9 +486,9 @@ export default function EvidenceLibrary() {
 
       <Modal open={Boolean(openId)} onClose={() => openDoc(null)} title={detail?.title ?? 'Evidence details'} size="lg">
         {detailBusy && !detail ? (
-          <div className="space-y-2 p-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-9 animate-pulse rounded-[10px] bg-stone/40" />)}</div>
+          <div className="space-y-2 p-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-9 animate-pulse rounded-control bg-stone/40" />)}</div>
         ) : detailError ? (
-          <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{detailError}</div>
+          <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{detailError}</div>
         ) : detail ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-start gap-3">
@@ -519,7 +519,7 @@ export default function EvidenceLibrary() {
             </div>
 
             {detail.processingError && (
-              <div className="rounded-[12px] border border-gold/40 bg-gold-light/40 px-3 py-2 text-[11.5px] leading-relaxed text-[#6d5324]">{detail.processingError}</div>
+              <div className="rounded-control border border-gold/40 bg-gold-light/40 px-3 py-2 text-[11.5px] leading-relaxed text-[#6d5324]">{detail.processingError}</div>
             )}
 
             {detail.qualityIssues && detail.qualityIssues.length > 0 && (
@@ -527,7 +527,7 @@ export default function EvidenceLibrary() {
                 <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Quality findings ({detail.qualityIssues.length})</h3>
                 <ul className="mt-1.5 space-y-1.5">
                   {detail.qualityIssues.map((iss: QualityIssue, i: number) => (
-                    <li key={i} className={cn('rounded-[11px] border px-3 py-2 text-[11px] leading-snug', iss.severity === 'critical' || iss.severity === 'high' ? 'border-burgundy/20 bg-burgundy/[0.04] text-wine' : 'border-gold/40 bg-gold-light/30 text-[#6d5324]')}>
+                    <li key={i} className={cn('rounded-control border px-3 py-2 text-[11px] leading-snug', iss.severity === 'critical' || iss.severity === 'high' ? 'border-burgundy/20 bg-burgundy/[0.04] text-wine' : 'border-gold/40 bg-gold-light/30 text-[#6d5324]')}>
                       <span className="font-bold uppercase">{iss.severity}</span> · {iss.message}
                       <span className="mt-0.5 block opacity-80">Recommendation: {iss.recommendation}</span>
                       {(iss as { category?: string }).category && <span className="mt-0.5 block text-[10px] opacity-70">Category: {(iss as { category?: string }).category}</span>}
@@ -538,24 +538,24 @@ export default function EvidenceLibrary() {
             )}
 
             {detail.status === 'review' && (
-              <div className="rounded-[12px] border border-stone/70 bg-cream/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
+              <div className="rounded-control border border-stone/70 bg-cream/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
                 <strong className="text-charcoal">Suggested classification:</strong> {detail.criterionId}{detail.subItem ? ` · ${detail.subItem}` : ''} with {detail.confidenceKind === 'model_probability_uncalibrated' ? 'an uncalibrated model probability' : 'a keyword match score'} of {detail.confidence}% ({String((detail.classification as Record<string, unknown> | undefined)?.method ?? detail.confidenceKind ?? 'keyword baseline')}). Human review is required. Review it in <a href="/classification" className="link">Classification review</a>.
               </div>
             )}
 
             {reliability && (
-              <details className="rounded-[12px] border border-olive-100 bg-olive-50/35 px-3 py-2.5" open>
+              <details className="rounded-control border border-olive-100 bg-olive-50/35 px-3 py-2.5" open>
                 <summary className="cursor-pointer font-display text-[12px] font-bold text-charcoal">Evidence reliability profile</summary>
                 <p className="mt-1.5 text-[10.5px] leading-snug text-muted">{reliability.compositeNote}</p>
                 <dl className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Readability</dt><dd className="text-muted">{reliability.components.readability.status} · {reliability.components.readability.wordCount} words · {reliability.components.readability.characterCount} chars · {reliability.components.readability.pages} page(s)</dd></div>
-                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Extraction quality</dt><dd className="text-muted">{reliability.components.extractionQuality.status} · {reliability.components.extractionQuality.method} · OCR confidence: {reliability.components.extractionQuality.ocrConfidence === null ? 'not reported' : `${reliability.components.extractionQuality.ocrConfidence}%`}</dd></div>
-                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Required metadata</dt><dd className="text-muted">{reliability.components.requiredInformationCompleteness.percent}% complete{reliability.components.requiredInformationCompleteness.missingFields.length ? ` · missing: ${reliability.components.requiredInformationCompleteness.missingFields.join(', ')}` : ''}</dd></div>
-                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Criterion relevance</dt><dd className="text-muted">{reliability.components.criterionRelevance.suggestedCriterion} · {reliability.components.criterionRelevance.confidence}% ({reliability.components.criterionRelevance.confidenceKind.replace(/_/g, ' ')})</dd></div>
-                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Academic year</dt><dd className="text-muted">{reliability.components.academicYearValidity.academicYear} vs cycle {reliability.components.academicYearValidity.selectedCycle} · {reliability.components.academicYearValidity.valid === null ? 'unknown' : reliability.components.academicYearValidity.valid ? 'matches' : 'differs'}</dd></div>
-                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Expiry</dt><dd className="text-muted">{reliability.components.expiry.status.replace(/_/g, ' ')}{reliability.components.expiry.date ? ` · ${reliability.components.expiry.date}` : ''}</dd></div>
-                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Duplicate / version</dt><dd className="text-muted">v{reliability.components.duplicateOrVersionConflict.version} · {reliability.components.duplicateOrVersionConflict.sameHashRecords} other record(s) with same hash</dd></div>
-                  <div className="rounded-[10px] bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Human verification</dt><dd className="text-muted">{reliability.components.humanVerification.status} · {reliability.components.humanVerification.reviewer || 'no reviewer recorded'}</dd></div>
+                  <div className="rounded-control bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Readability</dt><dd className="text-muted">{reliability.components.readability.status} · {reliability.components.readability.wordCount} words · {reliability.components.readability.characterCount} chars · {reliability.components.readability.pages} page(s)</dd></div>
+                  <div className="rounded-control bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Extraction quality</dt><dd className="text-muted">{reliability.components.extractionQuality.status} · {reliability.components.extractionQuality.method} · OCR confidence: {reliability.components.extractionQuality.ocrConfidence === null ? 'not reported' : `${reliability.components.extractionQuality.ocrConfidence}%`}</dd></div>
+                  <div className="rounded-control bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Required metadata</dt><dd className="text-muted">{reliability.components.requiredInformationCompleteness.percent}% complete{reliability.components.requiredInformationCompleteness.missingFields.length ? ` · missing: ${reliability.components.requiredInformationCompleteness.missingFields.join(', ')}` : ''}</dd></div>
+                  <div className="rounded-control bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Criterion relevance</dt><dd className="text-muted">{reliability.components.criterionRelevance.suggestedCriterion} · {reliability.components.criterionRelevance.confidence}% ({reliability.components.criterionRelevance.confidenceKind.replace(/_/g, ' ')})</dd></div>
+                  <div className="rounded-control bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Academic year</dt><dd className="text-muted">{reliability.components.academicYearValidity.academicYear} vs cycle {reliability.components.academicYearValidity.selectedCycle} · {reliability.components.academicYearValidity.valid === null ? 'unknown' : reliability.components.academicYearValidity.valid ? 'matches' : 'differs'}</dd></div>
+                  <div className="rounded-control bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Expiry</dt><dd className="text-muted">{reliability.components.expiry.status.replace(/_/g, ' ')}{reliability.components.expiry.date ? ` · ${reliability.components.expiry.date}` : ''}</dd></div>
+                  <div className="rounded-control bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Duplicate / version</dt><dd className="text-muted">v{reliability.components.duplicateOrVersionConflict.version} · {reliability.components.duplicateOrVersionConflict.sameHashRecords} other record(s) with same hash</dd></div>
+                  <div className="rounded-control bg-ivory/80 px-2.5 py-2 text-[11px]"><dt className="font-semibold text-charcoal">Human verification</dt><dd className="text-muted">{reliability.components.humanVerification.status} · {reliability.components.humanVerification.reviewer || 'no reviewer recorded'}</dd></div>
                 </dl>
                 {reliability.components.readability.qualityIssues.length > 0 && (
                   <ul className="mt-2 space-y-1">
@@ -574,17 +574,17 @@ export default function EvidenceLibrary() {
             <div>
               <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Description & excerpt</h3>
               <p className="mt-1 text-[12px] leading-relaxed text-charcoal">{detail.description || 'No description provided.'}</p>
-              {detail.excerpt && <p className="mt-1.5 rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted">{detail.excerpt}</p>}
+              {detail.excerpt && <p className="mt-1.5 rounded-control border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted">{detail.excerpt}</p>}
               {detail.extractedText && (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-[11.5px] font-semibold text-olive-800">Extracted text ({detail.extractedTextLength ?? detail.extractedText.length} characters)</summary>
-                  <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap rounded-[11px] border border-stone/60 bg-cream/40 p-3 text-[11px] leading-relaxed text-charcoal">{detail.extractedText.slice(0, 6000)}</pre>
+                  <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap rounded-control border border-stone/60 bg-cream/40 p-3 text-[11px] leading-relaxed text-charcoal">{detail.extractedText.slice(0, 6000)}</pre>
                 </details>
               )}
             </div>
 
             {canManageDocs && (
-              <details className="rounded-[12px] border border-stone/70 bg-cream/30 px-3 py-2.5" open>
+              <details className="rounded-control border border-stone/70 bg-cream/30 px-3 py-2.5" open>
                 <summary className="cursor-pointer font-display text-[12px] font-bold text-charcoal">Correct metadata</summary>
                 <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
                   <label className="block sm:col-span-2"><span className="field-label">Title</span><input className="input h-9 text-[12px]" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} /></label>
@@ -609,7 +609,7 @@ export default function EvidenceLibrary() {
             )}
 
             {canManageDocs && detail.hasFile && (
-              <details className="rounded-[12px] border border-stone/70 bg-cream/30 px-3 py-2.5">
+              <details className="rounded-control border border-stone/70 bg-cream/30 px-3 py-2.5">
                 <summary className="cursor-pointer font-display text-[12px] font-bold text-charcoal">Replace file with a new version</summary>
                 <p className="mt-1.5 text-[11px] text-muted">The current file stays in version history. The new file is validated, stored and reprocessed.</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -625,7 +625,7 @@ export default function EvidenceLibrary() {
               {versions.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No stored version rows. Seed records were imported without file versions.</p> : (
                 <ul className="mt-1.5 space-y-1.5">
                   {versions.map((v) => (
-                    <li key={v.id} className="rounded-[11px] border border-stone/60 bg-cream/30 px-3 py-2 text-[11px]">
+                    <li key={v.id} className="rounded-control border border-stone/60 bg-cream/30 px-3 py-2 text-[11px]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold text-charcoal">v{v.version} · {v.fileName} {v.version === detail.version && <Badge tone="sage" className="ml-1">Current</Badge>}</span>
                         <span className="text-muted">{fmtDateTime(v.replacedAt)} · {v.replacedBy}</span>

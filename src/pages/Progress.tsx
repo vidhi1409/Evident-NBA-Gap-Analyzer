@@ -180,7 +180,7 @@ export default function Progress() {
                     <span className={cn('h-[2px] flex-1 rounded-full md:-mr-5', complete ? 'bg-olive-500/70' : 'bg-stone')} aria-hidden="true" />
                   )}
                 </div>
-                <div className={cn('mt-3 h-[calc(100%-44px)] rounded-[15px] border p-3.5', current ? 'border-gold/45 bg-gold-light/25' : complete ? 'border-stone/60 bg-cream/35' : 'border-dashed border-stone bg-cream/20')}>
+                <div className={cn('mt-3 h-[calc(100%-44px)] rounded-panel border p-3.5', current ? 'border-gold/45 bg-gold-light/25' : complete ? 'border-stone/60 bg-cream/35' : 'border-dashed border-stone bg-cream/20')}>
                   <p className={cn('font-display text-[9.5px] font-bold uppercase tracking-[0.14em]', current ? 'text-gold-dark' : complete ? 'text-olive-700' : 'text-muted/70')}>
                     {m.short} · {fmtDate(m.date, { day: 'numeric', month: 'short', year: 'numeric' })}
                   </p>
@@ -260,7 +260,7 @@ export default function Progress() {
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 rounded-[14px] bg-cream/55 px-3.5 py-2.5 text-[11px]">
+          <div className="mt-4 grid grid-cols-2 gap-2 rounded-panel bg-cream/55 px-3.5 py-2.5 text-[11px]">
             <div><p className="font-display font-extrabold text-charcoal">{from.shortLabel}</p><p className="text-muted">{fmtDate(from.date, { day: 'numeric', month: 'short', year: 'numeric' })}{from.live ? ' · live' : ''}</p></div>
             <div className="text-right"><p className="font-display font-extrabold text-charcoal">{to.shortLabel}</p><p className="text-muted">{fmtDate(to.date, { day: 'numeric', month: 'short', year: 'numeric' })}{to.live ? ' · live' : ''}</p></div>
           </div>
@@ -314,7 +314,7 @@ export default function Progress() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="mt-3 overflow-hidden rounded-[13px] border border-stone/65">
+          <div className="mt-3 overflow-hidden rounded-control border border-stone/65">
             <table className="w-full text-left text-[11.5px]">
               <caption className="sr-only">Open and resolved gaps at each checkpoint.</caption>
               <thead>
@@ -360,7 +360,7 @@ export default function Progress() {
                 <li key={d.id}>
                   <div className="flex flex-wrap items-end justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-[10px] bg-linen font-display text-[10.5px] font-extrabold text-olive-800">{d.id}</span>
+                      <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-control bg-linen font-display text-[10.5px] font-extrabold text-olive-800">{d.id}</span>
                       <div className="min-w-0">
                         <p className="truncate text-[12.5px] font-semibold text-charcoal">{d.name}</p>
                         <p className="text-[10.5px] text-muted">{metrics.deptScores[d.id] ?? 0} / {metrics.programMaxMarks} illustrative program marks</p>
@@ -403,7 +403,7 @@ export default function Progress() {
             {checkpointCards.map((c) => {
               const current = c.state === 'current';
               return (
-                <article key={c.id} className={cn('flex flex-col rounded-[18px] border p-4 shadow-[var(--shadow-card)]', current ? 'border-gold/45 bg-gold-light/20' : 'border-stone/70 bg-ivory')}>
+                <article key={c.id} className={cn('flex flex-col rounded-panel border p-4 shadow-[var(--shadow-card)]', current ? 'border-gold/45 bg-gold-light/20' : 'border-stone/70 bg-ivory')}>
                   <div className="flex items-center justify-between gap-2">
                     <span className={cn('font-display text-[9.5px] font-bold uppercase tracking-[0.14em]', current ? 'text-gold-dark' : 'text-olive-700')}>{c.phase}</span>
                     <span className={cn('rounded-full px-2 py-0.5 text-[9.5px] font-bold', current ? 'bg-gold text-olive-950' : 'bg-sage/60 text-forest')}>{current ? 'In progress' : 'Complete'}</span>
@@ -431,15 +431,15 @@ export default function Progress() {
             </div>
             <CalendarDays size={18} className="mt-1 shrink-0 text-terracotta" aria-hidden="true" />
           </div>
-          <div className="mt-4 rounded-[13px] border border-gold-light bg-gold-light/25 px-3 py-2.5">
+          <div className="mt-4 rounded-control border border-gold-light bg-gold-light/25 px-3 py-2.5">
             <p className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#6d5324]"><span>Final review deadline</span><span className="tabular">{hasDeadline ? fmtDate(state.settings.deadline) : 'No deadline set'}</span></p>
             {hasDeadline && <p className="mt-0.5 text-[10.5px] text-[#6d5324]/80">{metrics.daysRemaining} days remaining · reports, SAR draft review and mock expert visit.</p>}
           </div>
           <ul className="mt-3 space-y-1">
             {upcomingGaps.map((g) => (
               <li key={g.id}>
-                <button type="button" onClick={() => navigate(`/gaps?gap=${g.id}`)} className="flex w-full items-start gap-3 rounded-[12px] px-2 py-2.5 text-left transition-colors hover:bg-cream/70">
-                  <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-[9px] bg-linen font-display leading-none text-olive-800">
+                <button type="button" onClick={() => navigate(`/gaps?gap=${g.id}`)} className="flex w-full items-start gap-3 rounded-control px-2 py-2.5 text-left transition-colors hover:bg-cream/70">
+                  <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-control bg-linen font-display leading-none text-olive-800">
                     <span className="text-[12px] font-extrabold">{fmtDate(g.dueDate, { day: 'numeric' })}</span>
                     <span className="mt-0.5 text-[8px] font-bold uppercase tracking-[0.08em]">{fmtDate(g.dueDate, { month: 'short' })}</span>
                   </span>
@@ -451,9 +451,9 @@ export default function Progress() {
                 </button>
               </li>
             ))}
-            {upcomingGaps.length === 0 && <li className="rounded-[12px] border border-dashed border-stone px-3 py-4 text-center text-[11.5px] text-muted">No open gap deadlines in your scope.</li>}
+            {upcomingGaps.length === 0 && <li className="rounded-control border border-dashed border-stone px-3 py-4 text-center text-[11.5px] text-muted">No open gap deadlines in your scope.</li>}
           </ul>
-          <button type="button" onClick={() => navigate('/gaps')} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-olive-50/80 px-3 py-2.5 font-display text-[12px] font-bold text-olive-800 transition-colors hover:bg-olive-100/70">
+          <button type="button" onClick={() => navigate('/gaps')} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-control bg-olive-50/80 px-3 py-2.5 font-display text-[12px] font-bold text-olive-800 transition-colors hover:bg-olive-100/70">
             Open all gaps <ArrowRight size={13} aria-hidden="true" />
           </button>
         </section>

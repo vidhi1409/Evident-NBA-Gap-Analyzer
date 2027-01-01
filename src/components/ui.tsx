@@ -259,7 +259,7 @@ export function Segmented<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn('inline-flex flex-wrap items-center gap-1 rounded-[14px] border border-stone/70 bg-linen/70 p-1', className)}
+      className={cn('inline-flex flex-wrap items-center gap-1 rounded-panel border border-stone/70 bg-linen/70 p-1', className)}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -271,7 +271,7 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-[10px] font-display font-bold transition-all duration-200',
+              'inline-flex items-center gap-1.5 rounded-control font-display font-bold transition-all duration-200',
               size === 'sm' ? 'px-2.5 py-1.5 text-[11.5px]' : 'px-3.5 py-2 text-[12.5px]',
               active ? 'bg-ivory text-olive-900 shadow-[0_3px_10px_-4px_rgba(48,56,44,0.28)]' : 'text-muted hover:text-charcoal',
             )}
@@ -380,7 +380,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[24px] border border-ivory/50 bg-ivory shadow-[var(--shadow-float)] animate-scale-in sm:rounded-[24px]',
+          'relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[24px] border border-ivory/50 bg-ivory shadow-[var(--shadow-float)] animate-scale-in sm:rounded-panel',
           width,
         )}
       >
@@ -545,13 +545,16 @@ export function ProgressBar({
   );
 }
 
-export function Tooltip({ text, children, className }: { text: string; children: ReactNode; className?: string }) {
+export function Tooltip({ text, children, className, align = 'center' }: { text: string; children: ReactNode; className?: string; align?: 'center' | 'end' }) {
   return (
     <span className={cn('group/tt relative inline-flex', className)}>
       {children}
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-[240px] -translate-x-1/2 rounded-lg bg-olive-950 px-2.5 py-1.5 text-center text-[11px] font-medium leading-snug text-ivory opacity-0 shadow-lg transition-all duration-150 group-hover/tt:opacity-100 group-focus-within/tt:opacity-100"
+        className={cn(
+          'pointer-events-none absolute bottom-full z-50 mb-2 w-max rounded-control bg-olive-950 px-2.5 py-1.5 text-center text-[11px] font-medium leading-snug text-ivory opacity-0 shadow-lg transition-opacity duration-150 group-hover/tt:opacity-100 group-focus-within/tt:opacity-100',
+          align === 'end' ? 'tooltip-end' : 'tooltip-center',
+        )}
       >
         {text}
       </span>
@@ -612,7 +615,7 @@ export function Callout({
     gold: { wrap: 'border-gold/30 bg-gold-light/25 text-[#6d5324]', Icon: Info },
   }[tone];
   return (
-    <div className={cn('flex items-start gap-3 rounded-[14px] border px-3.5 py-3', cfg.wrap, className)}>
+    <div className={cn('flex items-start gap-3 rounded-panel border px-3.5 py-3', cfg.wrap, className)}>
       <cfg.Icon size={16} className="mt-[2px] shrink-0" strokeWidth={2} aria-hidden="true" />
       <div className="min-w-0 flex-1 text-[12.5px] leading-relaxed">
         {title && <p className="font-display text-[12.5px] font-bold">{title}</p>}
@@ -656,7 +659,7 @@ export function FileTypeIcon({ type, size = 'md' }: { type: EvidenceFileType; si
     docx: { Icon: FileText, cls: 'bg-[#4f6b9a]/10 text-[#46618f]' },
     image: { Icon: FileImage, cls: 'bg-gold-light/60 text-gold-dark' },
   }[type] ?? { Icon: File, cls: 'bg-linen text-muted' };
-  const dims = { sm: 'h-8 w-8 rounded-[9px]', md: 'h-10 w-10 rounded-[11px]', lg: 'h-14 w-14 rounded-[15px]' }[size];
+  const dims = { sm: 'h-8 w-8 rounded-control', md: 'h-10 w-10 rounded-control', lg: 'h-14 w-14 rounded-panel' }[size];
   const iconSize = { sm: 15, md: 18, lg: 24 }[size];
   return (
     <span className={cn('relative inline-flex shrink-0 items-center justify-center', dims, config.cls)} title={fileTypeLabel(type)}>
@@ -742,11 +745,11 @@ export function PageHead({
   const { t } = useI18n();
   const translatedDescription = typeof description === 'string' ? t(description) : description;
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="page-header">
       <div className="min-w-0 max-w-3xl">
         <p className="eyebrow">{t(eyebrow)}</p>
         <h1 className="page-title mt-1">{t(title)}</h1>
-        {translatedDescription && <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{translatedDescription}</p>}
+        {translatedDescription && <p className="mt-1.5 max-w-[72ch] text-[13.5px] leading-relaxed text-muted">{translatedDescription}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

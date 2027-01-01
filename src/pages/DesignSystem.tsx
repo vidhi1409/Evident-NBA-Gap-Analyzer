@@ -42,19 +42,19 @@ import { PageHead } from '../components/ui';
 import { cn } from '../lib/utils';
 
 const PALETTE = [
-  { name: 'Olive', hex: '#556B2F', role: 'Primary actions, active navigation, focus', dark: true, border: false },
-  { name: 'Deep olive', hex: '#414F2B', role: 'Hero panels, brand surfaces', dark: true, border: false },
+  { name: 'Olive', hex: '#4A5D2B', role: 'Primary actions, active navigation, focus', dark: true, border: false },
+  { name: 'Deep olive', hex: '#263427', role: 'Sidebar and sign-in background', dark: true, border: false },
   { name: 'Soft olive', hex: '#788B50', role: 'Charts, secondary accents', dark: true, border: false },
-  { name: 'Cream', hex: '#F5F1E7', role: 'App canvas, warm page background', dark: false, border: true },
-  { name: 'Linen', hex: '#E9E3D3', role: 'Table headers, wells, inactive controls', dark: false, border: true },
-  { name: 'Ivory', hex: '#FDFBF5', role: 'Cards, dialogs, report paper', dark: false, border: true },
+  { name: 'Cream', hex: '#F4F5EF', role: 'App canvas, warm page background', dark: false, border: true },
+  { name: 'Linen', hex: '#E9EBE1', role: 'Table headers, wells, inactive controls', dark: false, border: true },
+  { name: 'Ivory', hex: '#FFFEF9', role: 'Cards, dialogs, report paper', dark: false, border: true },
   { name: 'Sage', hex: '#D6DFC6', role: 'Success, positive deltas, verified states', dark: false, border: true },
   { name: 'Gold', hex: '#BA9655', role: 'Attention, milestones, illustrative marks', dark: false, border: false },
   { name: 'Terracotta', hex: '#B76B51', role: 'High priority, warnings, warm emphasis', dark: true, border: false },
   { name: 'Forest', hex: '#356449', role: 'Verified, resolved, positive outcomes', dark: true, border: false },
-  { name: 'Charcoal', hex: '#30382C', role: 'Primary text, headings', dark: true, border: false },
-  { name: 'Muted', hex: '#6D7465', role: 'Secondary text, captions, metadata', dark: true, border: false },
-  { name: 'Stone', hex: '#DADCCD', role: 'Borders, dividers, disabled tracks', dark: false, border: true },
+  { name: 'Charcoal', hex: '#283027', role: 'Primary text, headings', dark: true, border: false },
+  { name: 'Muted', hex: '#586152', role: 'Secondary text, captions, metadata', dark: true, border: false },
+  { name: 'Stone', hex: '#D8DCD1', role: 'Borders, dividers, disabled tracks', dark: false, border: true },
   { name: 'Burgundy', hex: '#A34B4B', role: 'Critical gaps, destructive actions, errors', dark: true, border: false },
 ];
 
@@ -88,11 +88,9 @@ function Section({ number, title, description, children }: { number: string; tit
     <section className="card p-5 sm:p-6" aria-labelledby={`ds-${number}`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 max-w-2xl">
-          <p className="eyebrow">{number}</p>
           <h2 id={`ds-${number}`} className="section-title mt-0.5">{title}</h2>
           <p className="mt-1 text-[12px] leading-relaxed text-muted">{description}</p>
         </div>
-        <span className="sr-only">Design system section {number}</span>
       </div>
       <div className="mt-5">{children}</div>
     </section>
@@ -110,9 +108,7 @@ export default function DesignSystem() {
       />
 
       {/* Hero */}
-      <section className="olive-mesh paper-grain relative overflow-hidden rounded-[24px] px-5 py-7 text-ivory shadow-[var(--shadow-float)] sm:px-8 sm:py-9">
-        <span className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full border border-ivory/10" aria-hidden="true" />
-        <span className="pointer-events-none absolute -bottom-32 right-24 h-72 w-72 rounded-full border border-gold/20" aria-hidden="true" />
+      <section className="rounded-panel bg-sidebar px-5 py-7 text-ivory sm:px-8 sm:py-9">
         <div className="relative grid items-center gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
           <div>
             <BrandLockup theme="dark" size={40} />
@@ -122,30 +118,25 @@ export default function DesignSystem() {
             <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-ivory/70">
               Evident is designed for accreditation coordinators, department heads and administrators working through long, high-stakes preparation cycles. The interface should feel like a considered institutional document — warm, precise and calm — never like a generic admin template.
             </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {['Olive + warm neutrals', 'Manrope · Inter · DM Serif Display', 'Lucide icons only', '8px spacing rhythm', '16–24px radii'].map((tag) => (
-                <span key={tag} className="rounded-full border border-ivory/15 bg-ivory/[0.07] px-3 py-1.5 text-[10.5px] font-semibold text-ivory/80">{tag}</span>
-              ))}
-            </div>
           </div>
-          <div className="relative mx-auto w-full max-w-[320px] rounded-[22px] border border-ivory/12 bg-olive-950/25 p-4 backdrop-blur-[2px]">
+          <div className="mx-auto w-full max-w-[320px] rounded-panel border border-ivory/20 p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2"><BrandMark size={26} /><span className="font-display text-[12px] font-extrabold tracking-[-0.02em]">Evident</span></div>
               <span className="rounded-full bg-gold/25 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-gold-light">Palette study</span>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {[
-                ['bg-[#556B2F]', 'Olive'],
-                ['bg-[#414F2B]', 'Deep'],
+                ['bg-olive-700', 'Olive'],
+                ['bg-sidebar', 'Deep'],
                 ['bg-[#788B50]', 'Soft'],
-                ['bg-[#F5F1E7]', 'Cream'],
-                ['bg-[#E9E3D3]', 'Linen'],
-                ['bg-[#FDFBF5]', 'Ivory'],
+                ['bg-cream', 'Cream'],
+                ['bg-linen', 'Linen'],
+                ['bg-ivory', 'Ivory'],
                 ['bg-[#D6DFC6]', 'Sage'],
                 ['bg-[#BA9655]', 'Gold'],
                 ['bg-[#A34B4B]', 'Burgundy'],
               ].map(([cls, label]) => (
-                <div key={label} className="overflow-hidden rounded-[10px] border border-ivory/10">
+                <div key={label} className="overflow-hidden rounded-control border border-ivory/10">
                   <div className={cn('h-10', cls)} />
                   <p className="bg-olive-950/30 px-2 py-1.5 text-[9px] font-semibold text-ivory/70">{label}</p>
                 </div>
@@ -159,7 +150,7 @@ export default function DesignSystem() {
       <Section number="01" title="Colour palette" description="Olive anchors identity and primary action; cream, linen and ivory carry the paper-like surfaces; semantic accents stay muted and purposeful.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
           {PALETTE.map((c) => (
-            <div key={c.hex} className="overflow-hidden rounded-[15px] border border-stone/70 bg-ivory shadow-[0_8px_22px_-20px_rgba(48,56,44,0.45)]">
+            <div key={c.hex} className="overflow-hidden rounded-panel border border-stone/70 bg-ivory shadow-[0_8px_22px_-20px_rgba(48,56,44,0.45)]">
               <div className={cn('flex h-[84px] items-end justify-between gap-2 p-3', c.border && 'border-b border-stone/60')} style={{ backgroundColor: c.hex }}>
                 <span className={cn('font-display text-[11px] font-extrabold tracking-[-0.01em]', c.dark ? 'text-ivory' : 'text-charcoal/80')}>{c.name}</span>
                 <span className={cn('rounded-full px-2 py-0.5 text-[9.5px] font-bold tabular', c.dark ? 'bg-black/15 text-ivory/85' : 'bg-white/45 text-charcoal/75')}>{c.hex}</span>
@@ -174,7 +165,7 @@ export default function DesignSystem() {
             ['Cream / Linen / Ivory', 'Canvas, section wells, cards, report paper'],
             ['Gold / Sage / Burgundy', 'Attention, verified success, critical risk'],
           ].map(([t, d]) => (
-            <div key={t} className="rounded-[12px] border border-stone/65 bg-cream/40 px-3.5 py-2.5">
+            <div key={t} className="rounded-control border border-stone/65 bg-cream/40 px-3.5 py-2.5">
               <p className="font-display text-[11.5px] font-bold text-charcoal">{t}</p>
               <p className="mt-0.5 text-[10.5px] text-muted">{d}</p>
             </div>
@@ -184,7 +175,7 @@ export default function DesignSystem() {
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Section number="02" title="Typography" description="Manrope for display and headings with tight tracking; Inter for body and dense data; DM Serif Display reserved for one editorial statement at a time.">
-          <div className="rounded-[16px] border border-stone/65 bg-cream/40 px-5 py-5">
+          <div className="rounded-panel border border-stone/65 bg-cream/40 px-5 py-5">
             <p className="eyebrow">DM Serif Display · editorial accent</p>
             <p className="mt-2 font-serif-display text-[28px] leading-[1.12] text-olive-900 sm:text-[34px]">“Readiness is a record of evidence, not a promise.”</p>
             <p className="mt-2 text-[10.5px] text-muted">Use sparingly: one hero statement, report covers or a key insight. Never for interface controls or dense data.</p>
@@ -197,7 +188,7 @@ export default function DesignSystem() {
               { label: 'Caption / Inter 400 · 11.5px', cls: 'text-[11.5px] text-muted', sample: 'Snapshots are preserved at each checkpoint and never overwritten by new uploads.' },
               { label: 'Eyebrow / Manrope 700 · 10.5px · 0.16em · uppercase', cls: 'font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-muted', sample: 'Accreditation intelligence' },
             ].map((t) => (
-              <div key={t.label} className="rounded-[12px] border border-stone/60 px-3.5 py-3">
+              <div key={t.label} className="rounded-control border border-stone/60 px-3.5 py-3">
                 <p className="text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">{t.label}</p>
                 <p className={cn('mt-1.5', t.cls)}>{t.sample}</p>
               </div>
@@ -301,14 +292,14 @@ export default function DesignSystem() {
                 { value: '640', label: 'Illustrative marks', sub: 'out of 1000 · estimate', cls: 'bg-gold-light/40 border-gold/25 text-[#5f4720]' },
                 { value: '18', label: 'Open gaps', sub: '5 critical or high', cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' },
               ].map((s) => (
-                <div key={s.label} className={cn('rounded-[15px] border px-3.5 py-3.5', s.cls)}>
+                <div key={s.label} className={cn('rounded-panel border px-3.5 py-3.5', s.cls)}>
                   <p className="font-display text-[24px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
                   <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] opacity-70">{s.label}</p>
                   <p className="mt-0.5 text-[10px] opacity-60">{s.sub}</p>
                 </div>
               ))}
             </div>
-            <div className="rounded-[15px] border border-stone/65 bg-cream/35 p-4">
+            <div className="rounded-panel border border-stone/65 bg-cream/35 p-4">
               <p className="eyebrow">Progress tones</p>
               <div className="mt-3 space-y-3">
                 {[
@@ -328,7 +319,7 @@ export default function DesignSystem() {
               <p className="eyebrow mb-2">Heat-map steps (verified coverage)</p>
               <div className="grid grid-cols-7 gap-1.5">
                 {HEATMAP.map((v, i) => (
-                  <div key={i} className={cn('rounded-[10px] px-1 py-3 text-center font-display text-[12px] font-extrabold tabular', v >= 80 ? 'bg-[#4F6334] text-ivory' : v >= 70 ? 'bg-[#71874A] text-ivory' : v >= 62 ? 'bg-[#C7B27A] text-olive-950' : 'bg-[#E5D2A9] text-olive-950')} title={`C${i + 1} · ${v}%`}>
+                  <div key={i} className={cn('block rounded-control px-1 py-3 text-center font-display text-[12px] font-extrabold tabular', v >= 80 ? 'bg-[#4F6334] text-ivory' : v >= 70 ? 'bg-[#71874A] text-ivory' : v >= 62 ? 'bg-[#C7B27A] text-olive-950' : 'bg-[#E5D2A9] text-olive-950')} title={`C${i + 1} · ${v}%`}>
                     <span className="block text-[9px] font-semibold opacity-70">C{i + 1}</span>
                     {v}%
                   </div>
@@ -339,7 +330,7 @@ export default function DesignSystem() {
           </div>
 
           <div className="space-y-4">
-            <div className="overflow-hidden rounded-[15px] border border-stone/70">
+            <div className="overflow-hidden rounded-panel border border-stone/70">
               <table className="data-table">
                 <thead>
                   <tr><th scope="col">Evidence record</th><th scope="col">Criterion</th><th scope="col" className="text-right">Coverage</th></tr>
@@ -355,14 +346,14 @@ export default function DesignSystem() {
                 </tbody>
               </table>
             </div>
-            <div className="flex flex-wrap items-center gap-4 rounded-[15px] border border-stone/65 bg-cream/35 px-4 py-4">
+            <div className="flex flex-wrap items-center gap-4 rounded-panel border border-stone/65 bg-cream/35 px-4 py-4">
               <div className="flex items-center gap-2"><FileTypeIcon type="pdf" size="sm" /><span className="text-[11px] text-muted">PDF</span></div>
               <div className="flex items-center gap-2"><FileTypeIcon type="xlsx" size="sm" /><span className="text-[11px] text-muted">Spreadsheet</span></div>
               <div className="flex items-center gap-2"><FileTypeIcon type="docx" size="sm" /><span className="text-[11px] text-muted">Document</span></div>
               <div className="flex items-center gap-2"><FileTypeIcon type="image" size="sm" /><span className="text-[11px] text-muted">Image</span></div>
               <div className="flex items-center gap-2"><FileTypeIcon type="csv" size="sm" /><span className="text-[11px] text-muted">CSV</span></div>
             </div>
-            <div className="flex flex-wrap items-center gap-3 rounded-[15px] border border-stone/65 bg-cream/35 px-4 py-4">
+            <div className="flex flex-wrap items-center gap-3 rounded-panel border border-stone/65 bg-cream/35 px-4 py-4">
               <Avatar initials="AR" accent="#556B2F" size={36} title="Ananya Rao" />
               <Avatar initials="RM" accent="#94733C" size={36} title="Rohan Mehta" />
               <Avatar initials="MI" accent="#356449" size={36} title="Meera Iyer" />
@@ -377,7 +368,7 @@ export default function DesignSystem() {
         <Section number="07" title="Iconography" description="Lucide icons at 1.9–2.2 stroke, paired with labels. No emojis anywhere in the product; icons clarify, they do not replace meaning.">
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-5 2xl:grid-cols-10">
             {ICONS.map(({ icon: Icon, label }) => (
-              <div key={label} className="flex flex-col items-center gap-1.5 rounded-[12px] border border-stone/60 bg-cream/30 px-1.5 py-3 text-center">
+              <div key={label} className="flex flex-col items-center gap-1.5 rounded-control border border-stone/60 bg-cream/30 px-1.5 py-3 text-center">
                 <Icon size={18} strokeWidth={1.9} className="text-olive-700" aria-hidden="true" />
                 <span className="max-w-full truncate text-[9px] font-medium text-muted">{label}</span>
               </div>
@@ -395,7 +386,7 @@ export default function DesignSystem() {
               { title: 'One primary action per surface', body: 'Olive primary buttons mark the next useful step. Rarely more than one primary button appears beside a heading.' },
               { title: 'Warm, literary restraint', body: 'DM Serif Display appears only in hero or report moments; body copy stays Inter at 13px with generous line height.' },
             ].map((rule) => (
-              <li key={rule.title} className="flex items-start gap-3 rounded-[13px] border border-stone/60 bg-cream/30 px-3.5 py-3">
+              <li key={rule.title} className="flex items-start gap-3 rounded-control border border-stone/60 bg-cream/30 px-3.5 py-3">
                 <span className="mt-[1px] flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-olive-50 text-olive-700"><CheckCircle2 size={13} aria-hidden="true" /></span>
                 <span>
                   <span className="block font-display text-[12.5px] font-bold leading-snug text-charcoal">{rule.title}</span>
@@ -404,14 +395,14 @@ export default function DesignSystem() {
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex items-start gap-2 rounded-[13px] border border-olive-100 bg-olive-50/60 px-3.5 py-3 text-[11px] leading-relaxed text-olive-900">
+          <div className="mt-4 flex items-start gap-2 rounded-control border border-olive-100 bg-olive-50/60 px-3.5 py-3 text-[11px] leading-relaxed text-olive-900">
             <Info size={13} className="mt-[2px] shrink-0" aria-hidden="true" />
             <span>Design tokens live in <code className="rounded bg-ivory/80 px-1 py-0.5 text-[10px]">src/index.css</code> under the Tailwind v4 <code className="rounded bg-ivory/80 px-1 py-0.5 text-[10px]">@theme</code> block. Reusable primitives live in <code className="rounded bg-ivory/80 px-1 py-0.5 text-[10px]">src/components/ui.tsx</code>.</span>
           </div>
         </Section>
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[16px] border border-stone/65 bg-ivory/70 px-5 py-4 text-[11px] text-muted">
+      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-panel border border-stone/65 bg-ivory/70 px-5 py-4 text-[11px] text-muted">
         <span className="flex items-center gap-2"><BrandMark size={22} /> Evident design system · Accreditation Readiness Platform</span>
         <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-olive-600" aria-hidden="true" /> Internal readiness workspace · eligibility not confirmed</span>
       </footer>

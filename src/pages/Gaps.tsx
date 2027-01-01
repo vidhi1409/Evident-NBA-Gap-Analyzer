@@ -122,7 +122,7 @@ export default function Gaps() {
           { label: 'Resolved this cycle', value: resolvedScoped.length, sub: 'Kept in history', icon: CheckCircle2, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
           { label: 'Illustrative marks in reach', value: `+${potential}`, sub: 'Across open gaps · estimate only', icon: Sparkles, cls: 'olive-mesh-soft border-olive-700 text-ivory' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
               <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
@@ -209,7 +209,7 @@ export default function Gaps() {
                     <tr key={g.id} className="cursor-pointer" onClick={() => openGap(g.id)}>
                       <td className="max-w-[340px]">
                         <button type="button" onClick={(e) => { e.stopPropagation(); openGap(g.id); }} className="flex items-start gap-2.5 text-left">
-                          <span className="mt-0.5 flex h-7 w-[52px] shrink-0 items-center justify-center rounded-[9px] bg-linen font-display text-[10.5px] font-extrabold text-olive-800">{g.id}</span>
+                          <span className="mt-0.5 flex h-7 w-[52px] shrink-0 items-center justify-center rounded-control bg-linen font-display text-[10.5px] font-extrabold text-olive-800">{g.id}</span>
                           <span className="min-w-0">
                             <span className="block text-[13px] font-semibold leading-snug text-charcoal hover:text-olive-700 hover:underline">{g.title}</span>
                             <span className="mt-0.5 block text-[11px] text-muted">{categoryLabel(g.category)}</span>
@@ -274,7 +274,7 @@ export default function Gaps() {
             <div className="flex items-center gap-1">
               <button type="button" className="icon-btn h-8 w-8 border border-stone/70 bg-ivory disabled:opacity-35" aria-label="Previous page" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}><ChevronLeft size={15} /></button>
               {Array.from({ length: totalPages }).map((_, i) => (
-                <button key={i} type="button" onClick={() => setPage(i + 1)} aria-current={safePage === i + 1 ? 'page' : undefined} className={cn('h-8 min-w-8 rounded-[10px] px-2 font-display text-[12px] font-bold tabular', safePage === i + 1 ? 'bg-olive-600 text-ivory' : 'border border-stone/70 bg-ivory text-muted hover:bg-olive-50')}>{i + 1}</button>
+                <button key={i} type="button" onClick={() => setPage(i + 1)} aria-current={safePage === i + 1 ? 'page' : undefined} className={cn('flex h-8 min-w-8 items-center justify-center rounded-control px-2 font-display text-[12px] font-bold tabular', safePage === i + 1 ? 'bg-olive-600 text-ivory' : 'border border-stone/70 bg-ivory text-muted hover:bg-olive-50')}>{i + 1}</button>
               ))}
               <button type="button" className="icon-btn h-8 w-8 border border-stone/70 bg-ivory disabled:opacity-35" aria-label="Next page" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}><ChevronRight size={15} /></button>
             </div>

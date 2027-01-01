@@ -84,28 +84,23 @@ export default function Criteria() {
 
       {/* Framework panel + health snapshot */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.78fr)]">
-        <section className="olive-mesh paper-grain relative overflow-hidden rounded-[24px] p-5 text-ivory shadow-[0_28px_60px_-34px_rgba(35,43,23,0.85)] sm:p-7" aria-labelledby="fw-title">
-          <svg className="pointer-events-none absolute -right-20 -top-28 h-[380px] w-[380px] text-ivory/[0.07]" viewBox="0 0 380 380" fill="none" aria-hidden="true">
-            <circle cx="190" cy="190" r="180" stroke="currentColor" />
-            <circle cx="190" cy="190" r="140" stroke="currentColor" />
-            <circle cx="190" cy="190" r="100" stroke="currentColor" strokeDasharray="3 7" />
-          </svg>
-          <div className="relative z-10">
+        <section className="card border-t-2 border-t-olive-600 p-5 sm:p-6" aria-labelledby="fw-title">
+          <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-gold-light/85"><BookOpen size={13} aria-hidden="true" /> Reference framework</span>
-              <span className="rounded-full border border-gold/35 bg-gold/15 px-2.5 py-1 text-[10.5px] font-bold text-gold-light">Provisional · not confirmed official</span>
+              <span className="inline-flex items-center gap-2 text-[12px] font-semibold text-olive-800"><BookOpen size={15} aria-hidden="true" /> Reference framework</span>
+              <Badge tone="gold">Provisional · not confirmed official</Badge>
             </div>
-            <h2 id="fw-title" className="mt-3 font-display text-[25px] font-extrabold leading-tight tracking-[-0.03em] text-ivory sm:text-[29px]">{framework?.label}</h2>
-            <p className="mt-2 max-w-2xl text-[12.5px] leading-relaxed text-ivory/65">
+            <h2 id="fw-title" className="mt-3 font-display text-[24px] font-extrabold leading-tight tracking-[-0.03em] text-charcoal">{framework?.label}</h2>
+            <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted">
               {framework?.notes ?? 'Working reference configuration for demonstration.'} Do not treat this structure as the currently applicable official NBA framework.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Badge tone="neutral" className="border border-ivory/15 bg-white/[0.07] text-ivory/80">{framework?.sarVersion}</Badge>
-              <Badge tone="neutral" className="border border-ivory/15 bg-white/[0.07] text-ivory/80">Effective cycle {framework?.effectiveCycle}</Badge>
-              <Badge tone="neutral" className="border border-ivory/15 bg-white/[0.07] text-ivory/80">Status: {framework?.status}</Badge>
-              <Badge tone="neutral" className="border border-ivory/15 bg-white/[0.07] text-ivory/80">Created {framework?.createdAt}</Badge>
+              <Badge tone="neutral">{framework?.sarVersion}</Badge>
+              <Badge tone="neutral">Effective cycle {framework?.effectiveCycle}</Badge>
+              <Badge tone="neutral">Status: {framework?.status}</Badge>
+              <Badge tone="neutral">Created {framework?.createdAt}</Badge>
             </div>
-            <div className="mt-6 grid grid-cols-2 gap-5 border-t border-ivory/12 pt-5 sm:grid-cols-4">
+            <div className="mt-5 grid grid-cols-2 gap-4 border-t border-stone pt-4 sm:grid-cols-4">
               {[
                 ['Criteria', '9'],
                 ['Reference marks', totalMax.toLocaleString('en-IN')],
@@ -113,12 +108,12 @@ export default function Criteria() {
                 ['Verified coverage', `${metrics.readiness}%`],
               ].map(([l, v]) => (
                 <div key={l}>
-                  <p className="font-display text-[25px] font-extrabold leading-none tracking-[-0.035em] text-ivory tabular">{v}</p>
-                  <p className="mt-1.5 text-[11px] text-ivory/50">{l}</p>
+                  <p className="font-display text-[25px] font-extrabold leading-none tracking-[-0.035em] text-charcoal tabular">{v}</p>
+                  <p className="mt-1.5 text-[12px] text-muted">{l}</p>
                 </div>
               ))}
             </div>
-            <div className="mt-5 flex items-start gap-2 rounded-[13px] border border-ivory/12 bg-white/[0.055] px-3.5 py-3">
+            <div className="mt-5 flex items-start gap-2 rounded-control border border-ivory/12 bg-white/[0.055] px-3.5 py-3">
               <Info size={14} className="mt-[2px] shrink-0 text-gold-light" aria-hidden="true" />
               <p className="text-[11.5px] leading-relaxed text-ivory/65">
                 C1–C7 are program-level criteria and C8–C9 are institution-level criteria in this reference structure. Checklist wording is an explicitly labelled demonstration checklist; replace it with approved official items after confirming the applicable SAR version.
@@ -152,7 +147,7 @@ export default function Criteria() {
               </li>
             ))}
           </ul>
-          <div className="mt-4 rounded-[13px] bg-cream/65 px-3.5 py-3">
+          <div className="mt-4 rounded-control bg-cream/65 px-3.5 py-3">
             <p className="flex items-start gap-2 text-[11.5px] leading-relaxed text-muted">
               <Flag size={14} className="mt-[2px] shrink-0 text-terracotta" aria-hidden="true" />
               <span>{openGaps.length} open gaps remain across the framework, with <strong className="font-semibold text-charcoal">+{openGaps.reduce((a, g) => a + g.marksPotential, 0)} illustrative marks</strong> potentially recoverable in the simulator.</span>
@@ -177,7 +172,7 @@ export default function Criteria() {
           return (
             <article key={c.id} id={`crit-${c.id}`} className={cn('card scroll-mt-24 overflow-hidden transition-shadow', isOpen && 'shadow-[var(--shadow-float)]')}>
               <button type="button" onClick={() => toggle(c.id)} aria-expanded={isOpen} aria-controls={`crit-body-${c.id}`} className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-cream/40 sm:gap-4 sm:p-5">
-                <span className={cn('flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] font-display text-[13px] font-extrabold', isOpen ? 'bg-olive-600 text-ivory' : 'bg-linen text-olive-800')}>{c.id}</span>
+                <span className={cn('flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-panel font-display text-[13px] font-extrabold', isOpen ? 'bg-olive-600 text-ivory' : 'bg-linen text-olive-800')}>{c.id}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-display text-[15px] font-extrabold leading-snug tracking-[-0.02em] text-charcoal sm:text-[16px]">{c.name}</span>
@@ -216,7 +211,7 @@ export default function Criteria() {
                         {c.checklist.map((item, i) => {
                           const covered = i < coveredItems;
                           return (
-                            <li key={item.id} className={cn('flex items-start gap-3 rounded-[14px] border px-3.5 py-3', covered ? 'border-olive-100 bg-olive-50/55' : 'border-stone/65 bg-ivory')}>
+                            <li key={item.id} className={cn('flex items-start gap-3 rounded-panel border px-3.5 py-3', covered ? 'border-olive-100 bg-olive-50/55' : 'border-stone/65 bg-ivory')}>
                               <span className={cn('mt-[1px] flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px]', covered ? 'bg-forest text-ivory' : 'border border-stone bg-linen text-muted')}>
                                 {covered ? <CheckCircle2 size={14} aria-hidden="true" /> : <span className="font-display text-[10px] font-extrabold">{i + 1}</span>}
                               </span>
@@ -250,12 +245,12 @@ export default function Criteria() {
                           <span className="text-[10.5px] text-muted">{docs.length} total · {verified.length} verified</span>
                         </div>
                         {verified.length === 0 ? (
-                          <div className="mt-2 rounded-[13px] border border-dashed border-stone bg-ivory/60 px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">No verified document is linked to this criterion yet. Evidence coverage is therefore limited.</div>
+                          <div className="mt-2 rounded-control border border-dashed border-stone bg-ivory/60 px-3.5 py-3 text-[11.5px] leading-relaxed text-muted">No verified document is linked to this criterion yet. Evidence coverage is therefore limited.</div>
                         ) : (
                           <ul className="mt-2.5 space-y-1.5">
                             {verified.slice(0, 3).map((d) => (
                               <li key={d.id}>
-                                <button type="button" onClick={() => navigate(`/evidence?doc=${d.id}`)} className="flex w-full items-start gap-2.5 rounded-[12px] border border-stone/65 bg-ivory px-3 py-2.5 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
+                                <button type="button" onClick={() => navigate(`/evidence?doc=${d.id}`)} className="flex w-full items-start gap-2.5 rounded-control border border-stone/65 bg-ivory px-3 py-2.5 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
                                   <FileTypeIcon type={d.fileType} size="sm" />
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate text-[12px] font-semibold text-charcoal">{d.title}</span>
@@ -278,12 +273,12 @@ export default function Criteria() {
                           {potential > 0 && <span className="text-[10.5px] font-semibold text-olive-700">+{potential} marks in reach (illustrative)</span>}
                         </div>
                         {gaps.length === 0 ? (
-                          <div className="mt-2 rounded-[13px] border border-sage bg-sage/25 px-3.5 py-3 text-[11.5px] leading-relaxed text-forest">No open gap is recorded for this criterion. Keep the evidence current for the next checkpoint.</div>
+                          <div className="mt-2 rounded-control border border-sage bg-sage/25 px-3.5 py-3 text-[11.5px] leading-relaxed text-forest">No open gap is recorded for this criterion. Keep the evidence current for the next checkpoint.</div>
                         ) : (
                           <ul className="mt-2.5 space-y-1.5">
                             {gaps.slice(0, 3).map((g) => (
                               <li key={g.id}>
-                                <button type="button" onClick={() => navigate(`/gaps?gap=${g.id}`)} className="flex w-full items-start justify-between gap-2 rounded-[12px] border border-stone/65 bg-ivory px-3 py-2.5 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
+                                <button type="button" onClick={() => navigate(`/gaps?gap=${g.id}`)} className="flex w-full items-start justify-between gap-2 rounded-control border border-stone/65 bg-ivory px-3 py-2.5 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
                                   <span className="min-w-0">
                                     <span className="flex flex-wrap items-center gap-1.5">
                                       <span className="chip chip-neutral font-display">{g.id}</span>
@@ -301,7 +296,7 @@ export default function Criteria() {
                         {gaps.length > 3 && <p className="mt-2 text-[10.5px] text-muted">+ {gaps.length - 3} more open gap{gaps.length - 3 === 1 ? '' : 's'} for this criterion in Gap analysis.</p>}
                       </div>
 
-                      <div className="rounded-[13px] border border-stone/60 bg-ivory px-3.5 py-3">
+                      <div className="rounded-control border border-stone/60 bg-ivory px-3.5 py-3">
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <span className="text-muted">Reference marks</span>
                           <span className="font-display font-extrabold text-charcoal tabular">{max}</span>

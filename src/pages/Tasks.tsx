@@ -229,7 +229,7 @@ export default function Tasks() {
         <button type="button" className="link ml-auto inline-flex items-center gap-1 text-[11.5px]" onClick={() => void loadList()}><RotateCcw size={12} className={loading ? 'animate-spin' : ''} /> Refresh</button>
       </div>
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       <section className="space-y-2.5">
           {loading && !data ? (
@@ -284,7 +284,7 @@ export default function Tasks() {
         width="max-w-2xl"
       >
           {detailBusy && !detail ? (
-            <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-9 animate-pulse rounded-[10px] bg-stone/40" />)}</div>
+            <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-9 animate-pulse rounded-control bg-stone/40" />)}</div>
           ) : detail ? (
             <div className="space-y-4">
               <div>
@@ -299,14 +299,14 @@ export default function Tasks() {
               </div>
 
               <dl className="grid grid-cols-2 gap-2 text-[11px]">
-                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Assignee</dt><dd className="mt-0.5 font-semibold text-charcoal">{detail.assigneeName || 'Unassigned'}</dd></div>
-                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Deadline</dt><dd className="mt-0.5 font-semibold text-charcoal">{detail.dueDate || 'Not set'}</dd></div>
-                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Progress</dt><dd className="mt-0.5 font-semibold text-charcoal">{detail.progress}%</dd></div>
-                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Linked gap</dt><dd className="mt-0.5 truncate font-semibold text-charcoal">{detail.gap ? `${detail.gap.id} · ${detail.gap.status}` : 'None'}</dd></div>
+                <div className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Assignee</dt><dd className="mt-0.5 font-semibold text-charcoal">{detail.assigneeName || 'Unassigned'}</dd></div>
+                <div className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Deadline</dt><dd className="mt-0.5 font-semibold text-charcoal">{detail.dueDate || 'Not set'}</dd></div>
+                <div className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Progress</dt><dd className="mt-0.5 font-semibold text-charcoal">{detail.progress}%</dd></div>
+                <div className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Linked gap</dt><dd className="mt-0.5 truncate font-semibold text-charcoal">{detail.gap ? `${detail.gap.id} · ${detail.gap.status}` : 'None'}</dd></div>
               </dl>
 
               {isCoord && detail.status !== 'completed' && (
-                <details className="rounded-[11px] border border-stone/60 bg-cream/40 p-3 text-[11.5px]">
+                <details className="rounded-control border border-stone/60 bg-cream/40 p-3 text-[11.5px]">
                   <summary className="cursor-pointer font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Assignment &amp; deadline</summary>
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     <label className="block"><span className="field-label">Assignee</span>
@@ -337,8 +337,8 @@ export default function Tasks() {
               )}
 
               {detail.description && <p className="text-[12px] leading-relaxed text-charcoal">{detail.description}</p>}
-              {detail.instructions && <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted"><strong className="text-charcoal">Instructions:</strong> {detail.instructions}</div>}
-              {detail.reviewNote && <div className="rounded-[11px] border border-gold/40 bg-gold-light/40 px-3 py-2 text-[11.5px] leading-relaxed text-[#6d5324]"><strong>Review note:</strong> {detail.reviewNote}</div>}
+              {detail.instructions && <div className="rounded-control border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted"><strong className="text-charcoal">Instructions:</strong> {detail.instructions}</div>}
+              {detail.reviewNote && <div className="rounded-control border border-gold/40 bg-gold-light/40 px-3 py-2 text-[11.5px] leading-relaxed text-[#6d5324]"><strong>Review note:</strong> {detail.reviewNote}</div>}
 
               {canEdit && detail.status !== 'completed' && (
                 <div className="flex flex-wrap gap-2">
@@ -352,7 +352,7 @@ export default function Tasks() {
               )}
 
               {isCoord && detail.status === 'submitted' && (
-                <div className="rounded-[12px] border border-olive-300/70 bg-olive-50/50 p-3">
+                <div className="rounded-control border border-olive-300/70 bg-olive-50/50 p-3">
                   <h3 className="font-display text-[12px] font-bold text-charcoal">Coordinator review</h3>
                   <textarea className="input mt-2 min-h-[60px] text-[12px]" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Review note (required when returning for changes)" />
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -367,7 +367,7 @@ export default function Tasks() {
                 {detail.evidence.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No evidence attached yet. At least one evidence item is required before submitting.</p> : (
                   <ul className="mt-1.5 space-y-1.5">
                     {detail.evidence.map((ev) => (
-                      <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] border border-stone/60 bg-cream/30 px-3 py-2 text-[11.5px]">
+                      <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-stone/60 bg-cream/30 px-3 py-2 text-[11.5px]">
                         <span className="min-w-0"><span className="font-semibold text-charcoal">{ev.fileName}</span><span className="block text-[10.5px] text-muted">{ev.addedBy} · {fmtDateTime(ev.createdAt)} · doc {ev.documentId}</span></span>
                         {ev.note && <span className="text-[10.5px] text-muted">{ev.note}</span>}
                       </li>
@@ -375,7 +375,7 @@ export default function Tasks() {
                   </ul>
                 )}
                 {canEdit && detail.status !== 'completed' && (
-                  <div className="mt-2.5 space-y-2 rounded-[11px] border border-stone/60 bg-cream/30 p-3">
+                  <div className="mt-2.5 space-y-2 rounded-control border border-stone/60 bg-cream/30 p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <input type="file" accept=".pdf,.docx,.xlsx,.csv,.png,.jpg,.jpeg" aria-label="Upload evidence file for task" onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)} className="text-[11px]" />
                       <input className="input h-8 max-w-[180px] text-[11.5px]" placeholder="Optional note" value={evidenceNote} onChange={(e) => setEvidenceNote(e.target.value)} />
@@ -408,7 +408,7 @@ export default function Tasks() {
                 <h3 className="flex items-center gap-1.5 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted"><MessageSquare size={12} /> Comments ({detail.comments.length})</h3>
                 <ul className="mt-1.5 space-y-1.5">
                   {detail.comments.map((c) => (
-                    <li key={c.id} className="rounded-[11px] border border-stone/60 bg-cream/30 px-3 py-2 text-[11.5px]">
+                    <li key={c.id} className="rounded-control border border-stone/60 bg-cream/30 px-3 py-2 text-[11.5px]">
                       <span className="font-semibold text-charcoal">{c.authorName}</span> <span className="text-[10.5px] text-muted">· {fmtDateTime(c.createdAt)}</span>
                       <p className="mt-0.5 leading-snug text-charcoal">{c.body}</p>
                     </li>
@@ -471,7 +471,7 @@ export default function Tasks() {
           </div>
           <label className="block"><span className="field-label">Description</span><textarea className="input min-h-[60px]" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           <label className="block"><span className="field-label">Instructions</span><textarea className="input min-h-[60px]" value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="What exactly should be done and attached?" /></label>
-          {createError && <p role="alert" className="rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{createError}</p>}
+          {createError && <p role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{createError}</p>}
           <div className="flex justify-end gap-2">
             <Btn variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Btn>
             <Btn variant="primary" icon={Plus} onClick={() => void createTask()} disabled={createBusy}>{createBusy ? 'Creating…' : 'Create task'}</Btn>

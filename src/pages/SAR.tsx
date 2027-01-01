@@ -234,12 +234,12 @@ export default function SAR() {
                       onClick={() => pick(c.id)}
                       aria-current={active ? 'true' : undefined}
                       className={cn(
-                        'w-full rounded-[13px] border px-3 py-2.5 text-left transition-all duration-200',
+                        'w-full rounded-control border px-3 py-2.5 text-left transition-all duration-200',
                         active ? 'border-olive-400 bg-olive-50 shadow-[0_8px_20px_-18px_rgba(65,79,43,0.9)] ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
                       )}
                     >
                       <div className="flex items-center gap-2">
-                        <span className={cn('flex h-7 w-8 shrink-0 items-center justify-center rounded-[9px] font-display text-[11px] font-extrabold', active ? 'bg-olive-600 text-ivory' : 'bg-linen text-olive-800')}>{c.id}</span>
+                        <span className={cn('flex h-7 w-8 shrink-0 items-center justify-center rounded-control font-display text-[11px] font-extrabold', active ? 'bg-olive-600 text-ivory' : 'bg-linen text-olive-800')}>{c.id}</span>
                         <div className="min-w-0 flex-1">
                           <p className={cn('truncate font-display text-[12px] font-bold leading-tight', active ? 'text-olive-900' : 'text-charcoal')}>{c.shortName}</p>
                           <p className="mt-0.5 text-[10px] text-muted">{metrics.criterionCoverage[c.id]}% coverage · {c.maxMarks} marks</p>
@@ -273,7 +273,7 @@ export default function SAR() {
                 <h2 id="sar-editor-title" className="mt-1.5 font-display text-[20px] font-extrabold leading-snug tracking-[-0.025em] text-charcoal">{criterion.name}</h2>
                 <p className="mt-1 text-[11.5px] text-muted">{criterion.reference}</p>
               </div>
-              <div className="w-full max-w-[190px] shrink-0 rounded-[13px] border border-stone/65 bg-ivory px-3.5 py-2.5">
+              <div className="w-full max-w-[190px] shrink-0 rounded-control border border-stone/65 bg-ivory px-3.5 py-2.5">
                 <div className="flex items-center justify-between gap-2 text-[11px]"><span className="text-muted">Verified coverage</span><span className="font-display text-[14px] font-extrabold text-charcoal tabular">{metrics.criterionCoverage[criterion.id]}%</span></div>
                 <ProgressBar value={metrics.criterionCoverage[criterion.id]} className="mt-2" height="h-1.5" label={`${criterion.id} verified coverage ${metrics.criterionCoverage[criterion.id]} percent`} />
                 <p className="mt-1.5 text-[10px] text-muted">Illustrative estimate {metrics.criterionScores[criterion.id]} / {criterion.maxMarks}</p>
@@ -336,12 +336,12 @@ export default function SAR() {
                 <FileText size={18} className="mt-1 shrink-0 text-olive-600" aria-hidden="true" />
               </div>
               {evidenceDocs.length === 0 ? (
-                <p className="mt-4 rounded-[12px] border border-dashed border-stone bg-cream/40 px-3.5 py-4 text-[11.5px] text-muted">No current evidence records are mapped to {criterion.id}. The generated draft states this openly and uses a placeholder.</p>
+                <p className="mt-4 rounded-control border border-dashed border-stone bg-cream/40 px-3.5 py-4 text-[11.5px] text-muted">No current evidence records are mapped to {criterion.id}. The generated draft states this openly and uses a placeholder.</p>
               ) : (
                 <ul className="mt-3 space-y-1.5">
                   {evidenceDocs.slice(0, 6).map((d) => (
                     <li key={d.id}>
-                      <button type="button" onClick={() => navigate(`/evidence?doc=${d.id}`)} className="flex w-full items-start justify-between gap-3 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-cream/65">
+                      <button type="button" onClick={() => navigate(`/evidence?doc=${d.id}`)} className="flex w-full items-start justify-between gap-3 rounded-control px-2.5 py-2 text-left transition-colors hover:bg-cream/65">
                         <span className="min-w-0">
                           <span className="block text-[12px] font-semibold leading-snug text-charcoal">{d.title}</span>
                           <span className="mt-0.5 block break-all text-[10.5px] text-muted">{d.fileName} · v{d.version}</span>
@@ -368,12 +368,12 @@ export default function SAR() {
                 <AlertTriangle size={18} className="mt-1 shrink-0 text-terracotta" aria-hidden="true" />
               </div>
               {openGaps.length === 0 ? (
-                <p className="mt-4 rounded-[12px] border border-dashed border-stone bg-cream/40 px-3.5 py-4 text-[11.5px] text-muted">No open gaps are recorded for {criterion.id}. Confirm that evidence is still current before relying on this in the narrative.</p>
+                <p className="mt-4 rounded-control border border-dashed border-stone bg-cream/40 px-3.5 py-4 text-[11.5px] text-muted">No open gaps are recorded for {criterion.id}. Confirm that evidence is still current before relying on this in the narrative.</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {openGaps.slice(0, 4).map((g) => (
                     <li key={g.id}>
-                      <button type="button" onClick={() => navigate(`/gaps?gap=${g.id}`)} className="w-full rounded-[12px] border border-stone/65 bg-cream/35 px-3 py-2.5 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
+                      <button type="button" onClick={() => navigate(`/gaps?gap=${g.id}`)} className="w-full rounded-control border border-stone/65 bg-cream/35 px-3 py-2.5 text-left transition-colors hover:border-olive-200 hover:bg-olive-50/40">
                         <span className="flex items-start justify-between gap-2">
                           <span className="min-w-0">
                             <span className="flex flex-wrap items-center gap-1.5"><span className="chip chip-neutral bg-ivory font-display">{g.id}</span><span className="chip chip-neutral bg-ivory">{g.departmentId === 'INST' ? 'Institution' : g.departmentId}</span><span className="text-[10px] font-semibold text-muted">Due {fmtDate(g.dueDate)}</span></span>
@@ -391,7 +391,7 @@ export default function SAR() {
 
           <section className="card p-5" aria-labelledby="sar-review-title">
             <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gold-light/45 text-gold-dark"><ListChecks size={17} aria-hidden="true" /></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-gold-light/45 text-gold-dark"><ListChecks size={17} aria-hidden="true" /></span>
               <div>
                 <h2 id="sar-review-title" className="section-title">Before this draft is used</h2>
                 <p className="mt-1 text-[12px] leading-relaxed text-muted">A coordinator or HOD should verify each item. Evident does not approve SAR narratives, score them or submit them anywhere.</p>
@@ -406,7 +406,7 @@ export default function SAR() {
                 'Remove any placeholder or unsupported claim before sharing the narrative.',
                 'Confirm eligibility separately; this draft does not evaluate eligibility.',
               ].map((item) => (
-                <li key={item} className="flex items-start gap-2 rounded-[12px] bg-cream/45 px-3 py-2.5">
+                <li key={item} className="flex items-start gap-2 rounded-control bg-cream/45 px-3 py-2.5">
                   <PenLine size={13} className="mt-[3px] shrink-0 text-olive-600" aria-hidden="true" />
                   <span>{item}</span>
                 </li>

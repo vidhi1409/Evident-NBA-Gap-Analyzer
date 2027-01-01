@@ -205,14 +205,14 @@ export default function Queue() {
               </div>
 
               <dl className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
-                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Uploaded</dt><dd className="mt-0.5 font-semibold text-charcoal">{fmtDateTime(selected.uploadedAt)}</dd></div>
-                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Uploaded by</dt><dd className="mt-0.5 truncate font-semibold text-charcoal">{selected.uploadedBy}</dd></div>
-                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Processing status</dt><dd className="mt-0.5 font-semibold text-charcoal">{selected.processingStatus ?? '—'}</dd></div>
-                <div className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Quality status</dt><dd className="mt-0.5 font-semibold text-charcoal">{selected.qualityStatus ?? 'pending'}</dd></div>
+                <div className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Uploaded</dt><dd className="mt-0.5 font-semibold text-charcoal">{fmtDateTime(selected.uploadedAt)}</dd></div>
+                <div className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Uploaded by</dt><dd className="mt-0.5 truncate font-semibold text-charcoal">{selected.uploadedBy}</dd></div>
+                <div className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Processing status</dt><dd className="mt-0.5 font-semibold text-charcoal">{selected.processingStatus ?? '—'}</dd></div>
+                <div className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2"><dt className="text-muted">Quality status</dt><dd className="mt-0.5 font-semibold text-charcoal">{selected.qualityStatus ?? 'pending'}</dd></div>
               </dl>
 
               {selected.status === 'failed' && (
-                <div role="alert" className="mt-3 rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[11.5px] leading-relaxed text-wine">
+                <div role="alert" className="mt-3 rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[11.5px] leading-relaxed text-wine">
                   <p className="flex items-start gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0" /><span>{selected.processingError || 'Processing failed. Check the server logs.'}</span></p>
                   {selected.hasFile && (
                     <div className="mt-2">
@@ -222,7 +222,7 @@ export default function Queue() {
                 </div>
               )}
               {selected.status === 'review' && selected.processingError && (
-                <div className="mt-3 rounded-[12px] border border-gold/40 bg-gold-light/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-[#6d5324]">
+                <div className="mt-3 rounded-control border border-gold/40 bg-gold-light/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-[#6d5324]">
                   {selected.processingError}
                 </div>
               )}
@@ -254,7 +254,7 @@ export default function Queue() {
                   <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Quality findings ({selected.qualityIssues.length})</h3>
                   <ul className="mt-2 space-y-1.5">
                     {selected.qualityIssues.map((q, i) => (
-                      <li key={i} className={cn('rounded-[11px] border px-3 py-2 text-[11px] leading-snug', q.severity === 'critical' || q.severity === 'high' ? 'border-burgundy/20 bg-burgundy/[0.04] text-wine' : 'border-gold/40 bg-gold-light/30 text-[#6d5324]')}>
+                      <li key={i} className={cn('rounded-control border px-3 py-2 text-[11px] leading-snug', q.severity === 'critical' || q.severity === 'high' ? 'border-burgundy/20 bg-burgundy/[0.04] text-wine' : 'border-gold/40 bg-gold-light/30 text-[#6d5324]')}>
                         <span className="font-bold uppercase tracking-wide">{q.severity}</span> · {q.message}
                         <span className="mt-0.5 block opacity-80">Fix: {q.recommendation}</span>
                       </li>
@@ -264,7 +264,7 @@ export default function Queue() {
               )}
 
               {selected.status === 'review' && (
-                <div className="mt-4 rounded-[12px] border border-stone/70 bg-cream/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
+                <div className="mt-4 rounded-control border border-stone/70 bg-cream/40 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
                   <p className="flex items-center gap-1.5 font-semibold text-charcoal"><ShieldCheck size={14} className="text-olive-600" /> Suggested: {selected.criterionId} {selected.subItem ? `· ${selected.subItem}` : ''}</p>
                   <p className="mt-1">Rule-based match score {selected.confidence}% — transparent keyword baseline, not a trained model probability. A coordinator must accept, correct or reject it on the Classification review page.</p>
                 </div>

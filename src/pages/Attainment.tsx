@@ -215,7 +215,7 @@ export default function Attainment() {
               <option value="two_decimals">Two decimals</option>
             </SelectInput></Field>
             <Field label="Workbook (.xlsx or .csv)" htmlFor="att-file" className="md:col-span-2 xl:col-span-3">
-              <input ref={fileRef} id="att-file" type="file" accept=".xlsx,.xlsm,.csv" className="block w-full rounded-[10px] border border-stone/70 bg-ivory px-2.5 py-2 text-[12px]" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <input ref={fileRef} id="att-file" type="file" accept=".xlsx,.xlsm,.csv" className="block w-full rounded-control border border-stone/70 bg-ivory px-2.5 py-2 text-[12px]" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             </Field>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -225,7 +225,7 @@ export default function Attainment() {
         </section>
       )}
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       {loading && !data ? <div className="card h-40 animate-pulse" /> : data && (
         <>
@@ -237,7 +237,7 @@ export default function Attainment() {
               { label: 'High-severity findings', value: String(data.totals.highSeverity), icon: AlertTriangle, cls: data.totals.highSeverity ? 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' : 'bg-[#E8EEDD] border-olive-100 text-forest' },
               { label: 'Datasets needing correction', value: String(data.totals.needsCorrection), icon: ShieldCheck, cls: data.totals.needsCorrection ? 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' : 'bg-[#E8EEDD] border-olive-100 text-forest' },
             ].map((s) => (
-              <div key={s.label} className={cn('rounded-[18px] border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+              <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
                 <div className="flex items-center justify-between gap-2"><p className="text-[11px] font-semibold opacity-75">{s.label}</p><s.icon size={17} aria-hidden="true" /></div>
                 <p className="mt-2.5 font-display text-[26px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
               </div>
@@ -382,7 +382,7 @@ export default function Attainment() {
                   ) : (
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
                       {outcomeRecords.map((r) => (
-                        <div key={r.id} className="rounded-[13px] border border-stone/65 bg-cream/35 px-3.5 py-3">
+                        <div key={r.id} className="rounded-control border border-stone/65 bg-cream/35 px-3.5 py-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-display text-[12px] font-extrabold text-charcoal">{r.code}</span>
                             <Badge tone={r.kind === 'PSO' ? 'olive' : 'neutral'}>{r.kind}</Badge>
@@ -411,7 +411,7 @@ export default function Attainment() {
                 ) : (
                   <ul className="mt-3 space-y-2">
                     {selected.findings.map((f) => (
-                      <li key={f.id} className={cn('rounded-[13px] border px-3.5 py-3', f.severity === 'high' || f.severity === 'critical' ? 'border-burgundy/25 bg-burgundy/[0.045]' : f.severity === 'medium' ? 'border-gold-light bg-gold-light/25' : 'border-stone/65 bg-cream/35')}>
+                      <li key={f.id} className={cn('rounded-control border px-3.5 py-3', f.severity === 'high' || f.severity === 'critical' ? 'border-burgundy/25 bg-burgundy/[0.045]' : f.severity === 'medium' ? 'border-gold-light bg-gold-light/25' : 'border-stone/65 bg-cream/35')}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge tone={SEV_TONE[f.severity] ?? 'neutral'}>{f.severity}</Badge>
                           {f.outcomeCode && <span className="chip chip-neutral font-display">{f.outcomeCode}</span>}

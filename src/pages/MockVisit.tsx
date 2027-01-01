@@ -349,7 +349,7 @@ export default function MockVisit() {
                       onClick={() => setActiveId(q.id)}
                       aria-current={isActive ? 'true' : undefined}
                       className={cn(
-                        'flex w-full items-start gap-2.5 rounded-[12px] border px-2.5 py-2.5 text-left transition-all duration-200',
+                        'flex w-full items-start gap-2.5 rounded-control border px-2.5 py-2.5 text-left transition-all duration-200',
                         isActive ? 'border-olive-400 bg-olive-50 shadow-[0_8px_20px_-18px_rgba(65,79,43,0.9)] ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
                       )}
                     >
@@ -386,14 +386,14 @@ export default function MockVisit() {
                 { label: 'Needs prep', value: counts.prep, cls: 'bg-gold-light/45 text-[#6d5324]' },
                 { label: 'Not practised', value: counts.unreviewed, cls: 'bg-linen text-muted' },
               ].map((s) => (
-                <div key={s.label} className={cn('rounded-[11px] px-2.5 py-2 text-center', s.cls)}>
+                <div key={s.label} className={cn('rounded-control px-2.5 py-2 text-center', s.cls)}>
                   <p className="font-display text-[18px] font-extrabold leading-none tabular">{s.value}</p>
                   <p className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.06em] opacity-75">{s.label}</p>
                 </div>
               ))}
             </div>
             {flagged.length > 0 && (
-              <div className="mt-4 rounded-[12px] border border-gold-light bg-gold-light/20 px-3 py-2.5">
+              <div className="mt-4 rounded-control border border-gold-light bg-gold-light/20 px-3 py-2.5">
                 <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#6d5324]">Flagged for preparation</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {flagged.map((q) => (
@@ -444,7 +444,7 @@ export default function MockVisit() {
                     <p className="mt-1.5 text-[11px] leading-relaxed text-muted">Grounded in current server and workspace records; adapt it in your own words. Do not present estimates as official scores or claim criteria are fully met while gaps remain open.</p>
                     <ul className="mt-3 space-y-2">
                       {suggested.map((point, i) => (
-                        <li key={i} className="flex items-start gap-2.5 rounded-[12px] border border-olive-100 bg-olive-50/55 px-3.5 py-2.5 text-[12px] leading-relaxed text-charcoal/85">
+                        <li key={i} className="flex items-start gap-2.5 rounded-control border border-olive-100 bg-olive-50/55 px-3.5 py-2.5 text-[12px] leading-relaxed text-charcoal/85">
                           <span className="mt-[2px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-olive-600 font-display text-[9.5px] font-extrabold text-ivory">{i + 1}</span>
                           <span>{point}</span>
                         </li>
@@ -456,7 +456,7 @@ export default function MockVisit() {
                     <h3 className="flex items-center gap-2 font-display text-[13px] font-extrabold text-charcoal"><ListChecks size={15} className="text-olive-600" aria-hidden="true" /> Likely follow-up questions</h3>
                     <ul className="mt-2.5 grid gap-2 sm:grid-cols-2">
                       {active.followUps.map((f) => (
-                        <li key={f} className="flex items-start gap-2 rounded-[12px] border border-stone/65 bg-cream/40 px-3.5 py-2.5 text-[12px] leading-snug text-charcoal/85">
+                        <li key={f} className="flex items-start gap-2 rounded-control border border-stone/65 bg-cream/40 px-3.5 py-2.5 text-[12px] leading-snug text-charcoal/85">
                           <ArrowRight size={13} className="mt-[2px] shrink-0 text-gold-dark" aria-hidden="true" />
                           <span>{f}</span>
                         </li>

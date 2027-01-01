@@ -272,7 +272,7 @@ export default function Erp() {
         {data?.notice ?? 'No ERP vendor has been finalised. CSV/XLSX import is fully functional. A live connection needs the vendor API documentation, base URL and credentials; API keys are stored encrypted on the server and never returned to the browser.'}
       </Callout>
 
-      {error && <div role="alert" className="rounded-[12px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
+      {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       <div className="flex flex-wrap items-center gap-3">
         <Segmented
@@ -318,7 +318,7 @@ export default function Erp() {
                     <textarea className="input min-h-[70px] font-mono text-[11px]" value={mappingText} onChange={(e) => setMappingText(e.target.value)} placeholder='{"rollNo":"Enrollment No","name":"Student Name"}' />
                     <span className="mt-1 block text-[10.5px] text-muted">Leave empty to auto-map columns by common ERP header names. Keys are Evident fields, values are columns in your file.</span>
                   </label>
-                  {importError && <p role="alert" className="rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{importError}</p>}
+                  {importError && <p role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{importError}</p>}
                   <Btn variant="primary" icon={Upload} onClick={() => void runPreview()} disabled={busy === 'preview' || !file}>{busy === 'preview' ? 'Validating…' : 'Preview import'}</Btn>
                 </div>
               </section>
@@ -336,7 +336,7 @@ export default function Erp() {
                     </div>
                     <dl className="grid grid-cols-4 gap-2">
                       {[['Total rows', preview.totalRows], ['Valid', preview.validRows], ['Errors', preview.errorRows], ['Duplicates', preview.duplicateRows]].map(([l, v]) => (
-                        <div key={String(l)} className="rounded-[11px] border border-stone/60 bg-cream/40 px-2.5 py-2">
+                        <div key={String(l)} className="rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2">
                           <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">{l}</dt>
                           <dd className="mt-0.5 font-display text-[18px] font-extrabold text-charcoal">{v}</dd>
                         </div>
@@ -349,7 +349,7 @@ export default function Erp() {
                       </div>
                     </div>
                     {preview.errors.length > 0 && (
-                      <div className="rounded-[11px] border border-burgundy/25 bg-burgundy/[0.05] px-3 py-2">
+                      <div className="rounded-control border border-burgundy/25 bg-burgundy/[0.05] px-3 py-2">
                         <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-wine"><AlertTriangle size={13} /> Row errors ({preview.errors.length}) — invalid rows will be skipped on commit</p>
                         <ul className="mt-1 max-h-28 space-y-0.5 overflow-y-auto text-[11px] text-wine">
                           {preview.errors.slice(0, 30).map((e, i) => <li key={i}>Row {e.row ?? '?'}: {e.message ?? JSON.stringify(e)}</li>)}
@@ -357,7 +357,7 @@ export default function Erp() {
                       </div>
                     )}
                     {rows.length > 0 && (
-                      <div className="overflow-x-auto rounded-[11px] border border-stone/60">
+                      <div className="overflow-x-auto rounded-control border border-stone/60">
                         <table className="min-w-full text-left text-[11px]">
                           <thead className="bg-cream/60 text-[10px] uppercase tracking-wide text-muted">
                             <tr>{rowKeys.map((k) => <th key={k} className="px-2.5 py-1.5 font-semibold">{k}</th>)}</tr>
@@ -537,7 +537,7 @@ export default function Erp() {
                 </div>
               </div>
               {recordsBusy && records.length === 0 ? (
-                <div className="p-4"><div className="h-24 animate-pulse rounded-[10px] bg-stone/40" /></div>
+                <div className="p-4"><div className="h-24 animate-pulse rounded-control bg-stone/40" /></div>
               ) : records.length === 0 ? (
                 <div className="p-6"><EmptyState icon={Database} title="No records imported for this entity" description="Use the Import tab to preview and commit an ERP export." /></div>
               ) : (
@@ -565,7 +565,7 @@ export default function Erp() {
 
       {connOpen && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-charcoal/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="ERP connection">
-          <div className="mt-8 w-full max-w-[520px] rounded-[20px] border border-stone/70 bg-ivory p-5 shadow-[var(--shadow-float)]">
+          <div className="mt-8 w-full max-w-[520px] rounded-panel border border-stone/70 bg-ivory p-5 shadow-[var(--shadow-float)]">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-display text-[16px] font-extrabold text-charcoal">{connForm.id ? 'Edit ERP connection' : 'Add ERP connection'}</h2>
@@ -590,7 +590,7 @@ export default function Erp() {
                   </div>
                 </>
               )}
-              {connError && <p role="alert" className="rounded-[11px] border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{connError}</p>}
+              {connError && <p role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2 text-[12px] text-wine">{connError}</p>}
               <div className="flex justify-end gap-2">
                 <Btn variant="ghost" onClick={() => setConnOpen(false)}>Cancel</Btn>
                 <Btn variant="primary" onClick={() => void saveConnection()} disabled={busy === 'conn'}>{busy === 'conn' ? 'Saving…' : 'Save connection'}</Btn>
