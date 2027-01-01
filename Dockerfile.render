@@ -25,6 +25,7 @@ COPY backend/requirements.txt ./requirements.txt
 RUN sed -E '/^(pytest|pgserver)[<>=]/d' requirements.txt > /tmp/evident-runtime.txt \
     && pip install -r /tmp/evident-runtime.txt
 COPY backend/app ./app
+COPY backend/tests/fixtures/ocr_mr.png ./hosted-check/ocr_mr.png
 ADD --checksum=sha256:9c94e3ef2c8308a09574737f51d1a8bb372d52424cb8b9f34a97f57a02b6b72c https://github.com/YARAHQ/yara-forge/releases/download/20261227/yara-forge-rules-core.zip /tmp/core.zip
 RUN python -m app.file_scan /tmp/core.zip && rm /tmp/core.zip
 COPY backend/alembic ./alembic

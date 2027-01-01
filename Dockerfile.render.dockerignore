@@ -13,5 +13,8 @@
 !backend/alembic/**
 !backend/app/
 !backend/app/**
+!backend/tests/
+!backend/tests/fixtures/
+!backend/tests/fixtures/ocr_mr.png
 **/__pycache__/
 **/*.pyc
