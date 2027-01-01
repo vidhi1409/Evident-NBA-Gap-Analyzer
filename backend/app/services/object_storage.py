@@ -36,6 +36,8 @@ def _target(path: str) -> tuple[str, dict[str, str]]:
     secret = settings.supabase_storage_key
     if not secret:
         raise StorageError("Set the server-side Supabase Storage secret.")
+    if secret.startswith("edge_"):
+        return f"{settings.supabase_url.rstrip('/')}/functions/v1/evident-storage/{path}", {"x-evident-token": secret}
     headers = {"apikey": secret}
     if not secret.startswith("sb_secret_"):
         headers["Authorization"] = f"Bearer {secret}"
