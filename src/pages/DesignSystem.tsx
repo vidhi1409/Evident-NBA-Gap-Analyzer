@@ -22,8 +22,8 @@ import {
   Sparkles,
   UploadCloud,
   Users,
-} from 'lucide-react';
-import { BrandLockup, BrandMark } from '../components/Brand';
+} from '../components/icons';
+import { BrandMark } from '../components/Brand';
 import {
   Avatar,
   Badge,
@@ -42,41 +42,41 @@ import { PageHead } from '../components/ui';
 import { cn } from '../lib/utils';
 
 const PALETTE = [
-  { name: 'Olive', hex: '#4A5D2B', role: 'Primary actions, active navigation, focus', dark: true, border: false },
-  { name: 'Deep olive', hex: '#263427', role: 'Sidebar and sign-in background', dark: true, border: false },
-  { name: 'Soft olive', hex: '#788B50', role: 'Charts, secondary accents', dark: true, border: false },
-  { name: 'Cream', hex: '#F4F5EF', role: 'App canvas, warm page background', dark: false, border: true },
-  { name: 'Linen', hex: '#E9EBE1', role: 'Table headers, wells, inactive controls', dark: false, border: true },
-  { name: 'Ivory', hex: '#FFFEF9', role: 'Cards, dialogs, report paper', dark: false, border: true },
-  { name: 'Sage', hex: '#D6DFC6', role: 'Success, positive deltas, verified states', dark: false, border: true },
-  { name: 'Gold', hex: '#BA9655', role: 'Attention, milestones, illustrative marks', dark: false, border: false },
+  { name: 'Olive', hex: '#41553B', role: 'Primary actions, active navigation, focus', dark: true, border: false },
+  { name: 'Deep olive', hex: '#293D28', role: 'Selected links and prominent olive text', dark: true, border: false },
+  { name: 'Soft olive', hex: '#EEF2EB', role: 'Selected backgrounds and hover states', dark: false, border: true },
+  { name: 'Cream', hex: '#F5F6F3', role: 'Workspace canvas and table headers', dark: false, border: true },
+  { name: 'Linen', hex: '#EEF0EB', role: 'Table headers, wells, inactive controls', dark: false, border: true },
+  { name: 'White', hex: '#FFFFFF', role: 'Cards, dialogs, report paper', dark: false, border: true },
+  { name: 'Sage', hex: '#E9F2EB', role: 'Success, positive deltas, verified states', dark: false, border: true },
+  { name: 'Gold', hex: '#A57B3B', role: 'Attention, milestones, illustrative marks', dark: false, border: false },
   { name: 'Terracotta', hex: '#B76B51', role: 'High priority, warnings, warm emphasis', dark: true, border: false },
-  { name: 'Forest', hex: '#356449', role: 'Verified, resolved, positive outcomes', dark: true, border: false },
-  { name: 'Charcoal', hex: '#283027', role: 'Primary text, headings', dark: true, border: false },
-  { name: 'Muted', hex: '#586152', role: 'Secondary text, captions, metadata', dark: true, border: false },
-  { name: 'Stone', hex: '#D8DCD1', role: 'Borders, dividers, disabled tracks', dark: false, border: true },
-  { name: 'Burgundy', hex: '#A34B4B', role: 'Critical gaps, destructive actions, errors', dark: true, border: false },
+  { name: 'Forest', hex: '#2F6345', role: 'Verified, resolved, positive outcomes', dark: true, border: false },
+  { name: 'Charcoal', hex: '#242C26', role: 'Primary text, headings', dark: true, border: false },
+  { name: 'Muted', hex: '#50594F', role: 'Secondary text, captions, metadata', dark: true, border: false },
+  { name: 'Stone', hex: '#D9DDD4', role: 'Borders, dividers, disabled tracks', dark: false, border: true },
+  { name: 'Burgundy', hex: '#914747', role: 'Critical gaps, destructive actions, errors', dark: true, border: false },
 ];
 
 const ICONS = [
-  { icon: AlertTriangle, label: 'AlertTriangle' },
+  { icon: AlertTriangle, label: 'Warning' },
   { icon: Archive, label: 'Archive' },
-  { icon: ArrowRight, label: 'ArrowRight' },
-  { icon: BarChart3, label: 'BarChart3' },
-  { icon: Bell, label: 'Bell' },
-  { icon: BookOpen, label: 'BookOpen' },
-  { icon: Building2, label: 'Building2' },
-  { icon: CalendarRange, label: 'CalendarRange' },
-  { icon: CheckCircle2, label: 'CheckCircle2' },
-  { icon: FileText, label: 'FileText' },
+  { icon: ArrowRight, label: 'Next' },
+  { icon: BarChart3, label: 'Reports' },
+  { icon: Bell, label: 'Notifications' },
+  { icon: BookOpen, label: 'Reference' },
+  { icon: Building2, label: 'Departments' },
+  { icon: CalendarRange, label: 'Calendar' },
+  { icon: CheckCircle2, label: 'Verified' },
+  { icon: FileText, label: 'Document' },
   { icon: Flag, label: 'Flag' },
-  { icon: Gauge, label: 'Gauge' },
-  { icon: GitCompareArrows, label: 'GitCompareArrows' },
-  { icon: Library, label: 'Library' },
-  { icon: PenLine, label: 'PenLine' },
-  { icon: ShieldCheck, label: 'ShieldCheck' },
-  { icon: Sparkles, label: 'Sparkles' },
-  { icon: UploadCloud, label: 'UploadCloud' },
+  { icon: Gauge, label: 'Readiness' },
+  { icon: GitCompareArrows, label: 'Compare' },
+  { icon: Library, label: 'Evidence library' },
+  { icon: PenLine, label: 'Edit' },
+  { icon: ShieldCheck, label: 'Access' },
+  { icon: Sparkles, label: 'Recommendations' },
+  { icon: UploadCloud, label: 'Upload' },
   { icon: Users, label: 'Users' },
   { icon: Search, label: 'Search' },
 ];
@@ -103,54 +103,13 @@ export default function DesignSystem() {
       <PageHead
         eyebrow="Foundations"
         title="Design system"
-        description="The visual language behind Evident: an olive-and-warm-neutral palette, Manrope and Inter typography with DM Serif Display for editorial moments, Lucide icons and calm, evidence-first surfaces."
-        actions={<Badge tone="olive" className="bg-ivory/80">Evident visual language · v1.0</Badge>}
+        description="Workspace colours, typography, icons, and component examples."
       />
-
-      {/* Hero */}
-      <section className="rounded-panel bg-sidebar px-5 py-7 text-ivory sm:px-8 sm:py-9">
-        <div className="relative grid items-center gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-          <div>
-            <BrandLockup theme="dark" size={40} />
-            <p className="mt-6 max-w-xl font-serif-display text-[34px] leading-[1.08] tracking-[-0.015em] text-ivory sm:text-[44px]">
-              Evidence, made legible.
-            </p>
-            <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-ivory/70">
-              Evident is designed for accreditation coordinators, department heads and administrators working through long, high-stakes preparation cycles. The interface should feel like a considered institutional document — warm, precise and calm — never like a generic admin template.
-            </p>
-          </div>
-          <div className="mx-auto w-full max-w-[320px] rounded-panel border border-ivory/20 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2"><BrandMark size={26} /><span className="font-display text-[12px] font-extrabold tracking-[-0.02em]">Evident</span></div>
-              <span className="rounded-full bg-gold/25 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-gold-light">Palette study</span>
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {[
-                ['bg-olive-700', 'Olive'],
-                ['bg-sidebar', 'Deep'],
-                ['bg-[#788B50]', 'Soft'],
-                ['bg-cream', 'Cream'],
-                ['bg-linen', 'Linen'],
-                ['bg-ivory', 'Ivory'],
-                ['bg-[#D6DFC6]', 'Sage'],
-                ['bg-[#BA9655]', 'Gold'],
-                ['bg-[#A34B4B]', 'Burgundy'],
-              ].map(([cls, label]) => (
-                <div key={label} className="overflow-hidden rounded-control border border-ivory/10">
-                  <div className={cn('h-10', cls)} />
-                  <p className="bg-olive-950/30 px-2 py-1.5 text-[9px] font-semibold text-ivory/70">{label}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-[10.5px] leading-relaxed text-ivory/55">A restrained olive core with cream and linen paper tones, sage for verified evidence and gold for attention — never neon, never heavy dark mode.</p>
-          </div>
-        </div>
-      </section>
 
       <Section number="01" title="Colour palette" description="Olive anchors identity and primary action; cream, linen and ivory carry the paper-like surfaces; semantic accents stay muted and purposeful.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
           {PALETTE.map((c) => (
-            <div key={c.hex} className="overflow-hidden rounded-panel border border-stone/70 bg-ivory shadow-[0_8px_22px_-20px_rgba(48,56,44,0.45)]">
+            <div key={c.hex} className="overflow-hidden rounded-panel border border-stone/70 bg-ivory">
               <div className={cn('flex h-[84px] items-end justify-between gap-2 p-3', c.border && 'border-b border-stone/60')} style={{ backgroundColor: c.hex }}>
                 <span className={cn('font-display text-[11px] font-extrabold tracking-[-0.01em]', c.dark ? 'text-ivory' : 'text-charcoal/80')}>{c.name}</span>
                 <span className={cn('rounded-full px-2 py-0.5 text-[9.5px] font-bold tabular', c.dark ? 'bg-black/15 text-ivory/85' : 'bg-white/45 text-charcoal/75')}>{c.hex}</span>
@@ -174,22 +133,17 @@ export default function DesignSystem() {
       </Section>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <Section number="02" title="Typography" description="Manrope for display and headings with tight tracking; Inter for body and dense data; DM Serif Display reserved for one editorial statement at a time.">
-          <div className="rounded-panel border border-stone/65 bg-cream/40 px-5 py-5">
-            <p className="eyebrow">DM Serif Display · editorial accent</p>
-            <p className="mt-2 font-serif-display text-[28px] leading-[1.12] text-olive-900 sm:text-[34px]">“Readiness is a record of evidence, not a promise.”</p>
-            <p className="mt-2 text-[10.5px] text-muted">Use sparingly: one hero statement, report covers or a key insight. Never for interface controls or dense data.</p>
-          </div>
-          <div className="mt-4 space-y-3">
+        <Section number="02" title="Typography" description="IBM Plex Sans for the workspace and Noto Sans Devanagari for Hindi and Marathi.">
+          <div className="divide-y divide-stone">
             {[
-              { label: 'Display / Manrope 800 · 30px · -0.03em', cls: 'font-display text-[30px] font-extrabold leading-tight tracking-[-0.03em] text-charcoal', sample: 'Preparation overview' },
-              { label: 'Section / Manrope 700 · 17px · -0.02em', cls: 'font-display text-[17px] font-bold tracking-[-0.02em] text-charcoal', sample: 'Evidence readiness by criterion' },
-              { label: 'Body / Inter 400 · 13px · 1.6 line-height', cls: 'text-[13px] leading-relaxed text-charcoal/85', sample: 'Verified coverage is kept separate from the illustrative marks estimate. Neither measure confirms eligibility.' },
-              { label: 'Caption / Inter 400 · 11.5px', cls: 'text-[11.5px] text-muted', sample: 'Snapshots are preserved at each checkpoint and never overwritten by new uploads.' },
-              { label: 'Eyebrow / Manrope 700 · 10.5px · 0.16em · uppercase', cls: 'font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-muted', sample: 'Accreditation intelligence' },
+              { label: 'Page heading', cls: 'page-title', sample: 'Preparation overview' },
+              { label: 'Section heading', cls: 'section-title', sample: 'Evidence readiness by criterion' },
+              { label: 'Body text', cls: 'text-[15px] leading-relaxed text-charcoal', sample: 'Verified coverage is kept separate from the illustrative marks estimate. Neither measure confirms eligibility.' },
+              { label: 'Caption', cls: 'text-[11.5px] text-muted', sample: 'Snapshots are preserved at each checkpoint and never overwritten by new uploads.' },
+              { label: 'Section label', cls: 'eyebrow', sample: 'Accreditation intelligence' },
             ].map((t) => (
-              <div key={t.label} className="rounded-control border border-stone/60 px-3.5 py-3">
-                <p className="text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted">{t.label}</p>
+              <div key={t.label} className="py-3">
+                <p className="text-[12px] font-medium text-muted">{t.label}</p>
                 <p className={cn('mt-1.5', t.cls)}>{t.sample}</p>
               </div>
             ))}
@@ -218,18 +172,18 @@ export default function DesignSystem() {
                 <Btn variant="primary" disabled icon={Plus}>Disabled</Btn>
                 <button type="button" className="icon-btn border border-stone/70 bg-ivory" aria-label="Icon-only action example"><Search size={16} /></button>
               </div>
-              <p className="mt-2 text-[10.5px] text-muted">Buttons use Manrope 700, rounded-xl (12px) corners and a soft olive shadow only on primary and gold variants. Tap targets stay at least 36px high.</p>
+              <p className="mt-2 text-[11.5px] text-muted">Use a clear verb for each action. Keep routine secondary actions outlined.</p>
             </div>
             <div>
               <p className="eyebrow mb-2">Badges &amp; states</p>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="neutral">Neutral</Badge>
-                <Badge tone="olive" dot>Olive</Badge>
-                <Badge tone="sage" dot>Verified</Badge>
-                <Badge tone="gold" dot>Provisional</Badge>
-                <Badge tone="terra" dot>High</Badge>
-                <Badge tone="danger" dot>Critical</Badge>
-                <Badge tone="forest" dot>Resolved</Badge>
+                <Badge tone="olive">Olive</Badge>
+                <Badge tone="sage">Verified</Badge>
+                <Badge tone="gold">Provisional</Badge>
+                <Badge tone="terra">High</Badge>
+                <Badge tone="danger">Critical</Badge>
+                <Badge tone="forest">Resolved</Badge>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <DocStatusBadge status="verified" />
@@ -294,7 +248,7 @@ export default function DesignSystem() {
               ].map((s) => (
                 <div key={s.label} className={cn('rounded-panel border px-3.5 py-3.5', s.cls)}>
                   <p className="font-display text-[24px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
-                  <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] opacity-70">{s.label}</p>
+                  <p className="mt-1.5 text-[10px] font-semibold tracking-normal opacity-70">{s.label}</p>
                   <p className="mt-0.5 text-[10px] opacity-60">{s.sub}</p>
                 </div>
               ))}
@@ -365,11 +319,11 @@ export default function DesignSystem() {
       </Section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <Section number="07" title="Iconography" description="Lucide icons at 1.9–2.2 stroke, paired with labels. No emojis anywhere in the product; icons clarify, they do not replace meaning.">
+        <Section number="07" title="Iconography" description="Phosphor regular icons use a consistent weight and pair with clear labels.">
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-5 2xl:grid-cols-10">
             {ICONS.map(({ icon: Icon, label }) => (
               <div key={label} className="flex flex-col items-center gap-1.5 rounded-control border border-stone/60 bg-cream/30 px-1.5 py-3 text-center">
-                <Icon size={18} strokeWidth={1.9} className="text-olive-700" aria-hidden="true" />
+                <Icon size={18} className="text-olive-700" aria-hidden="true" />
                 <span className="max-w-full truncate text-[9px] font-medium text-muted">{label}</span>
               </div>
             ))}
@@ -384,7 +338,7 @@ export default function DesignSystem() {
               { title: 'Name simulated things plainly', body: '“Simulated”, “deterministic demonstration” and “illustrative estimate” appear where AI, OCR or scoring is implied.' },
               { title: 'Eligibility is never implied', body: 'No total marks, badge or colour is allowed to suggest that accreditation eligibility is confirmed.' },
               { title: 'One primary action per surface', body: 'Olive primary buttons mark the next useful step. Rarely more than one primary button appears beside a heading.' },
-              { title: 'Warm, literary restraint', body: 'DM Serif Display appears only in hero or report moments; body copy stays Inter at 13px with generous line height.' },
+              { title: 'Readable hierarchy', body: 'Use size and weight to distinguish headings, body text and captions.' },
             ].map((rule) => (
               <li key={rule.title} className="flex items-start gap-3 rounded-control border border-stone/60 bg-cream/30 px-3.5 py-3">
                 <span className="mt-[1px] flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-olive-50 text-olive-700"><CheckCircle2 size={13} aria-hidden="true" /></span>

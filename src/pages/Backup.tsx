@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, DatabaseBackup, Download, HardDrive, History, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, DatabaseBackup, Download, HardDrive, History, RotateCcw, ShieldCheck, X } from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, PageHead } from '../components/ui';
 import { api, downloadFile, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';

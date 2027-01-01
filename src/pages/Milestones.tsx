@@ -10,7 +10,7 @@ import {
   Info,
   RotateCcw,
   TrendingUp,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, PageHead, SelectInput, TextInput } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -213,7 +213,7 @@ export default function Milestones() {
               ].map(([label, value, cls]) => (
                 <div key={label} className={cn('rounded-control border px-3 py-3', cls)}>
                   <p className="font-display text-[21px] font-extrabold leading-none tracking-[-0.035em] tabular">{value}</p>
-                  <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] opacity-65">{label}</p>
+                  <p className="mt-1.5 text-[10px] font-semibold tracking-normal opacity-65">{label}</p>
                 </div>
               ))}
             </div>
@@ -239,7 +239,7 @@ export default function Milestones() {
           {deltas.map((d) => {
             const good = d.delta === 0 ? null : d.goodUp ? d.delta > 0 : d.delta < 0;
             return (
-              <div key={d.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', d.delta === 0 ? 'border-stone/70 bg-ivory' : good ? 'border-olive-100 bg-[#E8EEDD]' : 'border-terracotta/20 bg-[#F8EAE3]')}>
+              <div key={d.label} className={cn('rounded-panel border p-4', d.delta === 0 ? 'border-stone/70 bg-ivory' : good ? 'border-olive-100 bg-[#E8EEDD]' : 'border-terracotta/20 bg-[#F8EAE3]')}>
                 <p className="text-[11px] font-semibold text-muted">{d.label}</p>
                 <p className="mt-2.5 font-display text-[26px] font-extrabold leading-none tracking-[-0.04em] tabular">
                   <span className="text-charcoal/80">{d.a}{d.suffix}</span>
@@ -289,7 +289,7 @@ export default function Milestones() {
                   <tr key={c.id} className={cn((c.id === fromId || c.id === toId) && 'bg-olive-50/50')}>
                     <td>
                       <span className="flex items-center gap-2">
-                        {c.state === 'current' ? <span className="h-2 w-2 rounded-full bg-gold" aria-hidden="true" /> : <CheckCircle2 size={14} className="text-forest" aria-hidden="true" />}
+                        {c.state === 'current' ? <Clock size={16} className="text-gold-dark" aria-hidden="true" /> : <CheckCircle2 size={16} className="text-forest" aria-hidden="true" />}
                         <span><span className="block font-semibold text-charcoal">{c.phase} · {c.title}</span><span className="block text-[10.5px] text-muted">{c.state === 'current' ? 'Live workspace · updates with records' : 'Preserved snapshot'}</span></span>
                       </span>
                     </td>

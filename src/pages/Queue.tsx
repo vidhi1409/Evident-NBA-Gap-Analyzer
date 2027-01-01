@@ -11,7 +11,7 @@ import {
   ScanSearch,
   ShieldCheck,
   XCircle,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, DocStatusBadge, EmptyState, FileTypeIcon, PageHead, Segmented } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -228,7 +228,7 @@ export default function Queue() {
               )}
 
               <div className="mt-4">
-                <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Pipeline</h3>
+                <h3 className="font-display text-[11px] font-bold tracking-normal text-muted">Pipeline</h3>
                 <ol className="mt-2 space-y-1.5">
                   {STEPS.map((s, idx) => {
                     const current = stepIndex(selected);
@@ -251,7 +251,7 @@ export default function Queue() {
 
               {selected.qualityIssues && selected.qualityIssues.length > 0 && (
                 <div className="mt-4">
-                  <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Quality findings ({selected.qualityIssues.length})</h3>
+                  <h3 className="font-display text-[11px] font-bold tracking-normal text-muted">Quality findings ({selected.qualityIssues.length})</h3>
                   <ul className="mt-2 space-y-1.5">
                     {selected.qualityIssues.map((q, i) => (
                       <li key={i} className={cn('rounded-control border px-3 py-2 text-[11px] leading-snug', q.severity === 'critical' || q.severity === 'high' ? 'border-burgundy/20 bg-burgundy/[0.04] text-wine' : 'border-gold/40 bg-gold-light/30 text-[#6d5324]')}>

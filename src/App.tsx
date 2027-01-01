@@ -1,13 +1,13 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bell, Home, ShieldCheck } from 'lucide-react';
-import Shell from './components/Shell';
+import { ArrowLeft, Bell, Home, ShieldCheck } from './components/icons';
 import { Badge, Btn } from './components/ui';
 import { useStore } from './lib/store';
 import { roleLabel } from './lib/utils';
 import type { Role } from './types';
 
 const Login = lazy(() => import('./pages/Login'));
+const Shell = lazy(() => import('./components/Shell'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Departments = lazy(() => import('./pages/Departments'));
 const Notifications = lazy(() => import('./pages/Notifications'));
@@ -115,15 +115,13 @@ function Forbidden({ roles, path }: { roles: Role[]; path: string }) {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-center px-2 py-10 text-center sm:py-16">
-      <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-panel bg-olive-50 text-olive-700 ring-8 ring-olive-50/60">
-        <ShieldCheck size={28} strokeWidth={1.8} aria-hidden="true" />
-      </div>
-      <Badge tone="gold" dot className="bg-ivory/80">403 · Role restriction</Badge>
+      <ShieldCheck size={27} className="mb-4 text-olive-700" aria-hidden="true" />
+      <Badge tone="gold" className="bg-ivory/80">403 · Role restriction</Badge>
       <h1 className="mt-4 font-display text-[25px] font-extrabold leading-tight tracking-[-0.03em] text-charcoal sm:text-[30px]">This workspace is not open for your role</h1>
       <p className="mt-3 max-w-lg text-[13px] leading-relaxed text-muted">{message}</p>
 
-      <div className="mt-5 w-full max-w-md rounded-panel border border-stone/70 bg-ivory px-4 py-3.5 text-left shadow-[var(--shadow-card)]">
-        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Current session</p>
+      <div className="mt-5 w-full max-w-md rounded-panel border border-stone/70 bg-ivory px-4 py-3.5 text-left">
+        <p className="text-[10px] font-bold tracking-normal text-muted">Current session</p>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[12.5px] font-semibold text-charcoal">{user.name}</p>
@@ -150,8 +148,7 @@ function NotFound() {
   const navigate = useNavigate();
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center px-2 py-12 text-center sm:py-20">
-      <p className="font-serif-display text-[64px] leading-none text-olive-200">404</p>
-      <Badge tone="neutral" className="mt-4">Page not found</Badge>
+      <Badge tone="neutral"><span aria-hidden="true">404</span> Page not found</Badge>
       <h1 className="mt-3 font-display text-[24px] font-extrabold tracking-[-0.03em] text-charcoal sm:text-[28px]">This page is not in the workspace</h1>
       <p className="mt-2 max-w-md text-[13px] leading-relaxed text-muted">The link may be outdated, or the page moved. Use the navigation to return to a valid workspace.</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">

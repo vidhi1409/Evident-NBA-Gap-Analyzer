@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, PageHead, PriorityBadge, ProgressBar } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -162,7 +162,7 @@ export default function Simulator() {
         eyebrow="Accreditation intelligence"
         title="Score simulator"
         description="Model how resolving selected gaps could move the provisional score using the same version-aware engine as the live assessment — without changing any stored record."
-        actions={<div className="flex flex-wrap gap-2"><Badge tone="gold" dot className="bg-ivory/80">Hypothetical · not an official NBA score</Badge><Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => { void loadCurrent(); toast('Live scoring and scenario projection refreshed.', 'info'); }} disabled={loading || busy}>Refresh</Btn></div>}
+        actions={<div className="flex flex-wrap gap-2"><Badge tone="gold" className="bg-ivory/80">Hypothetical · not an official NBA score</Badge><Btn variant="secondary" size="sm" icon={RefreshCw} onClick={() => { void loadCurrent(); toast('Live scoring and scenario projection refreshed.', 'info'); }} disabled={loading || busy}>Refresh</Btn></div>}
       />
 
       {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
@@ -177,46 +177,46 @@ export default function Simulator() {
           </Callout>
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.78fr)]">
-            <section className="olive-mesh paper-grain relative overflow-hidden rounded-panel p-5 text-ivory sm:p-7" aria-labelledby="sim-score-title">
-              <div className="relative z-10">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-gold-light/85"><span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" /> Scenario modeller · AY {state.selectedAcademicYear.replace('-', '–')}</span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-ivory/15 bg-white/[0.06] px-2.5 py-1 text-[10.5px] font-semibold text-ivory/70"><ShieldCheck size={11} aria-hidden="true" /> {framework?.label ?? current.frameworkLabel}</span>
+            <section className="card min-w-0 p-5 sm:p-6" aria-labelledby="sim-score-title">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone pb-3">
+                  <h2 id="sim-score-title" className="text-[14px] font-semibold text-charcoal">Scenario modeller · AY {state.selectedAcademicYear.replace('-', '–')}</h2>
+                  <Badge tone="neutral"><ShieldCheck size={14} aria-hidden="true" /> {framework?.label ?? current.frameworkLabel}</Badge>
                 </div>
 
                 <div className="mt-5 grid items-end gap-5 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.08fr)] md:gap-3">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory/45">Current provisional score</p>
-                    <p className="mt-1.5 font-display text-[56px] font-extrabold leading-[0.95] tracking-[-0.055em] text-ivory tabular sm:text-[66px]">{actualMarks}<span className="ml-1.5 font-display text-[19px] font-semibold tracking-normal text-ivory/40">/ {maxPossible}</span></p>
-                    <p className="mt-2.5 text-[11.5px] leading-snug text-ivory/50">{current.mode === 'provisional_baseline' ? 'Provisional baseline marks from the demonstration configuration.' : 'Estimated marks from configured typed rules and recorded inputs.'} Not an accreditation decision.</p>
+                    <p className="text-[12px] font-semibold text-muted">Current provisional score</p>
+                    <p className="mt-1.5 text-[40px] font-semibold leading-none text-charcoal tabular sm:text-[48px]">{actualMarks}<span className="ml-1.5 text-[17px] font-medium text-muted">/ {maxPossible}</span></p>
+                    <p className="mt-2.5 text-[11.5px] leading-snug text-muted">{current.mode === 'provisional_baseline' ? 'Provisional baseline marks from the demonstration configuration.' : 'Estimated marks from configured typed rules and recorded inputs.'} Not an accreditation decision.</p>
                   </div>
                   <div className="hidden flex-col items-center justify-center gap-2 pb-5 md:flex" aria-hidden="true">
-                    <span className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold tabular', gain > 0 ? 'bg-gold/25 text-gold-light' : 'bg-white/[0.07] text-ivory/50')}>{gain > 0 ? `+${displayGain}` : '+0'}</span>
-                    <span className="flex items-center gap-1 text-ivory/30"><span className="h-px w-7 bg-ivory/20" /><ArrowRight size={15} /></span>
-                    <span className="font-display text-[9px] font-bold uppercase tracking-[0.14em] text-ivory/35">modelled gain</span>
+                    <Badge tone={gain > 0 ? 'gold' : 'neutral'} className="tabular">{gain > 0 ? `+${displayGain}` : '+0'}</Badge>
+                    <ArrowRight size={16} className="text-muted" />
+                    <span className="text-[11px] font-medium text-muted">modelled gain</span>
                   </div>
-                  <div className="min-w-0 rounded-panel border border-ivory/15 bg-ivory/[0.07] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm sm:p-5">
-                    <div className="flex items-center justify-between gap-2"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-light/80">Projected scenario</p><TrendingUp size={16} className="text-gold-light" aria-hidden="true" /></div>
-                    <p className="mt-1.5 font-display text-[54px] font-extrabold leading-[0.95] tracking-[-0.055em] text-ivory tabular sm:text-[62px]" aria-live="polite">{displayProjected}<span className="ml-1.5 font-display text-[18px] font-semibold tracking-normal text-ivory/40">/ {maxPossible}</span></p>
+                  <div className="min-w-0 rounded-control border border-stone bg-cream p-4">
+                    <div className="flex items-center justify-between gap-2"><p className="text-[12px] font-semibold text-muted">Projected scenario</p><TrendingUp size={17} className="text-olive-700" aria-hidden="true" /></div>
+                    <p className="mt-1.5 text-[40px] font-semibold leading-none text-charcoal tabular sm:text-[48px]" aria-live="polite">{displayProjected}<span className="ml-1.5 text-[17px] font-medium text-muted">/ {maxPossible}</span></p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold tabular', gain > 0 ? 'bg-gold text-olive-950' : 'bg-white/10 text-ivory/60')}>{gain > 0 ? <TrendingUp size={11} aria-hidden="true" /> : null} {gain > 0 ? `+${gain} marks` : 'No actions selected'}</span>
-                      <span className="text-[10.5px] text-ivory/45">if {selectedIds.length} selected {selectedIds.length === 1 ? 'gap is' : 'gaps are'} resolved</span>
+                      <Badge tone={gain > 0 ? 'gold' : 'neutral'} className="tabular">{gain > 0 ? `+${gain} marks` : 'No actions selected'}</Badge>
+                      <span className="text-[11.5px] text-muted">if {selectedIds.length} selected {selectedIds.length === 1 ? 'gap is' : 'gaps are'} resolved</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-7">
-                  <div className="relative h-3 rounded-full bg-ivory/10">
-                    <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#8A9D63] to-sage transition-[width] duration-700" style={{ width: `${(actualMarks / maxPossible) * 100}%` }} />
-                    <div className="absolute inset-y-0 rounded-r-full bg-gradient-to-r from-gold to-gold-light transition-all duration-700" style={{ left: `${(actualMarks / maxPossible) * 100}%`, width: `${(gain / maxPossible) * 100}%` }} />
+                  <div className="relative h-2.5 overflow-hidden rounded-sm bg-linen">
+                    <div className="absolute inset-y-0 left-0 bg-olive-600 transition-[width] duration-300" style={{ width: `${(actualMarks / maxPossible) * 100}%` }} />
+                    <div className="absolute inset-y-0 bg-gold transition-all duration-300" style={{ left: `${(actualMarks / maxPossible) * 100}%`, width: `${(gain / maxPossible) * 100}%` }} />
                   </div>
-                  <div className="mt-2 flex justify-between font-display text-[10px] font-semibold text-ivory/35 tabular">{[0, 250, 500, 750, 1000].map((t) => <span key={t}>{t}</span>)}</div>
+                  <div className="mt-2 flex justify-between text-[11px] font-medium text-muted tabular">{[0, 250, 500, 750, 1000].map((t) => <span key={t}>{t}</span>)}</div>
                 </div>
 
-                <div className="mt-6 grid gap-4 border-t border-ivory/12 pt-5 sm:grid-cols-3 sm:gap-0">
-                  <div className="sm:pr-5"><p className="font-display text-[24px] font-extrabold leading-none tracking-[-0.035em] text-ivory tabular">{current.readiness}<span className="text-[13px] text-ivory/45">%</span></p><p className="mt-1.5 text-[11px] leading-snug text-ivory/50"><span className="font-semibold text-ivory/75">Evidence readiness</span> · separate from marks</p></div>
-                  <div className="sm:border-l sm:border-ivory/12 sm:px-5"><p className="font-display text-[24px] font-extrabold leading-none tracking-[-0.035em] text-ivory tabular">{current.provisional ? 'Provisional' : 'Rule-based'}</p><p className="mt-1.5 text-[11px] leading-snug text-ivory/50"><span className="font-semibold text-ivory/75">Calculation mode</span> · {current.frameworkId}</p></div>
-                  <div className="sm:border-l sm:border-ivory/12 sm:pl-5"><p className="font-display text-[24px] font-extrabold leading-none tracking-[-0.035em] text-gold-light tabular">{adjustments.length || selectedIds.length}<span className="text-[13px] text-ivory/45"> actions</span></p><p className="mt-1.5 text-[11px] leading-snug text-ivory/50"><span className="font-semibold text-ivory/75">Scenario only</span> · no records are modified</p></div>
+                <div className="mt-6 grid gap-4 border-t border-stone pt-4 sm:grid-cols-3 sm:gap-0">
+                  <div className="sm:pr-5"><p className="text-[22px] font-semibold leading-none text-charcoal tabular">{current.readiness}<span className="text-[13px] text-muted">%</span></p><p className="mt-1.5 text-[11px] leading-snug text-muted"><span className="font-semibold">Evidence readiness</span> · separate from marks</p></div>
+                  <div className="sm:border-l sm:border-stone sm:px-5"><p className="text-[22px] font-semibold leading-none text-charcoal">{current.provisional ? 'Provisional' : 'Rule-based'}</p><p className="mt-1.5 text-[11px] leading-snug text-muted"><span className="font-semibold">Calculation mode</span> · {current.frameworkId}</p></div>
+                  <div className="sm:border-l sm:border-stone sm:pl-5"><p className="text-[22px] font-semibold leading-none text-charcoal tabular">{adjustments.length || selectedIds.length}<span className="text-[13px] text-muted"> actions</span></p><p className="mt-1.5 text-[11px] leading-snug text-muted"><span className="font-semibold">Scenario only</span> · no records are modified</p></div>
                 </div>
               </div>
             </section>
@@ -345,7 +345,7 @@ export default function Simulator() {
               <ProgressBar value={projected} className="mt-3" label={`Projected score ${projected} of ${maxPossible}`} />
               {adjustments.length > 0 && (
                 <div className="mt-3 border-t border-stone/55 pt-3">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Applied scenario adjustments</p>
+                  <p className="text-[10px] font-bold tracking-normal text-muted">Applied scenario adjustments</p>
                   <ul className="mt-1.5 space-y-1.5">
                     {adjustments.map((a) => (
                       <li key={a.gapId} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-stone/60 bg-cream/40 px-2.5 py-2 text-[11px]">

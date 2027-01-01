@@ -19,7 +19,7 @@ import {
   Sparkles,
   TrendingUp,
   UploadCloud,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Area,
   CartesianGrid,
@@ -33,20 +33,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ChartTooltip, LegendDots, ReadinessRing } from '../components/Charts';
+import { ChartLegend, ChartTooltip, ReadinessRing, trendColors } from '../components/Charts';
 import { Badge, Btn, Tooltip } from '../components/ui';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { institutionSnapshots, useStore } from '../lib/store';
 import { cn, fmtDate, localDateIso, PRIORITY_ORDER, priorityLabel, scoreTone } from '../lib/utils';
 import type { CriterionId, Gap, Priority } from '../types';
-
-const PRIORITY_DOT: Record<Priority, string> = {
-  critical: 'bg-burgundy',
-  high: 'bg-terracotta',
-  medium: 'bg-gold',
-  low: 'bg-olive-400',
-};
 
 const PRIORITY_TEXT: Record<Priority, string> = {
   critical: 'text-burgundy',
@@ -269,7 +262,7 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {frameworkLabel && <Badge tone="gold" dot className="bg-gold-light/50">{frameworkLabel}</Badge>}
+          {frameworkLabel && <Badge tone="gold" className="bg-gold-light/50">{frameworkLabel}</Badge>}
           <Badge tone="olive" className="bg-ivory/80">AY {state.selectedAcademicYear.replace('-', '–')}</Badge>
           {role === 'hod' && <Badge tone="sage" className="bg-ivory/80">Department Head view</Badge>}
           {isAdmin && <Badge tone="olive" className="bg-ivory/80">Administrator view</Badge>}
@@ -277,7 +270,7 @@ export default function Dashboard() {
       </div>
 
       {/* Hero + next best actions */}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.62fr)_minmax(330px,0.78fr)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(380px,1fr)]">
         <section className="card flex flex-col gap-5 border-t-2 border-t-olive-600 p-5 sm:p-6" aria-labelledby="hero-greeting">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone pb-3">
             <span className="text-[12px] font-semibold text-olive-800">
@@ -288,7 +281,7 @@ export default function Dashboard() {
             </span>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(156px,auto)] sm:items-center">
+          <div className="grid flex-1 gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(156px,auto)] sm:items-center">
             <div className="min-w-0">
               <h2 id="hero-greeting" className="font-display text-[23px] font-extrabold leading-tight tracking-[-0.025em] text-charcoal sm:text-[27px]">
                 {t('Welcome, {name}', { name: firstName })}
@@ -317,7 +310,7 @@ export default function Dashboard() {
             </div>
 
             <div className="flex flex-col items-center justify-center gap-2">
-              <ReadinessRing value={heroReadiness} size={154} stroke={9} compact tone="olive" label={heroRingLabel} sublabel={heroRingSub} />
+              <ReadinessRing value={heroReadiness} label={heroRingLabel} sublabel={heroRingSub} />
               <div className="inline-flex items-center gap-1.5 text-center text-[11px] font-medium text-muted">
                 <TrendingUp size={13} className="shrink-0 text-olive-700" aria-hidden="true" />
                 {isHod ? 'C1–C7 weighted coverage' : baselineSummary}
@@ -351,7 +344,7 @@ export default function Dashboard() {
                 className="group flex w-full items-start gap-3 px-2 py-2.5 text-left transition-colors hover:bg-olive-50/60"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-bold uppercase tracking-[0.1em]">
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-bold tracking-normal">
                     <span className={PRIORITY_TEXT[a.priority]}>{a.label}</span>
                     <span className="text-muted/40">·</span>
                     <span className="text-muted">{a.criterion} · {a.dept}</span>
@@ -379,20 +372,20 @@ export default function Dashboard() {
       <section aria-label="Key readiness indicators" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {kpis.map((k) => {
           const styleMap: Record<string, string> = {
-            sage: 'bg-olive-50 text-olive-700',
-            gold: 'bg-gold-light/60 text-olive-900',
-            cream: 'bg-cream text-muted',
-            terra: 'bg-terracotta/15 text-[#8a452f]',
-            linen: 'bg-cream text-muted',
-            olive: 'bg-olive-100 text-olive-900',
+            sage: 'text-forest',
+            gold: 'text-muted',
+            cream: 'text-muted',
+            terra: 'text-burgundy',
+            linen: 'text-muted',
+            olive: 'text-olive-800',
           };
           return (
             <div key={k.label} className="card flex min-w-0 flex-col justify-between p-3.5">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-[12px] font-semibold leading-snug text-muted">{k.label}</p>
                 <Tooltip text={k.tip} align="end">
-                  <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-control', styleMap[k.tone])} tabIndex={0} aria-label={k.tip}>
-                    <k.icon size={15} strokeWidth={1.9} aria-hidden="true" />
+                  <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center', styleMap[k.tone])} tabIndex={0} aria-label={k.tip}>
+                    <k.icon size={17} aria-hidden="true" />
                   </span>
                 </Tooltip>
               </div>
@@ -413,7 +406,7 @@ export default function Dashboard() {
       </p>
 
       {early && early.warnings.length > 0 && (
-        <section className="rounded-panel border border-terracotta/25 bg-[#FBF4EC] px-4 py-3.5 shadow-[var(--shadow-card)]" aria-labelledby="early-warning-title">
+        <section className="rounded-panel border border-terracotta/25 bg-[#FBF4EC] px-4 py-3.5" aria-labelledby="early-warning-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-control bg-[#F8EAE3] text-[#8a452f]"><AlertTriangle size={16} aria-hidden="true" /></span>
@@ -524,7 +517,7 @@ export default function Dashboard() {
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="font-display text-[28px] font-extrabold leading-none tracking-[-0.04em] text-charcoal tabular">{gapTotal}</span>
-                <span className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">open gaps</span>
+                <span className="mt-1 text-[9.5px] font-bold tracking-normal text-muted">open gaps</span>
               </div>
             </div>
             <ul className="space-y-2.5">
@@ -561,18 +554,12 @@ export default function Dashboard() {
               <h2 id="cw-trend-title" className="section-title mt-1">Progress trend</h2>
               <p className="mt-1 text-[12px] text-muted">Readiness and illustrative marks across preserved snapshots.</p>
             </div>
-            <LegendDots items={[{ label: 'Readiness', color: '#556B2F' }, { label: 'Illustrative marks', color: '#BA9655' }]} />
+            <ChartLegend items={[{ label: 'Readiness', color: trendColors.readiness }, { label: 'Illustrative marks', color: trendColors.marks }]} />
           </div>
           <div className="mt-5 h-[248px] w-full min-w-0" role="img" aria-label={`Progress trend. Today ${metrics.readiness}% and ${metrics.marks} marks.`}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={trend} margin={{ top: 8, right: 2, left: -12, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#788B50" stopOpacity={0.34} />
-                    <stop offset="100%" stopColor="#788B50" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#E6E1D3" strokeDasharray="3 5" vertical={false} />
+                <CartesianGrid stroke="var(--color-stone)" vertical={false} />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tickMargin={10} />
                 <YAxis yAxisId="left" domain={[0, 100]} tickFormatter={(v) => `${v}%`} axisLine={false} tickLine={false} width={42} />
                 <YAxis yAxisId="right" orientation="right" domain={[0, metrics.maxMarks]} axisLine={false} tickLine={false} width={36} />
@@ -583,8 +570,8 @@ export default function Dashboard() {
                     />
                   }
                 />
-                <Area yAxisId="left" type="monotone" dataKey="readiness" name="Readiness" stroke="#556B2F" strokeWidth={2.5} fill="url(#trendFill)" dot={{ r: 4, fill: '#556B2F', stroke: '#FDFBF5', strokeWidth: 2 }} activeDot={{ r: 6, stroke: '#FDFBF5', strokeWidth: 2 }} animationDuration={700} />
-                <Line yAxisId="right" type="monotone" dataKey="marks" name="Illustrative marks" stroke="#BA9655" strokeWidth={2} dot={{ r: 3.5, fill: '#BA9655', stroke: '#FDFBF5', strokeWidth: 1.5 }} activeDot={{ r: 5 }} animationDuration={700} />
+                <Area yAxisId="left" type="monotone" dataKey="readiness" name="Readiness" stroke={trendColors.readiness} strokeWidth={2} fill={trendColors.readiness} fillOpacity={0.08} dot={{ r: 3 }} activeDot={{ r: 5 }} animationDuration={350} />
+                <Line yAxisId="right" type="monotone" dataKey="marks" name="Illustrative marks" stroke={trendColors.marks} strokeDasharray="5 4" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} animationDuration={350} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -630,7 +617,7 @@ export default function Dashboard() {
                       complete ? 'bg-olive-600 text-ivory' : current ? 'bg-gold text-olive-950' : 'border border-stone bg-linen text-muted',
                     )}
                   >
-                    {complete ? <CheckCircle2 size={13} strokeWidth={2.4} aria-hidden="true" /> : current ? <span className="h-2 w-2 rounded-full bg-olive-950" aria-hidden="true" /> : <span className="h-1.5 w-1.5 rounded-full bg-muted/50" aria-hidden="true" />}
+                    {complete ? <CheckCircle2 size={15} aria-hidden="true" /> : <Clock size={15} aria-hidden="true" />}
                   </span>
                   <div className="min-w-0 flex-1 pb-0.5">
                     <div className="flex flex-wrap items-center justify-between gap-x-2">
@@ -640,7 +627,7 @@ export default function Dashboard() {
                     <p className="mt-0.5 text-[11px] leading-snug text-muted">{m.description}</p>
                     {current && metrics.daysRemaining !== null && (
                       <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-gold-light/45 px-2 py-0.5 text-[10px] font-bold text-[#6d5324]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" /> In progress · {metrics.daysRemaining} days left
+                        In progress · {metrics.daysRemaining} days left
                       </span>
                     )}
                   </div>
@@ -696,7 +683,7 @@ export default function Dashboard() {
                 <caption className="sr-only">Department readiness heatmap: verified evidence coverage by department and criterion.</caption>
                 <thead>
                   <tr>
-                    <th scope="col" className="w-[150px] px-1 pb-1 text-left font-display text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Department</th>
+                    <th scope="col" className="w-[150px] px-1 pb-1 text-left font-display text-[10px] font-bold tracking-normal text-muted">Department</th>
                     {programCriteria.map((c) => (
                       <th key={c.id} scope="col" className="px-1 pb-1 text-center">
                         <Tooltip text={`${c.name} · ${c.maxMarks} marks`}>
@@ -704,7 +691,7 @@ export default function Dashboard() {
                         </Tooltip>
                       </th>
                     ))}
-                    <th scope="col" className="px-1 pb-1 text-right font-display text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Overall</th>
+                    <th scope="col" className="px-1 pb-1 text-right font-display text-[10px] font-bold tracking-normal text-muted">Overall</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -756,7 +743,7 @@ export default function Dashboard() {
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Heatmap legend">
-                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Coverage</span>
+                <span className="text-[10px] font-bold tracking-normal text-muted">Coverage</span>
                 {[
                   { c: 'bg-[#52682F]', l: 'Strong 75%+' },
                   { c: 'bg-[#9DB07C]', l: 'Satisfactory 65–74%' },

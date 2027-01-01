@@ -12,7 +12,7 @@ import {
   Layers,
   ShieldCheck,
   Sparkles,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Badge,
   Btn,
@@ -76,7 +76,7 @@ export default function Criteria() {
         description="The nine-criterion reference structure, with illustrative marks, verified coverage, checklist items and linked evidence."
         actions={
           <>
-            <Badge tone="gold" dot className="bg-ivory/80">{framework?.status === 'provisional' ? 'Provisional framework' : 'Working framework'}</Badge>
+            <Badge tone="gold" className="bg-ivory/80">{framework?.status === 'provisional' ? 'Provisional framework' : 'Working framework'}</Badge>
             {user.role === 'admin' && <Btn variant="secondary" icon={ShieldCheck} onClick={() => navigate('/admin/framework')}>Framework settings</Btn>}
           </>
         }
@@ -177,8 +177,8 @@ export default function Criteria() {
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-display text-[15px] font-extrabold leading-snug tracking-[-0.02em] text-charcoal sm:text-[16px]">{c.name}</span>
                     <Badge tone={c.kind === 'program' ? 'olive' : 'gold'}>{c.kind === 'program' ? 'Program-level' : 'Institution-level'}</Badge>
-                    {pending.length > 0 && <Badge tone="gold" dot>{pending.length} pending review</Badge>}
-                    {gaps.length > 0 && <Badge tone="terra" dot>{gaps.length} open gap{gaps.length === 1 ? '' : 's'}</Badge>}
+                    {pending.length > 0 && <Badge tone="gold">{pending.length} pending review</Badge>}
+                    {gaps.length > 0 && <Badge tone="terra">{gaps.length} open gap{gaps.length === 1 ? '' : 's'}</Badge>}
                   </span>
                   <span className="mt-1.5 hidden max-w-3xl text-[12px] leading-relaxed text-muted sm:block">{c.description}</span>
                   <span className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:max-w-[560px]">

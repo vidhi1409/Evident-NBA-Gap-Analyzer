@@ -19,14 +19,16 @@ import {
   Clock,
   File,
   FileCheck2,
+  FileCsv,
+  FileDoc,
   FileImage,
+  FilePdf,
   FileSpreadsheet,
-  FileText,
   Info,
   Loader2,
   X,
   XCircle,
-} from 'lucide-react';
+} from './icons';
 import type { EvidenceFileType, EvidenceStatus, GapStatus, Priority } from '../types';
 import { cn, fileTypeLabel, gapStatusLabel, priorityLabel } from '../lib/utils';
 
@@ -56,9 +58,9 @@ export function Btn({
       className={cn('btn', `btn-${variant}`, size === 'sm' && 'btn-sm', size === 'lg' && 'btn-lg', className)}
       {...rest}
     >
-      {Icon && <Icon size={size === 'sm' ? 14 : 16} strokeWidth={2.1} aria-hidden="true" />}
+      {Icon && <Icon size={size === 'sm' ? 14 : 16} aria-hidden="true" />}
       {children}
-      {IconRight && <IconRight size={size === 'sm' ? 14 : 16} strokeWidth={2.1} aria-hidden="true" />}
+      {IconRight && <IconRight size={size === 'sm' ? 14 : 16} aria-hidden="true" />}
     </button>
   );
 }
@@ -86,19 +88,12 @@ export function Badge({
   tone = 'neutral',
   children,
   className,
-  dot = false,
 }: {
   tone?: BadgeTone;
   children: ReactNode;
   className?: string;
-  dot?: boolean;
 }) {
-  return (
-    <span className={cn('chip', `chip-${tone}`, className)}>
-      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" aria-hidden="true" />}
-      {children}
-    </span>
-  );
+  return <span className={cn('chip', `chip-${tone}`, className)}>{children}</span>;
 }
 
 export function DocStatusBadge({ status, small = false }: { status: EvidenceStatus; small?: boolean }) {
@@ -113,7 +108,7 @@ export function DocStatusBadge({ status, small = false }: { status: EvidenceStat
   const { tone, label, Icon } = map[status];
   return (
     <span className={cn('chip', `chip-${tone}`, small && 'px-2 py-0.5 text-[10px]')}>
-      <Icon size={12} strokeWidth={2.2} className={status === 'processing' ? 'animate-spin-slow' : undefined} aria-hidden="true" />
+      <Icon size={14} className={status === 'processing' ? 'animate-spin-slow' : undefined} aria-hidden="true" />
       {label}
     </span>
   );
@@ -122,7 +117,7 @@ export function DocStatusBadge({ status, small = false }: { status: EvidenceStat
 export function PriorityBadge({ priority }: { priority: Priority }) {
   const tone: Record<Priority, BadgeTone> = { critical: 'danger', high: 'terra', medium: 'gold', low: 'neutral' };
   return (
-    <Badge tone={tone[priority]} dot>
+    <Badge tone={tone[priority]}>
       {priorityLabel(priority)}
     </Badge>
   );
@@ -131,7 +126,7 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
 export function GapStatusBadge({ status }: { status: GapStatus }) {
   const tone: Record<GapStatus, BadgeTone> = { open: 'gold', in_progress: 'olive', resolved: 'sage' };
   return (
-    <Badge tone={tone[status]} dot>
+    <Badge tone={tone[status]}>
       {gapStatusLabel(status)}
     </Badge>
   );
@@ -273,7 +268,7 @@ export function Segmented<T extends string>({
             className={cn(
               'inline-flex items-center gap-1.5 rounded-control font-display font-bold transition-all duration-200',
               size === 'sm' ? 'px-2.5 py-1.5 text-[11.5px]' : 'px-3.5 py-2 text-[12.5px]',
-              active ? 'bg-ivory text-olive-900 shadow-[0_3px_10px_-4px_rgba(48,56,44,0.28)]' : 'text-muted hover:text-charcoal',
+              active ? 'bg-ivory text-olive-900' : 'text-muted hover:text-charcoal',
             )}
           >
             {o.label}
@@ -372,7 +367,7 @@ export function Modal({
   if (!open) return null;
   const width = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-6" role="presentation">
+    <div className="workspace-overlay fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-6" role="presentation">
       <div className="absolute inset-0 bg-olive-950/55 backdrop-blur-[3px] animate-fade-in" onClick={onClose} />
       <div
         ref={ref}
@@ -424,7 +419,7 @@ export function Drawer({
   const titleId = useId();
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[85]" role="presentation">
+    <div className="workspace-overlay fixed inset-0 z-[85]" role="presentation">
       <div className="absolute inset-0 bg-olive-950/45 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />
       <aside
         ref={ref}
@@ -578,16 +573,14 @@ export function EmptyState({
   compact?: boolean;
 }) {
   const tones = {
-    olive: 'bg-olive-50 text-olive-700 ring-olive-100',
-    gold: 'bg-gold-light/45 text-gold-dark ring-gold-light/70',
-    danger: 'bg-burgundy/10 text-burgundy ring-burgundy/15',
+    olive: 'text-muted',
+    gold: 'text-gold-dark',
+    danger: 'text-burgundy',
   };
   return (
-    <div className={cn('flex flex-col items-center justify-center text-center', compact ? 'px-4 py-8' : 'px-6 py-14')}>
-      <div className={cn('mb-4 flex h-13 w-13 items-center justify-center rounded-2xl ring-8', tones[tone])} style={{ width: 52, height: 52 }}>
-        <Icon size={23} strokeWidth={1.8} aria-hidden="true" />
-      </div>
-      <h3 className="font-display text-[16px] font-extrabold tracking-[-0.02em] text-charcoal">{title}</h3>
+    <div className={cn('flex flex-col items-center justify-center text-center', compact ? 'px-4 py-6' : 'px-6 py-10')}>
+      <Icon size={26} className={cn('mb-3', tones[tone])} aria-hidden="true" />
+      <h3 className="font-display text-[17px] font-semibold text-charcoal">{title}</h3>
       <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">{description}</p>
       {action && <div className="mt-4 flex flex-wrap items-center justify-center gap-2">{action}</div>}
     </div>
@@ -608,18 +601,18 @@ export function Callout({
   className?: string;
 }) {
   const cfg = {
-    info: { wrap: 'border-olive-100 bg-olive-50/70 text-olive-900', Icon: Info },
-    success: { wrap: 'border-sage bg-sage/35 text-forest', Icon: CheckCircle2 },
-    warning: { wrap: 'border-gold-light bg-gold-light/35 text-[#6d5324]', Icon: AlertTriangle },
-    danger: { wrap: 'border-burgundy/20 bg-burgundy/[0.07] text-wine', Icon: AlertCircle },
-    gold: { wrap: 'border-gold/30 bg-gold-light/25 text-[#6d5324]', Icon: Info },
+    info: { wrap: 'border-s-olive-600 bg-cream', icon: 'text-olive-700', Icon: Info },
+    success: { wrap: 'border-s-forest bg-forest/5', icon: 'text-forest', Icon: CheckCircle2 },
+    warning: { wrap: 'border-s-gold bg-gold-light/35', icon: 'text-gold-dark', Icon: AlertTriangle },
+    danger: { wrap: 'border-s-burgundy bg-burgundy/5', icon: 'text-burgundy', Icon: AlertCircle },
+    gold: { wrap: 'border-s-gold bg-gold-light/25', icon: 'text-gold-dark', Icon: Info },
   }[tone];
   return (
-    <div className={cn('flex items-start gap-3 rounded-panel border px-3.5 py-3', cfg.wrap, className)}>
-      <cfg.Icon size={16} className="mt-[2px] shrink-0" strokeWidth={2} aria-hidden="true" />
+    <div className={cn('flex items-start gap-3 rounded-control border border-stone border-s-[3px] px-3.5 py-3 text-charcoal', cfg.wrap, className)}>
+      <cfg.Icon size={18} className={cn('mt-0.5 shrink-0', cfg.icon)} aria-hidden="true" />
       <div className="min-w-0 flex-1 text-[12.5px] leading-relaxed">
         {title && <p className="font-display text-[12.5px] font-bold">{title}</p>}
-        <div className={title ? 'mt-0.5 opacity-90' : ''}>{children}</div>
+        <div className={title ? 'mt-0.5 text-muted' : ''}>{children}</div>
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -643,8 +636,8 @@ export function Avatar({
     <span
       title={title}
       aria-hidden={title ? undefined : true}
-      className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-display font-bold text-ivory ring-2 ring-ivory/70', className)}
-      style={{ width: size, height: size, background: accent, fontSize: Math.round(size * 0.34) }}
+      className={cn('inline-flex shrink-0 items-center justify-center rounded-full border border-stone font-display font-semibold text-charcoal', className)}
+      style={{ width: size, height: size, background: `color-mix(in srgb, ${accent} 12%, var(--color-ivory))`, fontSize: Math.round(size * 0.38) }}
     >
       {initials}
     </span>
@@ -652,18 +645,12 @@ export function Avatar({
 }
 
 export function FileTypeIcon({ type, size = 'md' }: { type: EvidenceFileType; size?: 'sm' | 'md' | 'lg' }) {
-  const config = {
-    pdf: { Icon: FileText, cls: 'bg-[#B76B51]/12 text-[#9b543e]' },
-    xlsx: { Icon: FileSpreadsheet, cls: 'bg-forest/10 text-forest' },
-    csv: { Icon: FileSpreadsheet, cls: 'bg-forest/10 text-forest' },
-    docx: { Icon: FileText, cls: 'bg-[#4f6b9a]/10 text-[#46618f]' },
-    image: { Icon: FileImage, cls: 'bg-gold-light/60 text-gold-dark' },
-  }[type] ?? { Icon: File, cls: 'bg-linen text-muted' };
-  const dims = { sm: 'h-8 w-8 rounded-control', md: 'h-10 w-10 rounded-control', lg: 'h-14 w-14 rounded-panel' }[size];
-  const iconSize = { sm: 15, md: 18, lg: 24 }[size];
+  const Icon = { pdf: FilePdf, xlsx: FileSpreadsheet, csv: FileCsv, docx: FileDoc, image: FileImage }[type] ?? File;
+  const dims = { sm: 'h-7 w-7', md: 'h-9 w-9', lg: 'h-12 w-12' }[size];
+  const iconSize = { sm: 16, md: 20, lg: 26 }[size];
   return (
-    <span className={cn('relative inline-flex shrink-0 items-center justify-center', dims, config.cls)} title={fileTypeLabel(type)}>
-      <config.Icon size={iconSize} strokeWidth={1.9} aria-hidden="true" />
+    <span className={cn('inline-flex shrink-0 items-center justify-center rounded-control border border-stone bg-cream text-olive-800', dims)} title={fileTypeLabel(type)}>
+      <Icon size={iconSize} aria-hidden="true" />
     </span>
   );
 }
@@ -716,7 +703,7 @@ export function CheckItem({ checked, children }: { checked: boolean; children: R
         )}
         aria-hidden="true"
       >
-        <Check size={11} strokeWidth={3} />
+        <Check size={11} />
       </span>
       <span className={cn('text-[12.5px] leading-snug', checked ? 'text-charcoal' : 'text-muted')}>{children}</span>
     </div>

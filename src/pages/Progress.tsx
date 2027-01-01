@@ -10,7 +10,7 @@ import {
   Flag,
   Info,
   TrendingUp,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Area,
   Bar,
@@ -24,7 +24,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ChartTooltip, LegendDots } from '../components/Charts';
+import { ChartLegend, ChartTooltip, trendColors } from '../components/Charts';
 import { Badge, Btn, Callout, PageHead, PriorityBadge, ProgressBar, SelectInput } from '../components/ui';
 import { institutionSnapshots, useStore } from '../lib/store';
 import { cn, fmtDate, localDateIso, PRIORITY_ORDER } from '../lib/utils';
@@ -157,7 +157,7 @@ export default function Progress() {
             <h2 id="prog-timeline-title" className="section-title mt-1">Milestone timeline</h2>
             <p className="mt-1 text-[12px] text-muted">{hasDeadline ? `${fmtDate(state.settings.deadline)} · ${metrics.daysRemaining} days remaining` : 'No deadline set'}</p>
           </div>
-          {state.milestones.some((milestone) => milestone.state === 'current') && <Badge tone="gold" dot className="bg-gold-light/45">In progress</Badge>}
+          {state.milestones.some((milestone) => milestone.state === 'current') && <Badge tone="gold" className="bg-gold-light/45">In progress</Badge>}
         </div>
 
         <div className="mt-6 grid gap-5 md:grid-cols-4 md:gap-3">
@@ -173,15 +173,14 @@ export default function Progress() {
                       complete ? 'bg-olive-600 text-ivory' : current ? 'bg-gold text-olive-950' : 'border border-stone bg-linen text-muted',
                     )}
                   >
-                    {complete ? <CheckCircle2 size={16} strokeWidth={2.4} aria-hidden="true" /> : current ? <span className="h-2.5 w-2.5 rounded-full bg-olive-950" aria-hidden="true" /> : <span className="font-display text-[11px] font-extrabold">{i + 1}</span>}
-                    {current && <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-gold/40" aria-hidden="true" />}
+                    {complete ? <CheckCircle2 size={16} aria-hidden="true" /> : current ? <Clock size={16} aria-hidden="true" /> : <span className="text-[12px] font-semibold">{i + 1}</span>}
                   </span>
                   {i < state.milestones.length - 1 && (
                     <span className={cn('h-[2px] flex-1 rounded-full md:-mr-5', complete ? 'bg-olive-500/70' : 'bg-stone')} aria-hidden="true" />
                   )}
                 </div>
                 <div className={cn('mt-3 h-[calc(100%-44px)] rounded-panel border p-3.5', current ? 'border-gold/45 bg-gold-light/25' : complete ? 'border-stone/60 bg-cream/35' : 'border-dashed border-stone bg-cream/20')}>
-                  <p className={cn('font-display text-[9.5px] font-bold uppercase tracking-[0.14em]', current ? 'text-gold-dark' : complete ? 'text-olive-700' : 'text-muted/70')}>
+                  <p className={cn('font-display text-[9.5px] font-bold tracking-normal', current ? 'text-gold-dark' : complete ? 'text-olive-700' : 'text-muted/70')}>
                     {m.short} · {fmtDate(m.date, { day: 'numeric', month: 'short', year: 'numeric' })}
                   </p>
                   <p className={cn('mt-1.5 font-display text-[13px] font-extrabold leading-snug', current ? 'text-charcoal' : complete ? 'text-charcoal/85' : 'text-muted')}>{m.label.replace(' — ', ' · ')}</p>
@@ -207,24 +206,18 @@ export default function Progress() {
               <h2 id="prog-trend-title" className="section-title mt-1">Readiness &amp; illustrative marks trend</h2>
               <p className="mt-1 text-[12px] text-muted">Preserved snapshots show the journey from baseline to the live workspace.</p>
             </div>
-            <LegendDots items={[{ label: 'Evidence readiness', color: '#556B2F' }, { label: 'Illustrative marks', color: '#BA9655' }]} />
+            <ChartLegend items={[{ label: 'Evidence readiness', color: trendColors.readiness }, { label: 'Illustrative marks', color: trendColors.marks }]} />
           </div>
           <div className="mt-5 h-[270px] w-full" role="img" aria-label={`Readiness and marks trend across checkpoints: ${trendData.map((d) => `${d.name} ${d.readiness} percent, ${d.marks} marks`).join('; ')}.`}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={trendData} margin={{ top: 8, right: 0, left: -12, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="progressFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#788B50" stopOpacity={0.32} />
-                    <stop offset="100%" stopColor="#788B50" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#E6E1D3" strokeDasharray="3 5" vertical={false} />
+                <CartesianGrid stroke="var(--color-stone)" vertical={false} />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tickMargin={10} />
                 <YAxis yAxisId="left" domain={[0, 100]} tickFormatter={(v) => `${v}%`} axisLine={false} tickLine={false} width={42} />
                 <YAxis yAxisId="right" orientation="right" domain={[0, metrics.maxMarks]} axisLine={false} tickLine={false} width={38} />
                 <ReTooltip content={<ChartTooltip formatter={(value, name) => (name === 'Readiness' ? `${value}%` : `${value} / ${metrics.maxMarks}`)} />} />
-                <Area yAxisId="left" type="monotone" dataKey="readiness" name="Readiness" stroke="#556B2F" strokeWidth={2.5} fill="url(#progressFill)" dot={{ r: 4, fill: '#556B2F', stroke: '#FDFBF5', strokeWidth: 2 }} activeDot={{ r: 6, stroke: '#FDFBF5', strokeWidth: 2 }} />
-                <Line yAxisId="right" type="monotone" dataKey="marks" name="Illustrative marks" stroke="#BA9655" strokeWidth={2} dot={{ r: 3.5, fill: '#BA9655', stroke: '#FDFBF5', strokeWidth: 1.5 }} activeDot={{ r: 5 }} />
+                <Area yAxisId="left" type="monotone" dataKey="readiness" name="Readiness" stroke={trendColors.readiness} strokeWidth={2} fill={trendColors.readiness} fillOpacity={0.08} dot={{ r: 3 }} activeDot={{ r: 5 }} animationDuration={350} />
+                <Line yAxisId="right" type="monotone" dataKey="marks" name="Illustrative marks" stroke={trendColors.marks} strokeDasharray="5 4" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} animationDuration={350} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -318,7 +311,7 @@ export default function Progress() {
             <table className="w-full text-left text-[11.5px]">
               <caption className="sr-only">Open and resolved gaps at each checkpoint.</caption>
               <thead>
-                <tr className="border-b border-stone/60 bg-cream/55 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">
+                <tr className="border-b border-stone/60 bg-cream/55 text-[9.5px] font-bold tracking-normal text-muted">
                   <th scope="col" className="px-3 py-2">Checkpoint</th>
                   <th scope="col" className="px-2 py-2 text-right">Evidence</th>
                   <th scope="col" className="px-2 py-2 text-right">Open gaps</th>
@@ -347,7 +340,7 @@ export default function Progress() {
               <h2 id="prog-dept-title" className="section-title mt-1">Readiness by department</h2>
               <p className="mt-1 text-[12px] text-muted">Current department readiness and institution-wide reference values.</p>
             </div>
-            <LegendDots items={[
+            <ChartLegend items={[
               ...(baseline === undefined ? [] : [{ label: `Baseline ${baseline}%`, color: '#C6D2AE' }]),
               { label: 'Institution now', color: '#BA9655' },
             ]} />
@@ -403,9 +396,9 @@ export default function Progress() {
             {checkpointCards.map((c) => {
               const current = c.state === 'current';
               return (
-                <article key={c.id} className={cn('flex flex-col rounded-panel border p-4 shadow-[var(--shadow-card)]', current ? 'border-gold/45 bg-gold-light/20' : 'border-stone/70 bg-ivory')}>
+                <article key={c.id} className={cn('flex flex-col rounded-panel border p-4', current ? 'border-gold/45 bg-gold-light/20' : 'border-stone/70 bg-ivory')}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={cn('font-display text-[9.5px] font-bold uppercase tracking-[0.14em]', current ? 'text-gold-dark' : 'text-olive-700')}>{c.phase}</span>
+                    <span className={cn('font-display text-[9.5px] font-bold tracking-normal', current ? 'text-gold-dark' : 'text-olive-700')}>{c.phase}</span>
                     <span className={cn('rounded-full px-2 py-0.5 text-[9.5px] font-bold', current ? 'bg-gold text-olive-950' : 'bg-sage/60 text-forest')}>{current ? 'In progress' : 'Complete'}</span>
                   </div>
                   <p className="mt-1.5 font-display text-[13px] font-extrabold leading-snug text-charcoal">{c.title}</p>

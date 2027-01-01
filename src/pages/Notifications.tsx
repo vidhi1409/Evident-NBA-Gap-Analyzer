@@ -12,7 +12,7 @@ import {
   GitCompareArrows,
   Info,
   Settings,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, EmptyState, PageHead, Segmented } from '../components/ui';
 import { useStore } from '../lib/store';
 import { cn, fmtRelative } from '../lib/utils';
@@ -98,7 +98,7 @@ export default function Notifications() {
           { label: 'Read', value: readCount, sub: 'Already reviewed', cls: 'bg-ivory border-stone/70 text-charcoal' },
           { label: 'In your view', value: visibleAll.length, sub: user.role === 'coordinator' ? 'All workspace updates' : 'Filtered for your role', cls: 'bg-olive-50/70 border-olive-100 text-olive-900' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4', s.cls)}>
             <p className="text-[11px] font-semibold opacity-70">{s.label}</p>
             <p className="mt-2 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 hidden text-[10.5px] opacity-60 sm:block">{s.sub}</p>
@@ -130,16 +130,15 @@ export default function Notifications() {
             const unread = !n.readAt;
             return (
               <li key={n.id}>
-                <article className={cn('group flex items-start gap-3.5 rounded-panel border px-4 py-4 shadow-[var(--shadow-card)] transition-all duration-200 sm:px-5', unread ? 'border-gold/35 bg-ivory' : 'border-stone/65 bg-ivory/70')}>
+                <article className={cn('group flex items-start gap-3.5 rounded-panel border px-4 py-4 transition-all duration-200 sm:px-5', unread ? 'border-gold/35 bg-ivory' : 'border-stone/65 bg-ivory/70')}>
                   <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-control', meta.tone)}>
-                    <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
+                    <Icon size={18} aria-hidden="true" />
                   </span>
                   <button type="button" onClick={() => openNotification(n)} className="min-w-0 flex-1 text-left focus-visible:outline-none">
                     <div className="flex flex-wrap items-center gap-2">
-                      {unread && <span className="h-2 w-2 rounded-full bg-gold" aria-label="Unread" />}
                       <span className={cn('font-display text-[13px] font-bold leading-snug tracking-[-0.01em] sm:text-[13.5px]', unread ? 'text-charcoal' : 'text-charcoal/75')}>{n.title}</span>
                       <Badge tone="neutral" className="px-2 py-0.5 text-[9.5px]">{meta.label}</Badge>
-                        {unread ? <span className="rounded-full bg-gold-light/45 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#6d5324]">Unread</span> : <span className="text-[10px] font-semibold text-muted">Read</span>}
+                        {unread ? <Badge tone="olive">Unread</Badge> : <span className="text-[11px] font-medium text-muted">Read</span>}
                     </div>
                     <p className={cn('mt-1.5 text-[12.5px] leading-relaxed', unread ? 'text-charcoal/80' : 'text-muted')}>{n.body}</p>
                     <p className="mt-2 text-[10.5px] text-muted">{fmtRelative(n.createdAt)} · {n.readAt ? `Read ${fmtRelative(n.readAt)}` : 'Not yet read'}</p>

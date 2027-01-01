@@ -12,7 +12,7 @@ import {
   Info,
   Link2,
   ShieldCheck,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Badge,
   Btn,
@@ -126,7 +126,7 @@ export default function Conflicts() {
         eyebrow="Evidence management"
         title="Duplicate & version conflicts"
         description="Compare files that describe the same evidence, choose the version to retain, and preserve every historical record."
-        actions={<Badge tone={openCount > 0 ? 'gold' : 'sage'} dot className="bg-ivory/80">{openCount} open · {groups.length - openCount} resolved</Badge>}
+        actions={<Badge tone={openCount > 0 ? 'gold' : 'sage'} className="bg-ivory/80">{openCount} open · {groups.length - openCount} resolved</Badge>}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -136,10 +136,10 @@ export default function Conflicts() {
           { label: 'Version conflicts', value: groups.filter((g) => g.type === 'version' && g.status === 'open').length, sub: 'Older and newer records coexist', icon: Files, cls: 'bg-[#EEF2E6] border-olive-100 text-olive-900' },
           { label: 'Resolved & archived', value: groups.filter((g) => g.status === 'resolved').length, sub: 'Nothing was deleted', icon: CheckCircle2, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4', s.cls)}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
-              <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
+              <s.icon size={17} aria-hidden="true" />
             </div>
             <p className="mt-2.5 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 text-[11px] opacity-65">{s.sub}</p>
@@ -170,12 +170,12 @@ export default function Conflicts() {
                       aria-current={active ? 'true' : undefined}
                       className={cn(
                         'w-full rounded-panel border px-3.5 py-3 text-left transition-all duration-200',
-                        active ? 'border-olive-400 bg-olive-50 shadow-[0_8px_20px_-18px_rgba(65,79,43,0.9)] ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
+                        active ? 'border-olive-400 bg-olive-50 ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5">
-                          <span className="font-display text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted">{g.id}</span>
+                          <span className="font-display text-[10px] font-extrabold tracking-normal text-muted">{g.id}</span>
                           <Badge tone={TYPE_TONE[g.type]}>{TYPE_LABEL[g.type]}</Badge>
                         </span>
                         {g.status === 'resolved' ? <CheckCircle2 size={15} className="shrink-0 text-forest" aria-label="Resolved" /> : <span className="h-2 w-2 shrink-0 rounded-full bg-terracotta" aria-label="Open" />}
@@ -204,7 +204,7 @@ export default function Conflicts() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone={TYPE_TONE[selected.type]}>{TYPE_LABEL[selected.type]}</Badge>
-                        <Badge tone={selected.status === 'resolved' ? 'sage' : 'gold'} dot>{selected.status === 'resolved' ? 'Resolved' : 'Needs decision'}</Badge>
+                        <Badge tone={selected.status === 'resolved' ? 'sage' : 'gold'}>{selected.status === 'resolved' ? 'Resolved' : 'Needs decision'}</Badge>
                         <span className="text-[11px] font-semibold text-muted">{selected.id}</span>
                       </div>
                       <h2 id="conflict-title" className="mt-2 font-display text-[20px] font-extrabold leading-snug tracking-[-0.025em] text-charcoal">{selected.title}</h2>
@@ -259,8 +259,8 @@ export default function Conflicts() {
                             <span className="shrink-0"><DocStatusBadge status={doc.status} small /></span>
                           </div>
                           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                            {isRecommended && <Badge tone="olive" dot>Recommended to keep</Badge>}
-                            {isRetained && <Badge tone="sage" dot>Retained version</Badge>}
+                            {isRecommended && <Badge tone="olive">Recommended to keep</Badge>}
+                            {isRetained && <Badge tone="sage">Retained version</Badge>}
                             {doc.status === 'archived' && <Badge tone="neutral"><Archive size={10} aria-hidden="true" /> Archived</Badge>}
                             <Badge tone="neutral">Version {doc.version}</Badge>
                             {doc.flagged && <Badge tone="terra">Flagged · {doc.flagged}</Badge>}

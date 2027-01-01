@@ -14,7 +14,7 @@ import {
   MessagesSquare,
   RotateCcw,
   Sparkles,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, PageHead, ProgressBar, SelectInput, TextArea } from '../components/ui';
 import { CRITERION_MAP } from '../data/seed';
 import { api } from '../lib/api';
@@ -350,7 +350,7 @@ export default function MockVisit() {
                       aria-current={isActive ? 'true' : undefined}
                       className={cn(
                         'flex w-full items-start gap-2.5 rounded-control border px-2.5 py-2.5 text-left transition-all duration-200',
-                        isActive ? 'border-olive-400 bg-olive-50 shadow-[0_8px_20px_-18px_rgba(65,79,43,0.9)] ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
+                        isActive ? 'border-olive-400 bg-olive-50 ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
                       )}
                     >
                       <span className={cn('mt-[1px] flex h-6 w-7 shrink-0 items-center justify-center rounded-[8px] font-display text-[10.5px] font-extrabold', isActive ? 'bg-olive-600 text-ivory' : 'bg-linen text-olive-800')}>{questions.indexOf(q) + 1}</span>
@@ -394,7 +394,7 @@ export default function MockVisit() {
             </div>
             {flagged.length > 0 && (
               <div className="mt-4 rounded-control border border-gold-light bg-gold-light/20 px-3 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#6d5324]">Flagged for preparation</p>
+                <p className="text-[10px] font-bold tracking-normal text-[#6d5324]">Flagged for preparation</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {flagged.map((q) => (
                     <button key={q.id} type="button" onClick={() => { setActiveId(q.id); if (focus !== 'all' && focus !== q.criterionId) setFocus('all'); }} className="rounded-full border border-gold-light bg-ivory px-2.5 py-1 text-[10px] font-bold text-[#6d5324] transition-colors hover:bg-gold-light/35">
@@ -422,7 +422,7 @@ export default function MockVisit() {
                   <span className="pointer-events-none absolute -bottom-16 right-20 h-36 w-36 rounded-full border border-gold/20" aria-hidden="true" />
                   <div className="relative flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-gold/35 bg-olive-950/20 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.13em] text-gold-light">Panel question {activeIndexAll + 1} of {questions.length}</span>
+                      <span className="rounded-full border border-gold/35 bg-olive-950/20 px-2.5 py-1 text-[9.5px] font-bold tracking-normal text-gold-light">Panel question {activeIndexAll + 1} of {questions.length}</span>
                       <span className="rounded-full bg-ivory/10 px-2.5 py-1 text-[10px] font-semibold text-ivory/80">{active.criterionId} · {activeCriterion.shortName}</span>
                       <span className="rounded-full bg-ivory/10 px-2.5 py-1 text-[10px] font-semibold text-ivory/80">Trigger: {active.trigger}</span>
                     </div>

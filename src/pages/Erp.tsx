@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Database, FileSpreadsheet, Link2, Play, Plug, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Database, FileSpreadsheet, Link2, Play, Plug, Plus, RefreshCw, Trash2, Upload, X } from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, PageHead, Segmented } from '../components/ui';
 import { api, errorMessage, uploadForm } from '../lib/api';
 import { useStore } from '../lib/store';

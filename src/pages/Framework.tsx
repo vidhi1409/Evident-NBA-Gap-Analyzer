@@ -14,7 +14,7 @@ import {
   Trash2,
   Upload,
   X,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, PageHead, Segmented } from '../components/ui';
 import { api, downloadFile, errorMessage, uploadForm } from '../lib/api';
 import { useStore } from '../lib/store';

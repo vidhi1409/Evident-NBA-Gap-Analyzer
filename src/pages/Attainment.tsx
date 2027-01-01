@@ -10,7 +10,7 @@ import {
   Save,
   ShieldCheck,
   UploadCloud,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, Field, PageHead, SelectInput } from '../components/ui';
 import { api, downloadFile, errorMessage } from '../lib/api';
 import { useI18n } from '../lib/i18n';
@@ -180,7 +180,7 @@ export default function Attainment() {
         eyebrow="Accreditation intelligence"
         title="Attainment validator"
         description="Import actual CO-PO-PSO workbooks, recalculate attainment with the configured method, detect inconsistent data and persist every finding."
-        actions={<Badge tone={data && data.totals.highSeverity > 0 ? 'gold' : 'sage'} dot className="bg-ivory/80">{selected?.status?.replace(/_/g, ' ') ?? 'Loading'}</Badge>}
+        actions={<Badge tone={data && data.totals.highSeverity > 0 ? 'gold' : 'sage'} className="bg-ivory/80">{selected?.status?.replace(/_/g, ' ') ?? 'Loading'}</Badge>}
       />
 
       <Callout tone="warning" title="Configured method must be confirmed by the institution">
@@ -237,7 +237,7 @@ export default function Attainment() {
               { label: 'High-severity findings', value: String(data.totals.highSeverity), icon: AlertTriangle, cls: data.totals.highSeverity ? 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' : 'bg-[#E8EEDD] border-olive-100 text-forest' },
               { label: 'Datasets needing correction', value: String(data.totals.needsCorrection), icon: ShieldCheck, cls: data.totals.needsCorrection ? 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' : 'bg-[#E8EEDD] border-olive-100 text-forest' },
             ].map((s) => (
-              <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+              <div key={s.label} className={cn('rounded-panel border p-4', s.cls)}>
                 <div className="flex items-center justify-between gap-2"><p className="text-[11px] font-semibold opacity-75">{s.label}</p><s.icon size={17} aria-hidden="true" /></div>
                 <p className="mt-2.5 font-display text-[26px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
               </div>
@@ -341,7 +341,7 @@ export default function Attainment() {
                       <table className="w-full min-w-[560px] border-separate border-spacing-1.5">
                         <thead>
                           <tr>
-                            <th scope="col" className="px-2 pb-1 text-left font-display text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Course outcome</th>
+                            <th scope="col" className="px-2 pb-1 text-left font-display text-[10px] font-bold tracking-normal text-muted">Course outcome</th>
                             {mapCols.map((c) => <th key={c} scope="col" className="px-1 pb-1 text-center font-display text-[11px] font-extrabold text-charcoal/80">{c}</th>)}
                           </tr>
                         </thead>

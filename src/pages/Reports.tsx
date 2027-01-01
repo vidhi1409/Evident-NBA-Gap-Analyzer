@@ -13,7 +13,7 @@ import {
   Printer,
   RefreshCw,
   ShieldCheck,
-} from 'lucide-react';
+} from '../components/icons';
 import { BrandLockup } from '../components/Brand';
 import {
   Badge,
@@ -77,7 +77,7 @@ function StatTile({ value, label, sub, dark = false, gold = false }: { value: st
   return (
     <div className={cn('rounded-control border px-3 py-3', dark ? 'border-olive-700 bg-olive-700 text-ivory' : gold ? 'border-gold-light bg-gold-light/40 text-[#5f4720]' : 'border-stone/70 bg-cream/45 text-charcoal')}>
       <p className="font-display text-[21px] font-extrabold leading-none tracking-[-0.035em] tabular">{value}</p>
-      <p className={cn('mt-1.5 text-[10px] font-semibold uppercase tracking-[0.1em]', dark ? 'text-ivory/65' : 'text-muted')}>{label}</p>
+      <p className={cn('mt-1.5 text-[10px] font-semibold tracking-normal', dark ? 'text-ivory/65' : 'text-muted')}>{label}</p>
       {sub && <p className={cn('mt-0.5 text-[10px] leading-snug', dark ? 'text-ivory/55' : 'text-muted')}>{sub}</p>}
     </div>
   );
@@ -291,7 +291,7 @@ export default function Reports() {
         )}
         {liveScoring && (
           <div className="rounded-control border border-stone/65 bg-cream/40 px-3.5 py-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Server scoring &amp; eligibility position</p>
+            <p className="text-[10px] font-bold tracking-normal text-muted">Server scoring &amp; eligibility position</p>
             <p className="mt-1"><strong className="font-semibold text-charcoal">{liveScoring.marks}/{liveScoring.maxMarks} estimated marks</strong> · {liveScoring.readiness}% evidence readiness · framework {liveScoring.frameworkId} ({liveScoring.frameworkLabel}).</p>
             {liveScoring.eligibility ? (
               <p className="mt-1"><strong className="font-semibold text-charcoal">Expected simulated outcome:</strong> {liveScoring.eligibility.expectedOutcome}. {liveScoring.eligibility.reason}</p>
@@ -339,7 +339,7 @@ export default function Reports() {
         <div className="overflow-x-auto rounded-control border border-stone/65">
           <table className="w-full min-w-[520px] text-left text-[11px]">
             <thead>
-              <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
+              <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold tracking-normal text-olive-800">
                 <th scope="col" className="px-3 py-2.5">Criterion</th>
                 <th scope="col" className="px-2 py-2.5 text-right">Max</th>
                 <th scope="col" className="px-2 py-2.5 text-right">Estimate</th>
@@ -384,7 +384,7 @@ export default function Reports() {
         <div className="overflow-x-auto rounded-control border border-stone/65">
           <table className="w-full min-w-[560px] text-left text-[11px]">
             <thead>
-              <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
+              <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold tracking-normal text-olive-800">
                 <th scope="col" className="px-3 py-2.5">Department</th>
                 {(['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'] as const).map((id) => <th key={id} scope="col" className="px-2 py-2.5 text-right">{id}</th>)}
                 <th scope="col" className="px-3 py-2.5 text-right">Overall</th>
@@ -456,7 +456,7 @@ export default function Reports() {
         {scopeGapsSorted.slice(0, 4).map((g) => {
           const bar = g.priority === 'critical' ? 'bg-burgundy' : g.priority === 'high' ? 'bg-terracotta' : g.priority === 'medium' ? 'bg-gold' : 'bg-olive-300';
           return (
-            <div key={g.id} className="relative overflow-hidden rounded-control border border-stone/65 bg-ivory py-3 pl-4 pr-3.5 shadow-[var(--shadow-card)]">
+            <div key={g.id} className="relative overflow-hidden rounded-control border border-stone/65 bg-ivory py-3 pl-4 pr-3.5">
               <span className={cn('absolute inset-y-0 left-0 w-[3px]', bar)} aria-hidden="true" />
               <p className="font-display text-[12.5px] font-bold leading-snug text-charcoal">{g.id} · {g.title}</p>
               <p className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">{priorityLabel(g.priority)} · {g.criterionId} · {g.departmentId === 'INST' ? 'Institution-wide' : state.departments.find((d) => d.id === g.departmentId)?.name ?? g.departmentId} · Owner: {g.assignedTo ?? g.owner} · Due {fmtDate(g.dueDate)} · +{g.marksPotential} marks potential</p>
@@ -531,7 +531,7 @@ export default function Reports() {
               </div>
               <div className="overflow-x-auto rounded-control border border-stone/60">
                 <table className="w-full min-w-[420px] text-left text-[11px]">
-                  <thead><tr className="border-b border-stone/60 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800"><th scope="col" className="px-3 py-2">Outcome</th><th scope="col" className="px-2 py-2 text-right">Internal</th><th scope="col" className="px-2 py-2 text-right">End sem</th><th scope="col" className="px-2 py-2 text-right">Reported</th><th scope="col" className="px-2 py-2 text-right">Calculated</th><th scope="col" className="px-3 py-2">Status</th></tr></thead>
+                  <thead><tr className="border-b border-stone/60 bg-linen/80 text-[9px] font-bold tracking-normal text-olive-800"><th scope="col" className="px-3 py-2">Outcome</th><th scope="col" className="px-2 py-2 text-right">Internal</th><th scope="col" className="px-2 py-2 text-right">End sem</th><th scope="col" className="px-2 py-2 text-right">Reported</th><th scope="col" className="px-2 py-2 text-right">Calculated</th><th scope="col" className="px-3 py-2">Status</th></tr></thead>
                   <tbody>
                     {co.map((r) => {
                       const bad = flagged.has(r.code);
@@ -577,7 +577,7 @@ export default function Reports() {
         <div className="overflow-x-auto rounded-control border border-stone/65">
           <table className="w-full min-w-[560px] text-left text-[11px]">
             <thead>
-              <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
+              <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold tracking-normal text-olive-800">
                 <th scope="col" className="px-3 py-2.5">Checkpoint</th>
                 <th scope="col" className="px-2 py-2.5">Date</th>
                 <th scope="col" className="px-2 py-2.5 text-right">Readiness</th>
@@ -619,7 +619,7 @@ export default function Reports() {
           <div className="overflow-x-auto rounded-control border border-stone/65">
             <table className="w-full min-w-[580px] text-left text-[10.5px]">
               <thead>
-                <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold uppercase tracking-[0.1em] text-olive-800">
+                <tr className="border-b border-stone/65 bg-linen/80 text-[9px] font-bold tracking-normal text-olive-800">
                   <th scope="col" className="px-3 py-2.5">Timestamp</th>
                   <th scope="col" className="px-2 py-2.5">User</th>
                   <th scope="col" className="px-2 py-2.5">Action</th>
@@ -715,7 +715,7 @@ export default function Reports() {
         eyebrow="Progress & reporting"
         title="Reports & exports"
         description="Configure an accreditation readiness report grounded in live server and workspace data, preview it, and export a multi-page PDF. Every report is an internal readiness assessment."
-        actions={<Badge tone="gold" dot className="bg-ivory/80">Generated from current workspace data</Badge>}
+        actions={<Badge tone="gold" className="bg-ivory/80">Generated from current workspace data</Badge>}
       />
 
       <Callout tone="warning" title="Internal readiness document — not an official NBA submission">
@@ -823,7 +823,7 @@ export default function Reports() {
           <section className="card p-4 sm:p-5">
             <div className="flex items-center gap-2 text-[11px] text-muted">
               <FileText size={14} className="text-olive-600" aria-hidden="true" />
-              <span className="font-display font-bold uppercase tracking-[0.12em] text-olive-800">Export</span>
+              <span className="font-display font-bold tracking-normal text-olive-800">Export</span>
               <span className="ml-auto rounded-full bg-cream px-2 py-0.5 font-semibold text-charcoal tabular">A4 · PDF</span>
             </div>
             {error && (
@@ -852,7 +852,7 @@ export default function Reports() {
               The downloadable PDF is generated with jsPDF in your browser from current workspace and server data. The export is recorded in the audit trail. The print action uses the selected language and Devanagari-capable fonts and prints only the report preview.
             </p>
             <div className="mt-4 border-t border-stone/60 pt-3">
-              <p className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-olive-800">Smart accreditation audit pack</p>
+              <p className="font-display text-[11px] font-bold tracking-normal text-olive-800">Smart accreditation audit pack</p>
               <p className="mt-1 text-[10.5px] leading-snug text-muted">ZIP package with readiness data, evidence index, verified stored files in scope, attainment, gaps, snapshots and a SHA-256 manifest. Internal preparation export only.</p>
               <div className="mt-2 space-y-1.5">
                 {([['includeEvidence', 'Include verified document files in scope'], ['includeAudit', 'Include audit history extract'], ['includeSar', 'Include SAR draft references']] as const).map(([key, label]) => (
@@ -893,7 +893,7 @@ export default function Reports() {
           </div>
 
           <div className="rounded-panel border border-stone/70 bg-linen/80 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] sm:p-5 lg:p-6">
-            <article data-print-report className="mx-auto max-w-[860px] overflow-hidden rounded-panel bg-ivory shadow-[0_26px_60px_-34px_rgba(47,59,32,0.5),0_2px_8px_rgba(47,59,32,0.06)] ring-1 ring-charcoal/[0.06]" aria-label="Report preview">
+            <article data-print-report className="mx-auto max-w-[860px] overflow-hidden rounded-panel bg-ivory ring-1 ring-charcoal/[0.06]" aria-label="Report preview">
               {/* Cover */}
               <header className="relative overflow-hidden bg-[linear-gradient(128deg,#2F3B20_0%,#3B4A27_38%,#556B2F_74%,#687E3F_100%)] px-5 pb-7 pt-6 text-ivory sm:px-9 sm:pb-9 sm:pt-8">
                 <span className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full border border-ivory/10" aria-hidden="true" />
@@ -901,10 +901,10 @@ export default function Reports() {
                 <span className="pointer-events-none absolute -bottom-24 right-24 h-56 w-56 rounded-full border border-gold/15" aria-hidden="true" />
                 <div className="relative flex flex-wrap items-center justify-between gap-2">
                   <BrandLockup theme="dark" size={34} />
-                  <span className="rounded-full border border-gold/35 bg-olive-950/20 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-gold-light">Internal readiness assessment</span>
+                  <span className="rounded-full border border-gold/35 bg-olive-950/20 px-2.5 py-1 text-[9px] font-bold tracking-normal text-gold-light">Internal readiness assessment</span>
                 </div>
 
-                <p className="relative mt-7 text-[9.5px] font-bold uppercase tracking-[0.18em] text-gold-light sm:mt-9">Accreditation readiness report</p>
+                <p className="relative mt-7 text-[9.5px] font-bold tracking-normal text-gold-light sm:mt-9">Accreditation readiness report</p>
                 <h2 className="relative mt-2 max-w-[600px] font-display text-[27px] font-extrabold leading-[1.06] tracking-[-0.04em] text-ivory sm:text-[37px]">{reportTitle(config.type)}</h2>
                 <div className="relative mt-4 space-y-1 text-[11.5px] text-ivory/80 sm:text-[12.5px]">
                   <p><span className="font-semibold text-ivory">{state.settings.institutionName?.trim() || 'Institution'}</span> · Academic year {config.academicYear.replace('-', '–')}</p>

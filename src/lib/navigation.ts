@@ -32,7 +32,7 @@ import {
   Sparkles,
   UploadCloud,
   Users,
-} from 'lucide-react';
+} from '../components/icons';
 import type { ComponentType } from 'react';
 import type { Role } from '../types';
 

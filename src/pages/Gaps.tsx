@@ -9,7 +9,7 @@ import {
   Info,
   RotateCcw,
   Sparkles,
-} from 'lucide-react';
+} from '../components/icons';
 import GapDrawer from '../components/GapDrawer';
 import {
   Badge,
@@ -117,18 +117,18 @@ export default function Gaps() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: 'Open gaps', value: openScoped.length, sub: isHod ? 'In your department' : 'Open or in progress', icon: AlertTriangle, cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' },
-          { label: 'Critical & high', value: openScoped.filter((g) => g.priority === 'critical' || g.priority === 'high').length, sub: `${openScoped.filter((g) => g.priority === 'critical').length} critical`, icon: Flag, cls: 'bg-[#F6EEDD] border-gold-light text-[#6d5324]' },
-          { label: 'Resolved this cycle', value: resolvedScoped.length, sub: 'Kept in history', icon: CheckCircle2, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
-          { label: 'Illustrative marks in reach', value: `+${potential}`, sub: 'Across open gaps · estimate only', icon: Sparkles, cls: 'olive-mesh-soft border-olive-700 text-ivory' },
+          { label: 'Open gaps', value: openScoped.length, sub: isHod ? 'In your department' : 'Open or in progress', icon: AlertTriangle, cls: 'text-gold-dark' },
+          { label: 'Critical & high', value: openScoped.filter((g) => g.priority === 'critical' || g.priority === 'high').length, sub: `${openScoped.filter((g) => g.priority === 'critical').length} critical`, icon: Flag, cls: 'text-burgundy' },
+          { label: 'Resolved this cycle', value: resolvedScoped.length, sub: 'Kept in history', icon: CheckCircle2, cls: 'text-forest' },
+          { label: 'Illustrative marks in reach', value: `+${potential}`, sub: 'Across open gaps · estimate only', icon: Sparkles, cls: 'text-muted' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className="card min-w-0 p-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
-              <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
+              <p className="text-[12px] font-semibold text-muted">{s.label}</p>
+              <s.icon size={17} className={cn('shrink-0', s.cls)} aria-hidden="true" />
             </div>
             <p className="mt-2.5 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
-            <p className="mt-1.5 text-[11px] opacity-65">{s.sub}</p>
+            <p className="mt-1.5 text-[11px] text-muted">{s.sub}</p>
           </div>
         ))}
       </div>
@@ -237,7 +237,7 @@ export default function Gaps() {
                         <span className={cn('text-[12px] font-semibold tabular', g.status !== 'resolved' && g.dueDate < '2026-12-16' && 'text-burgundy')}>{fmtDate(g.dueDate, { day: 'numeric', month: 'short' })}</span>
                       </td>
                       <td>
-                        <Badge tone={g.status === 'resolved' ? 'sage' : g.status === 'in_progress' ? 'olive' : 'gold'} dot>
+                        <Badge tone={g.status === 'resolved' ? 'sage' : g.status === 'in_progress' ? 'olive' : 'gold'}>
                           {g.status === 'resolved' ? 'Resolved' : g.status === 'in_progress' ? 'In progress' : 'Open'}
                         </Badge>
                       </td>

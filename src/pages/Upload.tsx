@@ -13,7 +13,7 @@ import {
   UploadCloud,
   X,
   XCircle,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, FileTypeIcon, PageHead } from '../components/ui';
 import { uploadForm, errorMessage, ApiError } from '../lib/api';
 import { useStore } from '../lib/store';

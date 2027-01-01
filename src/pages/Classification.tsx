@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   Sparkles,
   XCircle,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Badge,
   Btn,
@@ -304,7 +304,7 @@ export default function Classification() {
         eyebrow="Evidence management"
         title="Classification review"
         description="Compare the stored extracted content with the classification suggestion and its explanation. Nothing counts as verified until you decide."
-        actions={<Badge tone="gold" dot className="bg-ivory/80">Human decision required</Badge>}
+        actions={<Badge tone="gold" className="bg-ivory/80">Human decision required</Badge>}
       />
 
       {modelInfo && (
@@ -399,10 +399,10 @@ export default function Classification() {
           { label: 'Average score', value: `${avgSimilarity}%`, sub: 'Uncalibrated model score or keyword match', icon: ScanSearch, cls: 'bg-[#E8EEDD] border-olive-100 text-forest' },
           { label: 'Linked corrections', value: pending.filter((d) => d.supportsGapId).length, sub: 'Replacement evidence for open gaps', icon: Link2, cls: 'bg-ivory border-stone/70 text-charcoal' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4', s.cls)}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
-              <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
+              <s.icon size={17} aria-hidden="true" />
             </div>
             <p className="mt-2.5 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 text-[11px] opacity-65">{s.sub}</p>
@@ -442,7 +442,7 @@ export default function Classification() {
                     aria-pressed={active}
                     className={cn(
                       'flex w-[248px] shrink-0 items-start gap-2.5 rounded-panel border px-3 py-2.5 text-left transition-all duration-200',
-                      active ? 'border-olive-500 bg-olive-50 shadow-[0_8px_20px_-16px_rgba(65,79,43,0.8)] ring-1 ring-olive-500/20' : 'border-stone/65 bg-cream/35 hover:border-olive-300 hover:bg-cream/70',
+                      active ? 'border-olive-500 bg-olive-50 ring-1 ring-olive-500/20' : 'border-stone/65 bg-cream/35 hover:border-olive-300 hover:bg-cream/70',
                     )}
                   >
                     <FileTypeIcon type={d.fileType} size="sm" />
@@ -501,9 +501,9 @@ export default function Classification() {
                 </div>
 
                 <div className="p-4 sm:p-5">
-                  <div className="paper-grain relative overflow-hidden rounded-panel border border-stone/70 bg-ivory shadow-[0_18px_40px_-28px_rgba(48,56,44,0.45)]">
+                  <div className="relative overflow-hidden rounded-panel border border-stone bg-ivory">
                     <div className="flex items-center justify-between border-b border-stone/60 bg-linen/50 px-4 py-2.5">
-                      <span className="font-display text-[9px] font-bold uppercase tracking-[0.16em] text-muted">{state.settings.institutionName?.trim() || 'Institution'} · {panes[pane].label}</span>
+                      <span className="font-display text-[9px] font-bold tracking-normal text-muted">{state.settings.institutionName?.trim() || 'Institution'} · {panes[pane].label}</span>
                       <span className="font-display text-[9.5px] font-bold text-muted">{pane + 1} / {panes.length}</span>
                     </div>
                     <div className="max-h-[500px] overflow-y-auto px-4 py-4 sm:px-5">
@@ -582,7 +582,7 @@ export default function Classification() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em] text-olive-800 tabular">{selected.confidence}%</p>
-                        <p className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-muted">{clsModel ? 'uncalibrated probability' : 'keyword match score'}</p>
+                        <p className="mt-1 text-[9.5px] font-bold tracking-normal text-muted">{clsModel ? 'uncalibrated probability' : 'keyword match score'}</p>
                       </div>
                     </div>
                     <div className="mt-3">

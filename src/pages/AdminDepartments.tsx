@@ -7,7 +7,7 @@ import {
   Layers,
   Plus,
   Users,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Badge,
   Btn,
@@ -69,7 +69,7 @@ export default function AdminDepartments() {
           { label: 'Total sanctioned intake', value: totalIntake, sub: 'First-year seats in demo data', icon: Users, cls: 'bg-gold-light/30 border-gold/25 text-[#6d5324]' },
           { label: 'Average department readiness', value: `${avgReadiness}%`, sub: 'Weighted verified coverage, C1–C7', icon: Layers, cls: 'bg-sage/35 border-olive-100 text-forest' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4', s.cls)}>
             <div className="flex items-start justify-between gap-2"><p className="text-[11px] font-semibold opacity-70">{s.label}</p><s.icon size={16} className="opacity-55" aria-hidden="true" /></div>
             <p className="mt-2 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 text-[10.5px] opacity-60">{s.sub}</p>
@@ -136,7 +136,7 @@ export default function AdminDepartments() {
               </div>
 
               <div className="mt-4 border-t border-stone/55 pt-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.11em] text-muted">Programs</p>
+                <p className="text-[10px] font-bold tracking-normal text-muted">Programs</p>
                 <ul className="mt-1.5 space-y-1">
                   {programs.map((p) => (
                     <li key={p.id} className="flex items-center justify-between gap-2 text-[11.5px] text-charcoal/85">

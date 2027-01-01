@@ -7,7 +7,7 @@ import {
   UserPlus,
   Users,
   UserX,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Avatar,
   Badge,
@@ -128,7 +128,7 @@ export default function AdminUsers() {
           { label: 'Department heads', value: hodCount, sub: 'Department-scoped access', icon: UserCheck, cls: 'bg-gold-light/30 border-gold/25 text-[#6d5324]' },
           { label: 'Inactive accounts', value: inactiveCount, sub: 'Blocked from sign-in', icon: UserX, cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#8a452f]' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4', s.cls)}>
             <div className="flex items-start justify-between gap-2"><p className="text-[11px] font-semibold opacity-70">{s.label}</p><s.icon size={16} className="opacity-55" aria-hidden="true" /></div>
             <p className="mt-2 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 text-[10.5px] opacity-60">{s.sub}</p>
@@ -241,7 +241,7 @@ export default function AdminUsers() {
                         )}
                       </td>
                       <td>
-                        <Badge tone={u.status === 'active' ? 'sage' : 'neutral'} dot>{u.status === 'active' ? 'Active' : 'Inactive'}</Badge>
+                        <Badge tone={u.status === 'active' ? 'sage' : 'neutral'}>{u.status === 'active' ? 'Active' : 'Inactive'}</Badge>
                       </td>
                       <td>
                         {u.lastActive ? (

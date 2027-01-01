@@ -14,9 +14,12 @@
     "i18n:extract": "node scripts/extract-ui-strings.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "6.0.3",
     "@fontsource-variable/inter": "^5.1.1",
     "@fontsource-variable/manrope": "^5.1.1",
+    "@fontsource-variable/noto-sans-devanagari": "6.0.1",
     "@fontsource/dm-serif-display": "^5.1.1",
+    "@phosphor-icons/react": "2.1.10",
     "jspdf": "^2.5.2",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",

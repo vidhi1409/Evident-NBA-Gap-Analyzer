@@ -10,7 +10,7 @@ import {
   Sparkles,
   UploadCloud,
   UserCheck,
-} from 'lucide-react';
+} from './icons';
 import { CRITERION_MAP } from '../data/seed';
 import { gapCanResolve, useStore } from '../lib/store';
 import { categoryLabel, fmtDate, fmtDateTime } from '../lib/utils';
@@ -109,7 +109,7 @@ export default function GapDrawer({ gap, onClose }: { gap: Gap | null; onClose: 
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <PriorityBadge priority={gap.priority} />
-            <Badge tone={gap.status === 'resolved' ? 'sage' : gap.status === 'in_progress' ? 'olive' : 'gold'} dot>
+            <Badge tone={gap.status === 'resolved' ? 'sage' : gap.status === 'in_progress' ? 'olive' : 'gold'}>
               {gap.status === 'resolved' ? 'Resolved' : gap.status === 'in_progress' ? 'In progress' : 'Open'}
             </Badge>
             <Badge tone="neutral">{categoryLabel(gap.category)}</Badge>

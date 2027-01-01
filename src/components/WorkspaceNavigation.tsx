@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronDown, Menu, PanelTopClose, PanelTopOpen } from 'lucide-react';
+import { ChevronDown, Menu, PanelTopClose, PanelTopOpen } from './icons';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useI18n } from '../lib/i18n';
 import { NAV_GROUPS, type BadgeKey, type NavItem } from '../lib/navigation';
@@ -18,7 +18,7 @@ function WorkspaceLinks({ items, counts, onSelect }: { items: NavItem[]; counts:
         return (
           <li key={to}>
             <NavLink to={to} end onClick={onSelect} className="workspace-page-link">
-              <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+              <Icon size={17} aria-hidden="true" />
               <span>{t(label)}</span>
               {count > 0 && <span className="workspace-link-count tabular">{count}</span>}
             </NavLink>

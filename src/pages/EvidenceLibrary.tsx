@@ -15,7 +15,7 @@ import {
   Trash2,
   Upload,
   X,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, ConfirmDialog, DocStatusBadge, EmptyState, FileTypeIcon, Modal, PageHead } from '../components/ui';
 import { api, downloadFile, errorMessage, uploadForm } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -524,7 +524,7 @@ export default function EvidenceLibrary() {
 
             {detail.qualityIssues && detail.qualityIssues.length > 0 && (
               <div>
-                <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Quality findings ({detail.qualityIssues.length})</h3>
+                <h3 className="font-display text-[11px] font-bold tracking-normal text-muted">Quality findings ({detail.qualityIssues.length})</h3>
                 <ul className="mt-1.5 space-y-1.5">
                   {detail.qualityIssues.map((iss: QualityIssue, i: number) => (
                     <li key={i} className={cn('rounded-control border px-3 py-2 text-[11px] leading-snug', iss.severity === 'critical' || iss.severity === 'high' ? 'border-burgundy/20 bg-burgundy/[0.04] text-wine' : 'border-gold/40 bg-gold-light/30 text-[#6d5324]')}>
@@ -572,7 +572,7 @@ export default function EvidenceLibrary() {
             )}
 
             <div>
-              <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Description & excerpt</h3>
+              <h3 className="font-display text-[11px] font-bold tracking-normal text-muted">Description & excerpt</h3>
               <p className="mt-1 text-[12px] leading-relaxed text-charcoal">{detail.description || 'No description provided.'}</p>
               {detail.excerpt && <p className="mt-1.5 rounded-control border border-stone/60 bg-cream/40 px-3 py-2 text-[11.5px] leading-relaxed text-muted">{detail.excerpt}</p>}
               {detail.extractedText && (
@@ -621,7 +621,7 @@ export default function EvidenceLibrary() {
             )}
 
             <div>
-              <h3 className="flex items-center gap-1.5 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted"><History size={12} /> Version history ({versions.length})</h3>
+              <h3 className="flex items-center gap-1.5 font-display text-[11px] font-bold tracking-normal text-muted"><History size={12} /> Version history ({versions.length})</h3>
               {versions.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No stored version rows. Seed records were imported without file versions.</p> : (
                 <ul className="mt-1.5 space-y-1.5">
                   {versions.map((v) => (

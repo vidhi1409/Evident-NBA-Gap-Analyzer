@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   User as UserIcon,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Avatar,
   Badge,
@@ -370,7 +370,7 @@ export default function Settings() {
             <p className="mt-3 text-[11px] leading-relaxed text-muted">State is saved under the browser key <code className="rounded bg-cream px-1 py-0.5 text-[10px]">evident-demo-state-v1</code>. Clearing browser storage or resetting the demo restores the seed dataset.</p>
           </section>
 
-          <section className="rounded-panel border border-burgundy/20 bg-[#FBF4EE] p-5 shadow-[var(--shadow-card)]" aria-labelledby="set-reset-title">
+          <section className="rounded-panel border border-burgundy/20 bg-[#FBF4EE] p-5" aria-labelledby="set-reset-title">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="eyebrow !text-[#8a452f]">Danger zone</p>

@@ -230,8 +230,43 @@
 }
 
 @media screen {
+  .workspace-app, .workspace-overlay {
+    --font-sans: 'IBM Plex Sans Variable', 'Noto Sans Devanagari Variable', 'Nirmala UI', system-ui, sans-serif;
+    --font-display: var(--font-sans);
+    --font-serif: var(--font-sans);
+    --color-ivory: #ffffff;
+    --color-cream: #f5f6f3;
+    --color-linen: #eef0eb;
+    --color-stone: #d9ddd4;
+    --color-charcoal: #242c26;
+    --color-muted: #50594f;
+    --color-olive-50: #eef2eb;
+    --color-olive-100: #e1e9dd;
+    --color-olive-600: #506348;
+    --color-olive-700: #41553b;
+    --color-olive-800: #34472f;
+    --color-olive-900: #293d28;
+    --color-gold: #a57b3b;
+    --color-gold-light: #f1e7d5;
+    --color-gold-dark: #775622;
+    --color-forest: #2f6345;
+    --color-burgundy: #914747;
+    font-family: var(--font-sans);
+  }
+
   /* Apply the reading scale only to signed-in pages. Print layouts keep their existing sizes. */
   .workspace-main { font-size: .9375rem; }
+  .workspace-app :where(.font-extrabold), .workspace-overlay :where(.font-extrabold) { font-weight: 650; }
+  :is(.workspace-app, .workspace-overlay) :where(.tabular.font-display) { letter-spacing: -.02em; }
+  :is(.workspace-app, .workspace-overlay) .chip { border-radius: 4px; }
+  :is(.workspace-app, .workspace-overlay) .chip-neutral { background: var(--color-linen); color: var(--color-muted); }
+  :is(.workspace-app, .workspace-overlay) .chip-olive { background: var(--color-olive-50); color: var(--color-olive-800); }
+  :is(.workspace-app, .workspace-overlay) :is(.chip-sage, .chip-forest) { background: #e9f2eb; color: #285237; }
+  :is(.workspace-app, .workspace-overlay) .chip-gold { background: #f7efe0; color: #6f501e; }
+  :is(.workspace-app, .workspace-overlay) .chip-terra { background: #f7ebe4; color: #82442e; }
+  :is(.workspace-app, .workspace-overlay) .chip-danger { background: #f6e8e8; color: #843737; }
+  .workspace-main .page-title { font-weight: 650; letter-spacing: -.025em; }
+  .workspace-main .section-title { font-weight: 600; }
   .workspace-main :where([id], :focus-visible) { scroll-margin-block-start: 8rem; }
   .workspace-main:focus { outline: none; }
   .workspace-main :where(.text-\[10px\], .text-\[10\.5px\]) { font-size: .71875rem; }

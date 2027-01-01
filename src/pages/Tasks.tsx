@@ -10,7 +10,7 @@ import {
   Plus,
   RotateCcw,
   Send,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, Drawer, EmptyState, Modal, PageHead, PriorityBadge } from '../components/ui';
 import { api, errorMessage, uploadForm } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -307,7 +307,7 @@ export default function Tasks() {
 
               {isCoord && detail.status !== 'completed' && (
                 <details className="rounded-control border border-stone/60 bg-cream/40 p-3 text-[11.5px]">
-                  <summary className="cursor-pointer font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Assignment &amp; deadline</summary>
+                  <summary className="cursor-pointer font-display text-[11px] font-bold tracking-normal text-muted">Assignment &amp; deadline</summary>
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     <label className="block"><span className="field-label">Assignee</span>
                       <select className="input h-9 text-[11.5px]" value={editAssignee} onChange={(e) => setEditAssignee(e.target.value)}>
@@ -363,7 +363,7 @@ export default function Tasks() {
               )}
 
               <div>
-                <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Evidence ({detail.evidence.length})</h3>
+                <h3 className="font-display text-[11px] font-bold tracking-normal text-muted">Evidence ({detail.evidence.length})</h3>
                 {detail.evidence.length === 0 ? <p className="mt-1 text-[11.5px] text-muted">No evidence attached yet. At least one evidence item is required before submitting.</p> : (
                   <ul className="mt-1.5 space-y-1.5">
                     {detail.evidence.map((ev) => (
@@ -405,7 +405,7 @@ export default function Tasks() {
               </div>
 
               <div>
-                <h3 className="flex items-center gap-1.5 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted"><MessageSquare size={12} /> Comments ({detail.comments.length})</h3>
+                <h3 className="flex items-center gap-1.5 font-display text-[11px] font-bold tracking-normal text-muted"><MessageSquare size={12} /> Comments ({detail.comments.length})</h3>
                 <ul className="mt-1.5 space-y-1.5">
                   {detail.comments.map((c) => (
                     <li key={c.id} className="rounded-control border border-stone/60 bg-cream/30 px-3 py-2 text-[11.5px]">
@@ -425,7 +425,7 @@ export default function Tasks() {
 
               {detail.activity.length > 0 && (
                 <details>
-                  <summary className="cursor-pointer font-display text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Activity history ({detail.activity.length})</summary>
+                  <summary className="cursor-pointer font-display text-[11px] font-bold tracking-normal text-muted">Activity history ({detail.activity.length})</summary>
                   <ul className="mt-1.5 space-y-1 text-[11px] text-muted">
                     {detail.activity.map((a, i) => <li key={i}><span className="font-semibold text-charcoal">{a.action}</span> by {a.by} · {fmtDateTime(a.at)} — {a.details}</li>)}
                   </ul>

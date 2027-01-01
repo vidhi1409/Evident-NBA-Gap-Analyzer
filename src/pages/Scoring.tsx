@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calculator, RefreshCw, Save, Scale, Sigma } from 'lucide-react';
+import { Calculator, RefreshCw, Save, Scale, Sigma } from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, PageHead, ProgressBar } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { useI18n } from '../lib/i18n';

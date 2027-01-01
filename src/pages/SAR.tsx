@@ -12,7 +12,7 @@ import {
   PenLine,
   Save,
   Sparkles,
-} from 'lucide-react';
+} from '../components/icons';
 import { Badge, Btn, Callout, PageHead, ProgressBar, SelectInput, TextArea } from '../components/ui';
 import { useStore } from '../lib/store';
 import { cn, downloadBlob, fmtDate, fmtDateTime, localDateIso, priorityLabel } from '../lib/utils';
@@ -206,7 +206,7 @@ export default function SAR() {
         eyebrow="Progress & reporting"
         title="SAR draft assistant"
         description="Build a criterion-wise Self-Assessment Report narrative grounded in verified evidence, recorded gaps and current readiness. Every draft is an editable aid, not an approved submission."
-        actions={<Badge tone="gold" dot className="bg-ivory/80">AI-assisted · human review required</Badge>}
+        actions={<Badge tone="gold" className="bg-ivory/80">AI-assisted · human review required</Badge>}
       />
 
       <Callout tone="warning" title="Drafting aid only — not an approved SAR submission">
@@ -235,7 +235,7 @@ export default function SAR() {
                       aria-current={active ? 'true' : undefined}
                       className={cn(
                         'w-full rounded-control border px-3 py-2.5 text-left transition-all duration-200',
-                        active ? 'border-olive-400 bg-olive-50 shadow-[0_8px_20px_-18px_rgba(65,79,43,0.9)] ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
+                        active ? 'border-olive-400 bg-olive-50 ring-1 ring-olive-500/15' : 'border-transparent hover:border-stone/70 hover:bg-cream/60',
                       )}
                     >
                       <div className="flex items-center gap-2">
@@ -244,11 +244,7 @@ export default function SAR() {
                           <p className={cn('truncate font-display text-[12px] font-bold leading-tight', active ? 'text-olive-900' : 'text-charcoal')}>{c.shortName}</p>
                           <p className="mt-0.5 text-[10px] text-muted">{metrics.criterionCoverage[c.id]}% coverage · {c.maxMarks} marks</p>
                         </div>
-                        {saved ? (
-                          <span className={cn('h-2 w-2 shrink-0 rounded-full', workingDirty ? 'bg-gold' : 'bg-forest')} title={workingDirty ? 'Unsaved changes' : 'Draft saved'} aria-label={workingDirty ? 'Unsaved changes' : 'Draft saved'} />
-                        ) : workingDirty ? (
-                          <span className="h-2 w-2 shrink-0 rounded-full bg-gold" title="Unsaved draft" aria-label="Unsaved draft" />
-                        ) : null}
+                        {workingDirty ? <Badge tone="gold">Unsaved</Badge> : saved ? <Badge tone="forest">Saved</Badge> : null}
                       </div>
                     </button>
                   </li>
@@ -256,7 +252,7 @@ export default function SAR() {
               })}
             </ul>
             <div className="border-t border-stone/60 bg-cream/35 px-4 py-3 text-[10.5px] leading-relaxed text-muted">
-              Saved drafts persist in the workspace. Green dot = saved; gold dot = unsaved changes.
+              Saved drafts persist in the workspace.
             </div>
           </section>
         </aside>
@@ -268,7 +264,7 @@ export default function SAR() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="olive">{criterion.id}</Badge>
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.11em] text-muted">{criterion.kind === 'institution' ? 'Institution-level criterion' : 'Program-level criterion'} · {criterion.maxMarks} marks</span>
+                  <span className="text-[10.5px] font-semibold tracking-normal text-muted">{criterion.kind === 'institution' ? 'Institution-level criterion' : 'Program-level criterion'} · {criterion.maxMarks} marks</span>
                 </div>
                 <h2 id="sar-editor-title" className="mt-1.5 font-display text-[20px] font-extrabold leading-snug tracking-[-0.025em] text-charcoal">{criterion.name}</h2>
                 <p className="mt-1 text-[11.5px] text-muted">{criterion.reference}</p>
@@ -286,11 +282,11 @@ export default function SAR() {
               <Btn variant="secondary" size="sm" icon={Download} onClick={downloadDraft} disabled={!text.trim()}>Download .txt</Btn>
               <span className="ml-auto flex items-center gap-2 text-[11px]">
                 {dirty ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-light/45 px-2.5 py-1 font-semibold text-[#6d5324]"><span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" /> Unsaved changes</span>
+                  <Badge tone="gold">Unsaved changes</Badge>
                 ) : savedDraft ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sage/50 px-2.5 py-1 font-semibold text-forest"><CheckCircle2 size={12} aria-hidden="true" /> Saved draft</span>
+                  <Badge tone="forest"><CheckCircle2 size={14} aria-hidden="true" /> Saved draft</Badge>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-linen px-2.5 py-1 font-semibold text-muted">No saved draft yet</span>
+                  <Badge tone="neutral">No saved draft yet</Badge>
                 )}
               </span>
             </div>

@@ -8,7 +8,7 @@ import {
   Layers,
   Target,
   TrendingUp,
-} from 'lucide-react';
+} from '../components/icons';
 import {
   Badge,
   Btn,
@@ -131,10 +131,10 @@ export default function Departments() {
           { label: 'Needs most attention', value: lowDept ? `${metrics.deptReadiness[lowDept.id] ?? 0}%` : '—', sub: lowDept?.name ?? '—', icon: Target, cls: 'bg-[#F8EAE3] border-terracotta/20 text-[#7c3a26]' },
           { label: 'Readiness spread', value: `${spread} pts`, sub: 'Top to lowest department', icon: Layers, cls: 'bg-[#F6EEDD] border-gold-light text-[#6d5324]' },
         ].map((s) => (
-          <div key={s.label} className={cn('rounded-panel border p-4 shadow-[var(--shadow-card)]', s.cls)}>
+          <div key={s.label} className={cn('rounded-panel border p-4', s.cls)}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold opacity-75">{s.label}</p>
-              <s.icon size={17} strokeWidth={1.9} aria-hidden="true" />
+              <s.icon size={17} aria-hidden="true" />
             </div>
             <p className="mt-2.5 font-display text-[27px] font-extrabold leading-none tracking-[-0.04em] tabular">{s.value}</p>
             <p className="mt-1.5 truncate text-[11px] opacity-65">{s.sub}</p>
@@ -169,7 +169,7 @@ export default function Departments() {
             <caption className="sr-only">Department readiness heatmap by program-level criterion, with overall department readiness.</caption>
             <thead>
               <tr>
-                <th scope="col" className="w-[240px] px-2 pb-1 text-left font-display text-[10px] font-bold uppercase tracking-[0.11em] text-muted">Department</th>
+                <th scope="col" className="w-[240px] px-2 pb-1 text-left font-display text-[10px] font-bold tracking-normal text-muted">Department</th>
                 {programCriteria.map((c) => (
                   <th key={c.id} scope="col" className="px-1 pb-1 text-center">
                     <Tooltip text={`${c.name} · maximum ${c.maxMarks} marks`}>
@@ -178,7 +178,7 @@ export default function Departments() {
                     <span className="mt-0.5 block text-[9px] font-medium text-muted">{c.maxMarks}m</span>
                   </th>
                 ))}
-                <th scope="col" className="w-[160px] px-2 pb-1 text-left font-display text-[10px] font-bold uppercase tracking-[0.11em] text-muted">Overall readiness</th>
+                <th scope="col" className="w-[160px] px-2 pb-1 text-left font-display text-[10px] font-bold tracking-normal text-muted">Overall readiness</th>
               </tr>
             </thead>
             <tbody>
@@ -331,7 +331,7 @@ export default function Departments() {
                 <h2 id="dept-peer-title" className="section-title mt-1">Synthetic peer cohort</h2>
                 <p className="mt-1 text-[12px] text-muted">A conceptual interface using invented aggregate values only.</p>
               </div>
-              <Badge tone="gold" dot>Not real accreditation statistics</Badge>
+              <Badge tone="gold">Not real accreditation statistics</Badge>
             </div>
             <div className="space-y-4 px-5 py-5">
               {[
@@ -388,7 +388,7 @@ export default function Departments() {
         {drawerDept && drawerCrit && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={heatTone(drawerCoverage)} dot>{heatLabel(drawerCoverage)} coverage</Badge>
+              <Badge tone={heatTone(drawerCoverage)}>{heatLabel(drawerCoverage)} coverage</Badge>
               <Badge tone="neutral">{drawerCrit.maxMarks} maximum marks</Badge>
               <Badge tone="neutral">{drawerVerified.length} verified doc{drawerVerified.length === 1 ? '' : 's'}</Badge>
               {drawerGaps.length > 0 && <Badge tone="gold">{drawerGaps.length} open gap{drawerGaps.length === 1 ? '' : 's'}</Badge>}

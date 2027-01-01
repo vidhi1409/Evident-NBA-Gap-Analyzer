@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, BellRing, CheckCircle2, Clock, Mail, RefreshCw, Send, Settings2, UserCheck } from 'lucide-react';
+import { AlertTriangle, BellRing, CheckCircle2, Clock, Mail, RefreshCw, Send, Settings2, UserCheck } from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, PageHead, PriorityBadge } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';

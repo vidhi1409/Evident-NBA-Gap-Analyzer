@@ -24,7 +24,7 @@ import {
   UploadCloud,
   UserRoundCog,
   X,
-} from 'lucide-react';
+} from './icons';
 import { NAV_GROUPS, type BadgeKey } from '../lib/navigation';
 import { LANGUAGES, useI18n, type Language } from '../lib/i18n';
 import { institutionSnapshots, useStore, visibleDeptIds } from '../lib/store';
@@ -34,6 +34,8 @@ import { BrandMark } from './Brand';
 import WorkspaceNavigation from './WorkspaceNavigation';
 import { Avatar, Badge, Btn, DocStatusBadge, Drawer, Modal, SearchInput } from './ui';
 import type { Notification, Role } from '../types';
+import '@fontsource-variable/ibm-plex-sans/wght.css';
+import '@fontsource-variable/noto-sans-devanagari/wght.css';
 import './workspace.css';
 
 const NOTIF_ICON: Record<Notification['type'], typeof Bell> = {
@@ -99,7 +101,7 @@ export default function Shell() {
   }, [location.pathname, role]);
 
   return (
-    <div className={cn('app-bg flex min-h-screen min-w-0 flex-col', state.settings.compactTables && 'compact-table')}>
+    <div className={cn('workspace-app app-bg flex min-h-screen min-w-0 flex-col', state.settings.compactTables && 'compact-table')}>
       <a href="#workspace-content" className="workspace-skip-link">{t('Skip to content')}</a>
       <header className="workspace-header">
         <div className="workspace-header-inner workspace-utilities">
@@ -189,9 +191,9 @@ export default function Shell() {
               className="relative inline-flex h-9 w-9 items-center justify-center rounded-control text-charcoal/75 transition-colors hover:bg-olive-50 hover:text-olive-900"
               aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
             >
-              <Bell size={18} strokeWidth={1.9} />
+              <Bell size={18} />
               {unread > 0 && (
-                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta px-1 font-display text-[9px] font-bold text-ivory ring-2 ring-cream">
+                <span className="absolute right-0.5 top-0.5 min-w-4 rounded-sm border border-stone bg-ivory px-0.5 text-center text-[10px] font-semibold leading-4 text-charcoal tabular" aria-hidden="true">
                   {unread}
                 </span>
               )}
