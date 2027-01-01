@@ -20,6 +20,20 @@ def _upload(client, headers, files, **data):
     return client.post("/api/evidence/upload", headers=headers, files=files, data=form)
 
 
+def test_image_signatures_checked_before_storage(client, coord):
+    from app.services.documents import sniff_type
+
+    png = make_png(300, 200, "Synthetic image")
+    assert sniff_type("scan.png", png) == ("image", "")
+    for filename, content in (("scan.png", b"not-an-image"), ("scan.jpg", png), ("scan.JPEG", png)):
+        assert sniff_type(filename, content)[0] is None
+    assert sniff_type("scan.jpeg", b"\xff\xd8\xff\xe0")[0] == "image"
+    response = _upload(client, coord, [("files", ("renamed.png", b"not-an-image", "image/png"))])
+    result = response.json()["results"][0]
+    assert not result["ok"] and result["docId"] is None
+    assert "extension" in result["error"]
+
+
 def test_bulk_upload_partial_failure_real_storage_and_pipeline(client, coord):
     files = [
         ("files", ("CO_PO_Attainment_Sem4.pdf", make_pdf(C3_TEXT), "application/pdf")),

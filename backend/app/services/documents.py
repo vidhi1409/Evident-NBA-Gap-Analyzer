@@ -104,7 +104,8 @@ def sniff_type(file_name: str, data: bytes) -> tuple[str | None, str]:
     if len(data) == 0:
         return None, "The file is empty."
     head = data[:512]
-    if file_type in MAGIC and not any(head.startswith(m) for m in MAGIC[file_type]):
+    signature = "jpg" if ext == ".jpeg" else ext.lstrip(".")
+    if signature in MAGIC and not any(head.startswith(m) for m in MAGIC[signature]):
         return None, "The file content does not match its extension. It may be corrupted or renamed."
     if file_type in ("docx", "xlsx") and not head.startswith(b"PK"):
         return None, "The Office file is not a valid ZIP container. It may be corrupted."
