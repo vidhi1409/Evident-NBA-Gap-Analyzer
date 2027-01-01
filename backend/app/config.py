@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 from pathlib import Path
 import re
 
@@ -61,8 +62,9 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = True
     recover_jobs_on_start: bool = False
     demo_accounts: bool = False
-    # ClamAV malware scanning. Production requires this to be enabled (see validate_production_settings).
+    # Local Compose uses clamd. The hosted image includes a bounded YARA scanner.
     malware_scan_enabled: bool = False
+    malware_engine: Literal["clamav", "yara"] = "clamav"
     clamav_host: str = "127.0.0.1"
     clamav_port: int = 3310
     clamav_timeout_seconds: int = 20

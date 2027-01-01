@@ -9,7 +9,7 @@ Evident is an internal readiness assistant. It does not award official NBA accre
 ## Final production release state (29 December 2026)
 
 - Professional sign-in: the login page has empty email and password fields, placeholders, a password visibility toggle, validation messages, generic invalid-credentials handling, Forgot password and recovery-code panels. Demonstration account cards, prefilled credentials, visible passwords, hardcoded readiness percentages and XMEGA/Team B branding were removed from the production UI. Only documentation keeps the internship attribution.
-- Malware scanning: every upload passes size and signature checks, then a ClamAV `clamd` INSTREAM scan before storage. Infected files are rejected and audited; an unavailable scanner fails closed. Production startup requires `EVIDENT_MALWARE_SCAN_ENABLED=true`. Docker Compose includes a `clamav` service and connects backend/worker to it on port 3310.
+- Malware scanning: every upload passes size and signature checks, then a malware scan before storage (YARA Forge Core on Render, ClamAV in local Compose). Infected files are rejected and audited; an unavailable scanner fails closed. Production startup requires `EVIDENT_MALWARE_SCAN_ENABLED=true`. Docker Compose includes a `clamav` service and connects backend/worker to it on port 3310.
 - Clean production start: no fictional institution, users, documents or scores are created. Only official reference frameworks (`fw-nba-2019`, `fw-nba-2026`) are ensured. The first visitor gets a one-time institution setup page (`/api/auth/bootstrap`) that creates the first administrator, institution name, cycle, optional first department/programme, and selects the official 2019 framework by default.
 - Demo data is opt-in only: `EVIDENT_DEMO_ACCOUNTS=true` for development, or run `backend/scripts/seed_demo.py` on an empty development database. Production startup refuses default JWT secrets and refuses demo accounts.
 - Eight submodule groups are implemented in the backend and connected to the UI. Six UVPs are integrated into existing workspaces: score explainability, action planner, evidence reliability profile, evidence-to-score traceability, early warnings, and smart audit pack.
@@ -124,7 +124,7 @@ Copy `.env.example` to `.env` (Compose/root) or `backend/.env` (local backend). 
 | `EVIDENT_STORAGE_DIR`, `EVIDENT_BACKUP_DIR`, `EVIDENT_MODEL_DIR` | Persistent file locations |
 | `EVIDENT_TESSERACT_CMD`, `EVIDENT_OCR_LANGUAGES` | Tesseract path and `eng+hin+mar` |
 | `EVIDENT_MAX_UPLOAD_MB` | Per-file upload limit (default 25) |
-| `EVIDENT_MALWARE_SCAN_ENABLED`, `EVIDENT_CLAMAV_HOST`, `EVIDENT_CLAMAV_PORT` | ClamAV scanning (required in production; Compose sets it and runs ClamAV) |
+| `EVIDENT_MALWARE_SCAN_ENABLED`, `EVIDENT_CLAMAV_HOST`, `EVIDENT_CLAMAV_PORT` | Production requires scanning. Set `EVIDENT_MALWARE_ENGINE=yara` on Render. Compose selects ClamAV. |
 | `EVIDENT_SCHEDULER_ENABLED`, `EVIDENT_SYNC_PROCESSING` | Scheduler / synchronous processing switches |
 | `EVIDENT_EMAIL_ENABLED`, `EVIDENT_SMTP_*` | SMTP reminder delivery and test email |
 | `EVIDENT_ERP_ALLOW_PRIVATE_HOSTS` | Allow private ERP hosts only when explicitly enabled |

@@ -20,6 +20,10 @@ def verify_hosted_files() -> None:
         page.insert_text((38, 160), "Course assessment records", fontsize=30)
         sample = page.get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5)).tobytes("png")
 
+    from .malware import scan_bytes
+
+    if scan_bytes(sample)[0] != "clean" or scan_bytes(b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!")[0] != "infected":
+        raise RuntimeError("Upload scanner failed its clean or blocked-file check.")
     key = f"evidence/hosting-check/{uuid4().hex}.png"
     object_storage.upload(key, sample)
     try:

@@ -35,8 +35,7 @@ def validate_production_settings(settings) -> None:
         raise RuntimeError("EVIDENT_DEMO_ACCOUNTS must be false in production.")
     if not getattr(settings, "malware_scan_enabled", False):
         raise RuntimeError(
-            "EVIDENT_MALWARE_SCAN_ENABLED must be true in production. Configure ClamAV (EVIDENT_CLAMAV_HOST, "
-            "EVIDENT_CLAMAV_PORT) so uploads are scanned before storage."
+            "EVIDENT_MALWARE_SCAN_ENABLED must be true in production. Configure YARA, ClamAV or an HTTPS scanner."
         )
 
 

@@ -26,6 +26,8 @@ services:
         generateValue: true
       - key: EVIDENT_MALWARE_SCAN_ENABLED
         value: "true"
+      - key: EVIDENT_MALWARE_ENGINE
+        value: yara
       - key: EVIDENT_BACKUP_AUTO_ENABLED
         value: "false"
       - key: EVIDENT_MAX_UPLOAD_MB

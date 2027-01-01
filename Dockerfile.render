@@ -25,11 +25,13 @@ COPY backend/requirements.txt ./requirements.txt
 RUN sed -E '/^(pytest|pgserver)[<>=]/d' requirements.txt > /tmp/evident-runtime.txt \
     && pip install -r /tmp/evident-runtime.txt
 COPY backend/app ./app
+ADD --checksum=sha256:9c94e3ef2c8308a09574737f51d1a8bb372d52424cb8b9f34a97f57a02b6b72c https://github.com/YARAHQ/yara-forge/releases/download/20261227/yara-forge-rules-core.zip /tmp/core.zip
+RUN python -m app.file_scan /tmp/core.zip && rm /tmp/core.zip
 COPY backend/alembic ./alembic
 COPY backend/alembic.ini ./alembic.ini
 COPY --from=frontend /src/dist ./frontend
 
-ENV PORT=10000 EVIDENT_FRONTEND_DIR=/app/frontend EVIDENT_TESSERACT_CMD=/usr/bin/tesseract \
+ENV EVIDENT_MALWARE_ENGINE=yara PORT=10000 EVIDENT_FRONTEND_DIR=/app/frontend EVIDENT_TESSERACT_CMD=/usr/bin/tesseract \
     EVIDENT_STORAGE_DIR=/tmp/evident/storage EVIDENT_BACKUP_DIR=/tmp/evident/backups \
     EVIDENT_MODEL_DIR=/tmp/evident/models EVIDENT_SYNC_PROCESSING=1 EVIDENT_RECOVER_JOBS_ON_START=true \
     EVIDENT_SCHEDULER_ENABLED=true EVIDENT_DEMO_ACCOUNTS=false

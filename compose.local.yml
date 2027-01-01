@@ -44,6 +44,7 @@ services:
       EVIDENT_MODEL_DIR: /data/models
       EVIDENT_MALWARE_SCAN_ENABLED: "true"
       EVIDENT_CLAMAV_HOST: clamav
+      EVIDENT_MALWARE_ENGINE: clamav
       EVIDENT_OCR_MAX_PAGES: "20"
     ports:
       - "127.0.0.1:8080:10000"

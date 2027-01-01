@@ -30,6 +30,7 @@ Set these in the service's Environment page. Keep all credentials in Render, out
 | `EVIDENT_BOOTSTRAP_KEY` | Separate random setup secret of at least 24 characters. Enter it on Evident's first-time setup screen. |
 | `EVIDENT_DEMO_ACCOUNTS` | `false` |
 | `EVIDENT_MALWARE_SCAN_ENABLED` | `true` |
+| `EVIDENT_MALWARE_ENGINE` | `yara` |
 | `EVIDENT_SCHEDULER_ENABLED` | `true` |
 | `EVIDENT_SYNC_PROCESSING` | `1`, so the single scheduler handles the document queue |
 | `EVIDENT_MAX_UPLOAD_MB` | `10` |
@@ -44,13 +45,13 @@ Check `/api/ready` and `/api/system/ocr` after deployment. On a fresh database, 
 
 The hosted service uses the `evident-storage` Edge Function with the private `evident-private` bucket. For this mode, generate a random token with `edge_` followed by 64 lowercase hexadecimal digits. Set the full token as `EVIDENT_SUPABASE_STORAGE_KEY` in Render. Configure its SHA-256 hex digest as `EVIDENT_TOKEN_DIGEST` in Supabase Functions or substitute the digest for `DEPLOY_TOKEN_DIGEST` in the deployment copy. Keep the token out of source control. The function authenticates requests itself, so deploy this function with gateway JWT verification disabled. The function restricts file operations to evidence, backups and models. Pre-create the private bucket before starting the service.
 
-Set `EVIDENT_HOSTED_SMOKE_TEST=true` for a verification deploy. The app creates a synthetic scan, uploads it to a unique private key, downloads and compares the bytes, checks the recognized number, and deletes the test object. Check Render logs for “Hosted check passed” and turn off the setting for subsequent cold starts. This check runs independently of the user upload scanner and first-time administrator setup.
+Set `EVIDENT_HOSTED_SMOKE_TEST=true` for a verification deploy. The app creates a synthetic scan, uploads it to a unique private key, downloads and compares the bytes, checks the recognized number, and deletes the test object. Check Render logs for “Hosted check passed” and turn off the setting for subsequent cold starts. This check also requires a clean scan and a blocked antivirus test marker. It runs independently of first-time administrator setup.
 
 | Capability | External service or runtime | Free-hosting behavior |
 | --- | --- | --- |
 | Database and persistent files | Supabase PostgreSQL over TLS and private Supabase Storage HTTPS API | Files and records survive Render restarts. Supabase Free has storage and database quotas, a 50 MB per-file maximum, and inactivity pauses. |
 | OCR, classification, and PDF export | In-container Tesseract, scikit-learn, and PDF libraries | OCR works while the web service is running. The free configuration caps new evidence uploads and scanned pages to limit load. |
-| Malware scanning | Local ClamAV or an institution-approved HTTPS scanner | The 512 MB web instance cannot run the full ClamAV signature database alongside Evident. Configure an external scanner for uploads. Without a reachable scanner, file uploads and imports are blocked before storage. |
+| Malware scanning | YARA with [YARA Forge Core](https://github.com/YARAHQ/yara-forge/releases) in the Render image | No API key or document transfer to a scanner. Files are scanned serially before storage. A scanner outage blocks the file. Local Compose runs ClamAV. |
 | Reminders, document queue, and scheduled backups | Evident scheduler in the web process | Work pauses when Render sleeps. Interrupted document jobs return to the queue on startup. Manual backups are available while awake and share Supabase Storage quotas. |
 | Email alerts and recovery | Optional institutional SMTP provider | Render Free blocks ports 25, 465, and 587. Use a provider that supports STARTTLS on port 2525, and set the provider host, sender, username, and password in Render. Administrator-issued recovery codes work without email. |
 | ERP | Optional read-only vendor HTTP API | Use a reachable, authorised HTTPS endpoint and credentials. CSV and XLSX import are independent of the ERP endpoint and still require the configured file scanner. |
@@ -60,3 +61,9 @@ Set `EVIDENT_HOSTED_SMOKE_TEST=true` for a verification deploy. The app creates 
 To use a managed malware scanner that the institution authorises to receive documents, configure `EVIDENT_SCAN_API_URL` and `EVIDENT_SCAN_API_TOKEN`. The endpoint must accept an HTTPS `POST` with raw file bytes as `application/octet-stream` and `Authorization: Bearer <token>`. On a completed scan it must return JSON `{"verdict":"clean"}` or `{"verdict":"infected"}`. Any other result blocks the upload. Treat a scanner outage as a deployment health issue for the evidence workflow.
 
 Google Translate is used by an optional developer translation-generation script only. English, Hindi, and Marathi UI translations are bundled. The app has no cloud OCR or external LLM dependency.
+
+### Updating the hosted scanner
+
+Render uses the YARA Python binding and a pinned, checksum-verified Core rules archive compiled during the Docker build. It runs a separate scanner process per file. The gateway also scans decompressed Office members, rejects macros and encrypted members, and limits unpacking to 40 MiB and 1,500 members. An HTTPS scanner URL, if set, takes precedence. Check `/api/health` for the active engine and rule release.
+
+Signature matching has false positives and can miss new threats. Rules are static until rebuilt. Review newer [Core releases](https://github.com/YARAHQ/yara-forge/releases) regularly, check upstream rule licenses, and update the URL and SHA-256 in Dockerfile.render together with RELEASE in backend/app/file_scan.py. Rebuild and run the scanner tests inside that image before deploying. Keep only locally generated test fixtures in the verification workflow.
