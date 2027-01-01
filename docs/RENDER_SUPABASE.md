@@ -40,6 +40,12 @@ Check `/api/ready` and `/api/system/ocr` after deployment. On a fresh database, 
 
 ## Dependencies and free-plan limits
 
+### Restricted storage access and deployment checks
+
+The hosted service uses the `evident-storage` Edge Function with the private `evident-private` bucket. For this mode, generate a random token with `edge_` followed by 64 lowercase hexadecimal digits. Set the full token as `EVIDENT_SUPABASE_STORAGE_KEY` in Render. Configure its SHA-256 hex digest as `EVIDENT_TOKEN_DIGEST` in Supabase Functions or substitute the digest for `DEPLOY_TOKEN_DIGEST` in the deployment copy. Keep the token out of source control. The function authenticates requests itself, so deploy this function with gateway JWT verification disabled. The function restricts file operations to evidence, backups and models. Pre-create the private bucket before starting the service.
+
+Set `EVIDENT_HOSTED_SMOKE_TEST=true` for a verification deploy. The app creates a synthetic scan, uploads it to a unique private key, downloads and compares the bytes, checks the recognized number, and deletes the test object. Check Render logs for “Hosted check passed” and turn off the setting for subsequent cold starts. This check runs independently of the user upload scanner and first-time administrator setup.
+
 | Capability | External service or runtime | Free-hosting behavior |
 | --- | --- | --- |
 | Database and persistent files | Supabase PostgreSQL over TLS and private Supabase Storage HTTPS API | Files and records survive Render restarts. Supabase Free has storage and database quotas, a 50 MB per-file maximum, and inactivity pauses. |

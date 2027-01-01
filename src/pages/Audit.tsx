@@ -19,11 +19,10 @@ import {
   SelectInput,
 } from '../components/ui';
 import { useStore } from '../lib/store';
-import { cn, downloadBlob, fmtDateTime, fmtRelative, roleLabel } from '../lib/utils';
+import { cn, downloadBlob, fmtDateTime, fmtRelative, localDateIso, roleLabel } from '../lib/utils';
 import type { AuditEvent } from '../types';
 
 const PAGE_SIZE = 10;
-const TODAY = '2026-12-15';
 
 function actionTone(action: string) {
   if (/resolved|verified|accepted|corrected|restored|activated|created/i.test(action)) return 'bg-sage/55 text-forest';
@@ -38,6 +37,7 @@ function csvCell(value: unknown) {
 }
 
 export default function Audit() {
+  const today = localDateIso();
   const { state, toast } = useStore();
   const [search, setSearch] = useState('');
   const [recordType, setRecordType] = useState('all');
@@ -58,6 +58,11 @@ export default function Audit() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const firstDay = new Date(today + 'T00:00:00');
+    if (range === '7d' || range === '30d') {
+      firstDay.setDate(firstDay.getDate() - (range === '7d' ? 6 : 29));
+    }
+    const start = localDateIso(firstDay);
     return events.filter((e) => {
       if (recordType !== 'all' && e.recordType !== recordType) return false;
       if (dept === 'inst') {
@@ -66,16 +71,17 @@ export default function Audit() {
       if (actor === 'human' && e.role === 'system') return false;
       if (actor === 'system' && e.role !== 'system') return false;
       if (actor !== 'all' && actor !== 'human' && actor !== 'system' && e.userId !== actor) return false;
-      if (range === 'today' && !e.at.startsWith(TODAY)) return false;
-      if (range === '7d' && e.at < '2026-12-09T00:00:00+05:30') return false;
-      if (range === '30d' && e.at < '2026-11-16T00:00:00+05:30') return false;
+      if (range !== 'all') {
+        const day = localDateIso(new Date(e.at));
+        if (day < start || day > today) return false;
+      }
       if (q) {
         const hay = `${e.id} ${e.userName} ${e.action} ${e.recordType} ${e.recordLabel} ${e.details}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [events, search, recordType, actor, dept, range]);
+  }, [events, search, recordType, actor, dept, range, today]);
 
   useEffect(() => {
     setPage(1);
@@ -92,7 +98,7 @@ export default function Audit() {
   const hasFilters = Boolean(search.trim()) || recordType !== 'all' || actor !== 'all' || dept !== 'all' || range !== 'all';
   const humanCount = events.filter((e) => e.role !== 'system').length;
   const systemCount = events.length - humanCount;
-  const todayCount = events.filter((e) => e.at.startsWith(TODAY)).length;
+  const todayCount = events.filter((e) => localDateIso(new Date(e.at)) === today).length;
 
   function clearFilters() {
     setSearch('');
@@ -120,7 +126,7 @@ export default function Audit() {
       e.details,
     ]);
     const csv = [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
-    downloadBlob(`Evident_Audit_Trail_${TODAY}.csv`, `\ufeff${csv}`, 'text/csv;charset=utf-8');
+    downloadBlob(`Evident_Audit_Trail_${today}.csv`, `\ufeff${csv}`, 'text/csv;charset=utf-8');
     toast(`Exported ${filtered.length} audit event${filtered.length === 1 ? '' : 's'} to CSV.`);
   }
 

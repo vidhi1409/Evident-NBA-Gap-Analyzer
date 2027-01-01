@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Badge, Btn, Callout, PageHead, ProgressBar, SelectInput, TextArea } from '../components/ui';
 import { useStore } from '../lib/store';
-import { cn, downloadBlob, fmtDate, fmtDateTime, priorityLabel } from '../lib/utils';
+import { cn, downloadBlob, fmtDate, fmtDateTime, localDateIso, priorityLabel } from '../lib/utils';
 import type { AppState, Criterion, DerivedMetrics, Gap, User } from '../types';
 
 function buildSarDraft(state: AppState, metrics: DerivedMetrics, c: Criterion, user: User) {
@@ -128,7 +128,7 @@ function buildSarDraft(state: AppState, metrics: DerivedMetrics, c: Criterion, u
     checklist,
     '',
     '7. SOURCE RECORDS',
-    `Workspace snapshot used: live values at preparation time (reporting date ${fmtDate('2026-12-15')}).`,
+    `Workspace snapshot used: live values at preparation time (reporting date ${fmtDate(localDateIso())}).`,
     'Evidence Library and Classification Review hold the source records named above. Supporting department records are available in the coverage matrix.',
   ].join('\n');
 }

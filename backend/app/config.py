@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     storage_dir: str = "./data/storage"
     supabase_url: str = ""
     supabase_storage_key: str = ""
+    hosted_smoke_test: bool = False
     supabase_storage_bucket: str = "evident-private"
     backup_dir: str = "./data/backups"
     tesseract_cmd: str = ""
@@ -56,7 +57,7 @@ class Settings(BaseSettings):
     model_dir: str = "./data/models"
     pg_dump_path: str = ""
     psql_path: str = ""
-    demo_date: str = "2026-12-15"
+    demo_date: str = ""
     scheduler_enabled: bool = True
     recover_jobs_on_start: bool = False
     demo_accounts: bool = False

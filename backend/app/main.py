@@ -108,6 +108,10 @@ async def lifespan(app: FastAPI):
     settings.storage_path.mkdir(parents=True, exist_ok=True)
     settings.backup_path.mkdir(parents=True, exist_ok=True)
     object_storage.ensure_private_bucket()
+    if settings.hosted_smoke_test:
+        from .services.hosted_check import verify_hosted_files
+
+        verify_hosted_files()
     # Connectivity check, pending Alembic migrations and schema verification run automatically.
     # This prevents schema mismatch errors after an update; existing records are preserved.
     prepare_database(engine)
