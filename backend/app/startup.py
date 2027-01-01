@@ -165,13 +165,15 @@ def verify_schema(eng: Engine | None = None) -> list[str]:
     target = eng or default_engine
     inspector = inspect(target)
     schema = _app_schema(target)
-    tables = set(inspector.get_table_names(schema=schema))
+    # Batch catalog reads so a cold start doesn't pay a network round trip
+    # per table when the app and the database run in different regions.
+    columns = inspector.get_multi_columns(schema=schema, filter_names=list(Base.metadata.tables))
     problems: list[str] = []
     for table_name, table in Base.metadata.tables.items():
-        if table_name not in tables:
+        if (schema, table_name) not in columns:
             problems.append(f"missing table '{table_name}'")
             continue
-        existing = {col["name"] for col in inspector.get_columns(table_name, schema=schema)}
+        existing = {col["name"] for col in columns[schema, table_name]}
         missing = [col.name for col in table.columns if col.name not in existing]
         if missing:
             problems.append(f"table '{table_name}' is missing column(s): {', '.join(missing)}")
