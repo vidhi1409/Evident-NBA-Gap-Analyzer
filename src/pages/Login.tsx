@@ -16,6 +16,8 @@ import {
   TriangleAlert,
   Users,
 } from 'lucide-react';
+import loginPoster from '../assets/login-background.jpg';
+import loginVideo from '../assets/login-background.mp4';
 import { BrandLockup, BrandMark } from '../components/Brand';
 import { Btn } from '../components/ui';
 import { ApiError, api, errorMessage } from '../lib/api';
@@ -34,6 +36,31 @@ const AUTHORIZED_ROLES = [
   { icon: Users, label: 'Department Head' },
   { icon: ShieldCheck, label: 'Administrator' },
 ] as const;
+
+function LoginBackground() {
+  const [canPlay, setCanPlay] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 64rem) and (prefers-reduced-motion: no-preference)');
+    const update = () => setCanPlay(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  const mediaClass = 'absolute inset-0 h-full w-full object-cover';
+
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      {canPlay ? (
+        <video className={mediaClass} src={loginVideo} poster={loginPoster} autoPlay muted loop playsInline />
+      ) : (
+        <img className={mediaClass} src={loginPoster} alt="" loading="lazy" />
+      )}
+      <div className="absolute inset-0 bg-linear-to-r from-olive-950/55 via-olive-950/30 to-olive-950/15" />
+    </div>
+  );
+}
 
 export default function Login() {
   const { currentUser, authenticate, toast } = useStore();
@@ -243,7 +270,8 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-ivory lg:grid lg:grid-cols-[1.06fr_0.94fr]">
       {/* Brand stage (desktop) */}
-      <section className="olive-mesh paper-grain relative hidden min-h-screen overflow-hidden p-10 text-ivory lg:flex lg:flex-col xl:p-14" aria-label="About Evident">
+      <section className="olive-mesh paper-grain relative isolate hidden min-h-screen overflow-hidden p-10 text-ivory lg:flex lg:flex-col xl:p-14" aria-label="About Evident">
+        <LoginBackground />
         <div className="relative z-10 flex items-center justify-between">
           <BrandLockup theme="dark" size={42} />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-ivory/15 bg-white/[0.06] px-3 py-1.5 font-display text-[10px] font-bold uppercase tracking-[0.15em] text-ivory/65">
