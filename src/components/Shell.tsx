@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   Bell,
@@ -7,22 +7,16 @@ import {
   Check,
   CheckCheck,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
-  Clock,
   Command,
   FileText,
   Flag,
   Globe2,
   Info,
-  Landmark,
   LifeBuoy,
   Loader2,
   KeyRound,
   LogOut,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   Settings,
   ShieldCheck,
@@ -31,14 +25,16 @@ import {
   UserRoundCog,
   X,
 } from 'lucide-react';
-import { NAV_GROUPS, pageTitle } from '../lib/navigation';
+import { NAV_GROUPS, type BadgeKey } from '../lib/navigation';
 import { LANGUAGES, useI18n, type Language } from '../lib/i18n';
 import { institutionSnapshots, useStore, visibleDeptIds } from '../lib/store';
 import { api, errorMessage, setToken } from '../lib/api';
 import { cn, fmtDate, fmtRelative } from '../lib/utils';
-import { BrandLockup, BrandMark } from './Brand';
+import { BrandMark } from './Brand';
+import WorkspaceNavigation from './WorkspaceNavigation';
 import { Avatar, Badge, Btn, DocStatusBadge, Drawer, Modal, SearchInput } from './ui';
 import type { Notification, Role } from '../types';
+import './workspace.css';
 
 const NOTIF_ICON: Record<Notification['type'], typeof Bell> = {
   gap: AlertTriangle,
@@ -53,66 +49,19 @@ export default function Shell() {
   const { t, lang, setLang } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const mainRef = useRef<HTMLElement>(null);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem('evident-nav-groups');
-      return saved ? (JSON.parse(saved) as Record<string, boolean>) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  const collapsed = state.sidebarCollapsed;
   const role: Role = currentUser?.role ?? 'hod';
   const baseline = institutionSnapshots(state)[0];
-  const deadline = metrics.daysRemaining === null ? 'No deadline set' : fmtDate(state.settings.deadline);
-  const activeNavGroup = NAV_GROUPS.find((g) =>
-    g.items.some((i) => {
-      if (!i.roles.includes(role)) return false;
-      if (i.to === '/') return location.pathname === '/';
-      return location.pathname === i.to || location.pathname.startsWith(`${i.to}/`);
-    }),
-  )?.label;
-
-  useEffect(() => {
-    if (!activeNavGroup) return;
-    setOpenGroups((prev) => {
-      if (prev[activeNavGroup] === true) return prev;
-      const next = { ...prev, [activeNavGroup]: true };
-      try {
-        localStorage.setItem('evident-nav-groups', JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }, [activeNavGroup]);
-
-  function toggleNavGroup(label: string) {
-    setOpenGroups((prev) => {
-      const current = prev[label] ?? (label === 'Overview' || label === activeNavGroup);
-      const next = { ...prev, [label]: !current };
-      try {
-        localStorage.setItem('evident-nav-groups', JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }
+  const deadline = metrics.daysRemaining === null ? t('No deadline set') : fmtDate(state.settings.deadline);
   const unread = state.notifications.filter((n) => !n.readAt).length;
   const openConflicts = state.conflictGroups.filter((g) => g.status === 'open').length;
   const queueCount = state.docs.filter((d) => d.status === 'processing' || d.status === 'review').length;
 
   useEffect(() => {
-    setMobileOpen(false);
     setProfileOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname, location.search]);
@@ -128,7 +77,7 @@ export default function Shell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const badgeValue: Record<string, number> = {
+  const badgeValue: Partial<Record<BadgeKey, number>> = {
     notifications: unread,
     reviews: metrics.pendingReviews,
     gaps: metrics.openGaps,
@@ -150,386 +99,209 @@ export default function Shell() {
   }, [location.pathname, role]);
 
   return (
-    <div className={cn('app-bg min-h-screen', state.settings.compactTables && 'compact-table')}>
-      {/* Mobile overlay */}
-      {mobileOpen && (
-        <button
-          type="button"
-          aria-label="Close navigation"
-          className="fixed inset-0 z-40 bg-olive-950/55 backdrop-blur-[2px] lg:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        aria-label="Primary navigation"
-        className={cn(
-          'workspace-sidebar fixed inset-y-0 left-0 z-50 flex flex-col text-ivory transition-[width,transform] duration-200 ease-out lg:translate-x-0',
-          collapsed ? 'w-[272px] lg:w-[84px]' : 'w-[272px]',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full',
-        )}
-      >
-        <div className={cn('relative z-10 flex h-[74px] shrink-0 items-center border-b border-ivory/10', collapsed ? 'justify-center px-3 lg:justify-center' : 'justify-between px-5')}>
-          <Link to="/" aria-label="Evident home" className="min-w-0">
-            {collapsed ? <span className="hidden lg:block"><BrandLockup compact size={40} /></span> : null}
-            <span className={cn(collapsed && 'lg:hidden')}>
-              <BrandLockup theme="dark" size={38} subtitle={false} />
-            </span>
+    <div className={cn('app-bg flex min-h-screen min-w-0 flex-col', state.settings.compactTables && 'compact-table')}>
+      <a href="#workspace-content" className="workspace-skip-link">{t('Skip to content')}</a>
+      <header className="workspace-header">
+        <div className="workspace-header-inner workspace-utilities">
+          <Link to="/" className="workspace-brand" aria-label="Evident home">
+            <BrandMark size={34} />
+            <span className="font-display font-extrabold text-olive-950">Evident</span>
           </Link>
-          {!collapsed && (
-            <button
-              type="button"
-              aria-label="Collapse sidebar"
-              title="Collapse sidebar"
-              onClick={toggleSidebar}
-              className="hidden h-8 w-8 items-center justify-center rounded-lg text-ivory/50 transition-colors hover:bg-white/10 hover:text-ivory lg:inline-flex"
-            >
-              <PanelLeftClose size={17} />
-            </button>
-          )}
-          {collapsed && (
-            <button
-              type="button"
-              aria-label="Expand sidebar"
-              title="Expand sidebar"
-              onClick={toggleSidebar}
-              className="absolute -right-3 top-[54px] hidden h-7 w-7 items-center justify-center rounded-full border border-ivory/15 bg-olive-900 text-ivory/75 shadow-md transition-colors hover:bg-olive-800 hover:text-ivory lg:inline-flex"
-            >
-              <PanelLeftOpen size={14} />
-            </button>
-          )}
+          <p className="workspace-institution hidden truncate lg:block" title={state.settings.institutionName?.trim() || undefined}>
+            {state.settings.institutionName?.trim() || 'Institution'}
+          </p>
+          {/* Search trigger */}
           <button
             type="button"
-            aria-label="Close navigation"
-            onClick={() => setMobileOpen(false)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ivory/70 hover:bg-white/10 lg:hidden"
+            onClick={() => setSearchOpen(true)}
+            className="workspace-search hidden md:flex"
+            aria-label="Search everything"
           >
-            <X size={18} />
+            <Search size={15} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('Search evidence, gaps, pages…')}</span>
+            <span className="ml-auto hidden items-center gap-0.5 xl:inline-flex">
+              <span className="kbd">⌘</span>
+              <span className="kbd">K</span>
+            </span>
           </button>
-        </div>
 
-        <nav className={cn('relative z-10 min-h-0 flex-1 overflow-y-auto pb-4 pt-3', collapsed ? 'px-3' : 'px-4')}>
-          {NAV_GROUPS.map((group) => {
-            const items = group.items.filter((i) => i.roles.includes(role));
-            if (items.length === 0) return null;
-            const open = collapsed || (openGroups[group.label] ?? (group.label === 'Overview' || group.label === activeNavGroup));
-            return (
-              <div key={group.label} className={cn('mb-2.5 last:mb-1', collapsed && 'mb-1.5')}>
-                {collapsed ? (
-                  <div className="mx-auto mb-2 h-px w-6 bg-ivory/15" aria-hidden="true" />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => toggleNavGroup(group.label)}
-                    aria-expanded={open}
-                    className="group flex min-h-8 w-full items-center justify-between gap-2 rounded-control px-3 py-1.5 text-left text-[11.5px] font-semibold text-ivory/70 transition-colors hover:bg-white/[0.06] hover:text-ivory"
-                  >
-                    <span className="truncate">{t(group.label)}</span>
-                    <ChevronDown size={13} className={cn('shrink-0 transition-transform duration-200', open && 'rotate-180')} aria-hidden="true" />
-                  </button>
-                )}
-                {open && (
-                  <ul className={cn('space-y-[3px]', !collapsed && 'mt-0.5')}>
-                    {items.map((item) => {
-                      const count = item.badge ? badgeValue[item.badge] : 0;
-                      return (
-                        <li key={item.to}>
-                          <NavLink
-                            to={item.to}
-                            end={item.end}
-                            title={collapsed ? t(item.label) : undefined}
-                            className={({ isActive }) =>
-                              cn(
-                                'nav-item group',
-                                isActive && 'nav-item-active',
-                                collapsed && 'lg:justify-center lg:px-0',
-                              )
-                            }
-                          >
-                            {({ isActive }) => (
-                              <>
-                                <span className={cn('relative flex h-5 w-5 shrink-0 items-center justify-center', isActive ? 'text-olive-800' : 'text-ivory/75')}>
-                                  <item.icon size={18} strokeWidth={isActive ? 2.2 : 1.85} />
-                                  {collapsed && count > 0 && (
-                                    <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-gold ring-2 ring-olive-900 lg:block" aria-hidden="true" />
-                                  )}
-                                </span>
-                                <span className={cn('min-w-0 flex-1 truncate', collapsed && 'lg:hidden')}>{t(item.label)}</span>
-                                {count > 0 && (
-                                  <span
-                                    className={cn(
-                                      'inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 font-display text-[10px] font-bold tabular',
-                                      collapsed && 'lg:hidden',
-                                      isActive ? 'bg-olive-100 text-olive-900' : 'bg-white/[0.09] text-ivory/70',
-                                    )}
-                                  >
-                                    {count}
-                                  </span>
-                                )}
-                              </>
-                            )}
-                          </NavLink>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </nav>
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            {/* Language selector */}
+            <label className="relative flex items-center" title={t('Choose language')}>
+              <span className="sr-only">{t('Language')}</span>
+              <Globe2 size={14} className="pointer-events-none absolute left-2.5 text-muted" aria-hidden="true" />
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value as Language)}
+                aria-label={t('Language')}
+                className="workspace-select pl-8 pr-2"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>{l.native}</option>
+                ))}
+              </select>
+            </label>
 
-        <div className={cn('relative z-10 shrink-0 border-t border-ivory/10', collapsed ? 'p-3' : 'p-4')}>
-          {!collapsed ? (
-            <div className="rounded-panel border border-ivory/20 bg-white/[0.04] p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-ivory/75">Cycle · Final review</span>
-                {metrics.daysRemaining !== null && <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-bold text-gold-light">
-                  <Clock size={10} /> {metrics.daysRemaining}d left
-                </span>}
-              </div>
-              <div className="mt-2.5 flex items-baseline justify-between">
-                <span className="text-[12px] text-ivory/70">Evidence readiness</span>
-                <span className="font-display text-[15px] font-extrabold text-ivory tabular">{metrics.readiness}%</span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-sage transition-[width] duration-500" style={{ width: `${metrics.readiness}%` }} />
-              </div>
-              <div className="mt-2 flex items-center justify-between text-[11px] text-ivory/70">
-                <span>{baseline && `Baseline ${baseline.readiness}%`}</span>
-                <span>{deadline}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-control bg-white/[0.06] text-[11px] font-bold text-gold-light tabular" title={metrics.daysRemaining === null ? deadline : `${metrics.daysRemaining} days remaining`}>
-              {metrics.daysRemaining === null ? '—' : `${metrics.daysRemaining}d`}
-            </div>
-          )}
-          {!collapsed && (
-            <p className="mt-3 px-1 text-[11px] leading-relaxed text-ivory/70">
-              Internal readiness workspace. Not an official NBA tool.
-            </p>
-          )}
-        </div>
-      </aside>
+            {/* Academic year */}
+            <label className="relative hidden items-center sm:flex" title="Selected academic year">
+              <span className="sr-only">Academic year</span>
+              <CalendarDays size={14} className="pointer-events-none absolute left-2.5 text-muted" aria-hidden="true" />
+              <select
+                value={state.selectedAcademicYear}
+                onChange={(e) => setAcademicYear(e.target.value)}
+                className="workspace-select pl-8 pr-3"
+              >
+                <option value="2025-26">AY 2025–26</option>
+                <option value="2024-25">AY 2024–25</option>
+              </select>
+            </label>
 
-      {/* Main column */}
-      <div className={cn('flex min-h-screen min-w-0 flex-col transition-[padding] duration-300', collapsed ? 'lg:pl-[84px]' : 'lg:pl-[272px]')}>
-        <header className="sticky top-0 z-30 border-b border-stone bg-ivory">
-          <div className="flex h-[66px] items-center gap-1.5 px-3 sm:gap-3 sm:px-5 lg:px-7">
-            <button
-              type="button"
-              aria-label="Open navigation"
-              onClick={() => setMobileOpen(true)}
-              className="icon-btn -ml-1 lg:hidden"
-            >
-              <Menu size={20} />
+            {/* Program */}
+            <label className="relative hidden items-center xl:flex" title="Selected program">
+              <span className="sr-only">Program</span>
+              <select
+                value={state.selectedProgramId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setProgram(id);
+                  const prog = state.programs.find((p) => p.id === id);
+                  if (prog && prog.departmentId !== 'ALL') navigate(`/departments?dept=${prog.departmentId}`);
+                  if (prog && prog.departmentId === 'ALL' && location.pathname === '/departments') navigate('/departments');
+                }}
+                className="workspace-select max-w-40 px-3"
+              >
+                {state.programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.id === 'all' ? 'All programs' : p.name.replace('Diploma in ', '')}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button type="button" onClick={() => setSearchOpen(true)} className="icon-btn md:hidden" aria-label="Search">
+              <Search size={18} />
             </button>
 
-            <Link to="/" className="flex items-center gap-2 lg:hidden" aria-label="Evident home">
-              <BrandMark size={30} />
-              <span className="hidden font-display text-[17px] font-extrabold tracking-[-0.03em] text-olive-900 sm:inline">Evident</span>
-            </Link>
-
-            {/* Institution */}
-            <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-olive-50 text-olive-700">
-                <Landmark size={16} strokeWidth={1.9} aria-hidden="true" />
-              </span>
-              <span className="hidden min-w-0 xl:block">
-                <span className="block truncate font-display text-[12.5px] font-extrabold leading-tight text-charcoal">{state.settings.institutionName?.trim() || 'Institution'}</span>
-                <span className="block truncate text-[10.5px] leading-tight text-muted">Accreditation workspace</span>
-              </span>
-            </div>
-
-            <span className="mx-1 hidden h-6 w-px bg-stone lg:block" aria-hidden="true" />
-
-            {/* Search trigger */}
+            {/* Notifications */}
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
-              className="hidden h-9 min-w-0 flex-1 items-center gap-2 rounded-control border border-stone/70 bg-ivory/70 px-3 text-left text-[12.5px] text-muted transition-all hover:border-olive-300 hover:bg-ivory md:flex lg:max-w-[230px] xl:max-w-[300px]"
-              aria-label="Search everything"
+              onClick={() => setNotifOpen(true)}
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-control text-charcoal/75 transition-colors hover:bg-olive-50 hover:text-olive-900"
+              aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
             >
-              <Search size={15} className="shrink-0" aria-hidden="true" />
-              <span className="truncate">Search evidence, gaps, pages…</span>
-              <span className="ml-auto hidden items-center gap-0.5 xl:inline-flex">
-                <span className="kbd">⌘</span>
-                <span className="kbd">K</span>
-              </span>
+              <Bell size={18} strokeWidth={1.9} />
+              {unread > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta px-1 font-display text-[9px] font-bold text-ivory ring-2 ring-cream">
+                  {unread}
+                </span>
+              )}
             </button>
 
-            <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-              {/* Language selector */}
-              <label className="relative flex items-center" title={t('Choose language')}>
-                <span className="sr-only">{t('Language')}</span>
-                <Globe2 size={14} className="pointer-events-none absolute left-2.5 text-muted" aria-hidden="true" />
-                <select
-                  value={lang}
-                  onChange={(e) => setLang(e.target.value as Language)}
-                  aria-label={t('Language')}
-                  className="h-9 appearance-none rounded-control border border-stone/70 bg-ivory/70 pl-8 pr-2 font-display text-[12px] font-bold text-charcoal transition-colors hover:border-olive-300 focus:border-olive-500"
-                >
-                  {LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>{l.native}</option>
-                  ))}
-                </select>
-              </label>
-
-              {/* Academic year */}
-              <label className="relative hidden items-center sm:flex" title="Selected academic year">
-                <span className="sr-only">Academic year</span>
-                <CalendarDays size={14} className="pointer-events-none absolute left-2.5 text-muted" aria-hidden="true" />
-                <select
-                  value={state.selectedAcademicYear}
-                  onChange={(e) => setAcademicYear(e.target.value)}
-                  className="h-9 appearance-none rounded-control border border-stone/70 bg-ivory/70 pl-8 pr-6 font-display text-[12px] font-bold text-charcoal transition-colors hover:border-olive-300 focus:border-olive-500"
-                >
-                  <option value="2025-26">AY 2025–26</option>
-                  <option value="2024-25">AY 2024–25</option>
-                </select>
-              </label>
-
-              {/* Program */}
-              <label className="relative hidden items-center xl:flex" title="Selected program">
-                <span className="sr-only">Program</span>
-                <select
-                  value={state.selectedProgramId}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    setProgram(id);
-                    const prog = state.programs.find((p) => p.id === id);
-                    if (prog && prog.departmentId !== 'ALL') navigate(`/departments?dept=${prog.departmentId}`);
-                    if (prog && prog.departmentId === 'ALL' && location.pathname === '/departments') navigate('/departments');
-                  }}
-                  className="h-9 max-w-[210px] appearance-none rounded-control border border-stone/70 bg-ivory/70 pl-3 pr-7 font-display text-[12px] font-bold text-charcoal transition-colors hover:border-olive-300 focus:border-olive-500"
-                >
-                  {state.programs.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.id === 'all' ? 'All programs' : p.name.replace('Diploma in ', '')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <button type="button" onClick={() => setSearchOpen(true)} className="icon-btn md:hidden" aria-label="Search">
-                <Search size={18} />
-              </button>
-
-              {/* Notifications */}
+            {/* Profile */}
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => setNotifOpen(true)}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-control text-charcoal/75 transition-colors hover:bg-olive-50 hover:text-olive-900"
-                aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
+                onClick={() => setProfileOpen((v) => !v)}
+                className="flex items-center gap-2 rounded-control p-0.5 pr-1 transition-colors hover:bg-olive-50"
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
+                aria-label="Open profile menu"
               >
-                <Bell size={18} strokeWidth={1.9} />
-                {unread > 0 && (
-                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta px-1 font-display text-[9px] font-bold text-ivory ring-2 ring-cream">
-                    {unread}
-                  </span>
-                )}
+                <Avatar initials={currentUser?.initials ?? '—'} accent={currentUser?.accent} size={34} />
+                <ChevronDown size={14} className="hidden text-muted sm:block" aria-hidden="true" />
               </button>
-
-              {/* Profile */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setProfileOpen((v) => !v)}
-                  className="flex items-center gap-2 rounded-control p-0.5 pr-1 transition-colors hover:bg-olive-50"
-                  aria-haspopup="menu"
-                  aria-expanded={profileOpen}
-                  aria-label="Open profile menu"
-                >
-                  <Avatar initials={currentUser?.initials ?? '—'} accent={currentUser?.accent} size={34} />
-                  <ChevronDown size={14} className="hidden text-muted sm:block" aria-hidden="true" />
-                </button>
-                {profileOpen && (
-                  <>
-                    <button type="button" className="fixed inset-0 z-40 cursor-default" aria-label="Close profile menu" onClick={() => setProfileOpen(false)} />
-                    <div className="absolute right-0 top-full z-50 mt-2 w-[292px] overflow-hidden rounded-panel border border-stone/80 bg-ivory shadow-[var(--shadow-float)] animate-scale-in" role="menu">
-                      <div className="border-b border-stone/60 bg-cream/70 px-4 py-3.5">
-                        <p className="font-display text-[14px] font-extrabold text-charcoal">{currentUser?.name}</p>
-                        <p className="mt-0.5 text-[11.5px] text-muted">{currentUser?.title}</p>
-                        <p className="mt-2 truncate text-[11px] text-muted/80">{currentUser?.email}</p>
-                      </div>
-                      <div className="p-1.5">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            setPwOpen(true);
-                          }}
-                        >
-                          <KeyRound size={15} className="text-muted" /> {t('Change password')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            navigate('/settings');
-                          }}
-                        >
-                          <Settings size={15} className="text-muted" /> {t('Application settings')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            navigate('/help');
-                          }}
-                        >
-                          <LifeBuoy size={15} className="text-muted" /> {t('Help & support')}
-                        </button>
-                      </div>
-                      <div className="border-t border-stone/60 p-1.5">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            logout();
-                            navigate('/login');
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-semibold text-burgundy hover:bg-burgundy/[0.06]"
-                        >
-                          <LogOut size={15} /> {t('Sign out')}
-                        </button>
-                      </div>
+              {profileOpen && (
+                <>
+                  <button type="button" className="fixed inset-0 z-40 cursor-default" aria-label="Close profile menu" onClick={() => setProfileOpen(false)} />
+                  <div className="absolute right-0 top-full z-50 mt-2 w-[min(292px,calc(100vw-2rem))] overflow-hidden rounded-panel border border-stone/80 bg-ivory shadow-[var(--shadow-float)] animate-scale-in" role="menu">
+                    <div className="border-b border-stone/60 bg-cream/70 px-4 py-3.5">
+                      <p className="font-display text-[14px] font-extrabold text-charcoal">{currentUser?.name}</p>
+                      <p className="mt-0.5 text-[11.5px] text-muted">{currentUser?.title}</p>
+                      <p className="mt-2 truncate text-[11px] text-muted/80">{currentUser?.email}</p>
                     </div>
-                  </>
-                )}
-              </div>
-
-              {/* Contextual primary action */}
-              <Btn variant="primary" size="sm" icon={primary.icon} className="ml-0.5 hidden sm:inline-flex" onClick={() => navigate(primary.to)}>
-                <span className="hidden lg:inline">{primary.label}</span>
-                <span className="lg:hidden">Upload</span>
-              </Btn>
+                    <div className="p-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          setPwOpen(true);
+                        }}
+                      >
+                        <KeyRound size={15} className="text-muted" /> {t('Change password')}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          navigate('/settings');
+                        }}
+                      >
+                        <Settings size={15} className="text-muted" /> {t('Application settings')}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-medium text-charcoal hover:bg-olive-50"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          navigate('/help');
+                        }}
+                      >
+                        <LifeBuoy size={15} className="text-muted" /> {t('Help & support')}
+                      </button>
+                    </div>
+                    <div className="border-t border-stone/60 p-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          logout();
+                          navigate('/login');
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-[12.5px] font-semibold text-burgundy hover:bg-burgundy/[0.06]"
+                      >
+                        <LogOut size={15} /> {t('Sign out')}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
+
+            {/* Contextual primary action */}
+            <Btn variant="primary" size="sm" icon={primary.icon} className="ml-0.5 hidden min-h-9 sm:inline-flex" aria-label={t(primary.label)} title={t(primary.label)} onClick={() => navigate(primary.to)}>
+              <span className="hidden lg:inline">{t(primary.label)}</span>
+            </Btn>
           </div>
+        </div>
 
-        </header>
+        <WorkspaceNavigation
+          role={role}
+          compact={state.sidebarCollapsed}
+          onToggleCompact={toggleSidebar}
+          counts={badgeValue}
+          readiness={metrics.readiness}
+          baselineReadiness={baseline?.readiness}
+          daysRemaining={metrics.daysRemaining}
+          deadline={deadline}
+        />
+      </header>
 
-        <main ref={mainRef} className="mx-auto w-full max-w-[1680px] flex-1 px-4 pb-20 pt-5 sm:px-6 lg:px-8 lg:pt-7">
-          <div key={location.pathname} className="animate-fade-up">
-            <Outlet />
-          </div>
-        </main>
+      <main id="workspace-content" tabIndex={-1} className="workspace-main workspace-header-inner flex-1 pb-20 pt-5 lg:pt-7">
+        <div key={location.pathname} className="animate-fade-up">
+          <Outlet />
+        </div>
+      </main>
 
-        <footer className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-2 px-4 pb-7 text-[10.5px] text-muted/75 sm:px-6 lg:px-8">
-          <span>Evident — Accreditation Readiness Platform</span>
-          <span>Authorized institutional access only · Not an official NBA evaluation</span>
-        </footer>
-      </div>
-
+      <footer className="workspace-header-inner flex flex-wrap items-center justify-between gap-2 pb-7 text-xs text-muted">
+        <span>Evident — Accreditation Readiness Platform</span>
+        <span>Authorized institutional access only · Not an official NBA evaluation</span>
+      </footer>
       {/* Notifications drawer */}
       <Drawer
         open={notifOpen}

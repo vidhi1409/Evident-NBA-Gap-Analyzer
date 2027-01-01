@@ -24,6 +24,17 @@ type Dict = Record<string, string>;
 const EN: Dict = {};
 
 const HI: Dict = {
+  'Analysis': 'विश्लेषण',
+  'Tasks': 'कार्य',
+  'Help': 'सहायता',
+  'Browse workspace': 'कार्यक्षेत्र के पृष्ठ देखें',
+  'Workspace navigation': 'कार्यक्षेत्र नेविगेशन',
+  'Workspace pages': 'कार्यक्षेत्र के पृष्ठ',
+  'Expand workspace navigation': 'कार्यक्षेत्र नेविगेशन विस्तृत करें',
+  'Collapse workspace navigation': 'कार्यक्षेत्र नेविगेशन संक्षिप्त करें',
+  'Skip to content': 'मुख्य सामग्री पर जाएँ',
+  '{days} days remaining': '{days} दिन शेष',
+  'Baseline {readiness}%': 'आधार स्तर {readiness}%',
   'About Evident': 'Evident के बारे में',
   'Evidence for NBA accreditation': 'NBA प्रत्यायन के लिए प्रमाण',
   'Organize your records by criterion, follow up on missing evidence, and prepare for review.': 'मानदंड के अनुसार अपने रिकॉर्ड व्यवस्थित करें, लापता प्रमाण जुटाएँ और समीक्षा की तैयारी करें।',
@@ -293,6 +304,17 @@ const HI: Dict = {
 };
 
 const MR: Dict = {
+  'Analysis': 'विश्लेषण',
+  'Tasks': 'कामे',
+  'Help': 'मदत',
+  'Browse workspace': 'कार्यक्षेत्राची पृष्ठे पहा',
+  'Workspace navigation': 'कार्यक्षेत्र नेव्हिगेशन',
+  'Workspace pages': 'कार्यक्षेत्राची पृष्ठे',
+  'Expand workspace navigation': 'कार्यक्षेत्र नेव्हिगेशन विस्तृत करा',
+  'Collapse workspace navigation': 'कार्यक्षेत्र नेव्हिगेशन संक्षिप्त करा',
+  'Skip to content': 'मुख्य मजकुराकडे जा',
+  '{days} days remaining': '{days} दिवस शिल्लक',
+  'Baseline {readiness}%': 'आधार पातळी {readiness}%',
   'About Evident': 'Evident विषयी',
   'Evidence for NBA accreditation': 'NBA मान्यतेसाठी पुरावे',
   'Organize your records by criterion, follow up on missing evidence, and prepare for review.': 'निकषांनुसार नोंदी लावा, उणीव असलेल्या पुराव्यांचा पाठपुरावा करा आणि पुनरावलोकनाची तयारी करा.',

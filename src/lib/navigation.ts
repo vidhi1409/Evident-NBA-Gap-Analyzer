@@ -49,6 +49,7 @@ export interface NavItem {
 
 export interface NavGroup {
   label: string;
+  shortLabel?: string;
   items: NavItem[];
 }
 
@@ -69,6 +70,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Evidence management',
+    shortLabel: 'Evidence',
     items: [
       { to: '/evidence', label: 'Evidence library', icon: Library, roles: ALL },
       { to: '/upload', label: 'Upload evidence', icon: UploadCloud, roles: COORD_HOD },
@@ -79,6 +81,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Accreditation analysis',
+    shortLabel: 'Analysis',
     items: [
       { to: '/criteria', label: 'NBA criteria', icon: BookOpen, roles: STAFF },
       { to: '/gaps', label: 'Gap analysis', icon: AlertTriangle, roles: STAFF, badge: 'gaps' },
@@ -90,6 +93,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Tasks & reminders',
+    shortLabel: 'Tasks',
     items: [
       { to: '/tasks', label: 'Tasks & assignments', icon: ListTodo, roles: ALL },
       { to: '/reminders', label: 'Reminders & deadlines', icon: BellRing, roles: ALL, badge: 'reminders' },
@@ -98,6 +102,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Progress & reports',
+    shortLabel: 'Reports',
     items: [
       { to: '/progress', label: 'Preparation progress', icon: Activity, roles: STAFF },
       { to: '/progress/milestones', label: 'Milestone comparisons', icon: CalendarRange, roles: STAFF },
@@ -120,6 +125,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Help & support',
+    shortLabel: 'Help',
     items: [{ to: '/help', label: 'Help & support', icon: LifeBuoy, roles: ALL }],
   },
 ];
