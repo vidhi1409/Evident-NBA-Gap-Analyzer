@@ -26,8 +26,8 @@ import {
 } from 'recharts';
 import { ChartTooltip, LegendDots } from '../components/Charts';
 import { Badge, Btn, Callout, PageHead, PriorityBadge, ProgressBar, SelectInput } from '../components/ui';
-import { useStore } from '../lib/store';
-import { cn, fmtDate, PRIORITY_ORDER } from '../lib/utils';
+import { institutionSnapshots, useStore } from '../lib/store';
+import { cn, fmtDate, localDateIso, PRIORITY_ORDER } from '../lib/utils';
 
 type SnapRow = {
   id: string;
@@ -49,25 +49,29 @@ export default function Progress() {
   const user = currentUser!;
   const isHod = user.role === 'hod';
   const visibleDepts = state.departments.filter((d) => !isHod || d.id === user.departmentId);
+  const snapshots = useMemo(() => institutionSnapshots(state), [state]);
+  const baseline = snapshots[0]?.readiness;
+  const today = localDateIso();
+  const hasDeadline = metrics.daysRemaining !== null;
 
   const allSnaps: SnapRow[] = useMemo(
     () => [
-      ...state.snapshots.map((s) => ({ ...s, shortLabel: s.shortLabel })),
+      ...snapshots,
       {
         id: 'live',
         label: 'Today — live workspace',
         shortLabel: 'Today',
-        date: '2026-12-15',
+        date: today,
         readiness: metrics.readiness,
         marks: metrics.marks,
         evidenceCount: metrics.totalDocs,
         gapsOpen: metrics.openGaps,
         gapsResolved: metrics.resolvedGaps,
-        note: 'Live values from the shared demonstration dataset. They move as evidence is verified and gaps are resolved.',
+        note: 'Live values from the current workspace.',
         live: true,
       },
     ],
-    [state.snapshots, metrics],
+    [snapshots, metrics, today],
   );
 
   const [fromId, setFromId] = useState('snap-0');
@@ -87,12 +91,11 @@ export default function Progress() {
   ];
 
   const checkpointCards = useMemo(() => {
-    const snaps = state.snapshots;
     const cards: {
       id: string; phase: string; title: string; date: string; note: string;
       readiness: number; marks: number; evidence: number; open: number; resolved: number;
       state: 'complete' | 'current';
-    }[] = snaps.map((s) => ({
+    }[] = snapshots.map((s) => ({
       id: s.id,
       phase: s.label.split(' — ')[0],
       title: s.label.split(' — ')[1] ?? s.label,
@@ -108,9 +111,9 @@ export default function Progress() {
     const currentMilestone = state.milestones.find((m) => m.state === 'current');
     cards.push({
       id: 'current-final',
-      phase: 'Month 3',
-      title: 'Final preparation review',
-      date: currentMilestone?.date ?? state.settings.deadline,
+      phase: currentMilestone?.short || 'Today',
+      title: currentMilestone?.label || 'Live workspace',
+      date: today,
       note: currentMilestone?.description ?? 'Final internal readiness assessment and supporting reports.',
       readiness: metrics.readiness,
       marks: metrics.marks,
@@ -120,7 +123,7 @@ export default function Progress() {
       state: 'current',
     });
     return cards;
-  }, [state.snapshots, state.milestones, state.settings.deadline, metrics]);
+  }, [snapshots, state.milestones, metrics, today]);
 
   const upcomingGaps = useMemo(
     () =>
@@ -152,9 +155,9 @@ export default function Progress() {
           <div>
             <p className="eyebrow">Three-month preparation cycle</p>
             <h2 id="prog-timeline-title" className="section-title mt-1">Milestone timeline</h2>
-            <p className="mt-1 text-[12px] text-muted">1 October — 31 December 2026 · {metrics.daysRemaining} days remain until the final review.</p>
+            <p className="mt-1 text-[12px] text-muted">{hasDeadline ? `${fmtDate(state.settings.deadline)} · ${metrics.daysRemaining} days remaining` : 'No deadline set'}</p>
           </div>
-          <Badge tone="gold" dot className="bg-gold-light/45">Month 3 · Final review in progress</Badge>
+          {state.milestones.some((milestone) => milestone.state === 'current') && <Badge tone="gold" dot className="bg-gold-light/45">In progress</Badge>}
         </div>
 
         <div className="mt-6 grid gap-5 md:grid-cols-4 md:gap-3">
@@ -183,7 +186,7 @@ export default function Progress() {
                   </p>
                   <p className={cn('mt-1.5 font-display text-[13px] font-extrabold leading-snug', current ? 'text-charcoal' : complete ? 'text-charcoal/85' : 'text-muted')}>{m.label.replace(' — ', ' · ')}</p>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{m.description}</p>
-                  {current && (
+                  {current && hasDeadline && (
                     <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/25 px-2 py-1 text-[10px] font-bold text-[#6d5324]">
                       <Clock size={11} aria-hidden="true" /> {metrics.daysRemaining} days left · in progress
                     </p>
@@ -217,9 +220,9 @@ export default function Progress() {
                 </defs>
                 <CartesianGrid stroke="#E6E1D3" strokeDasharray="3 5" vertical={false} />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tickMargin={10} />
-                <YAxis yAxisId="left" domain={[45, 80]} ticks={[50, 60, 70, 80]} tickFormatter={(v) => `${v}%`} axisLine={false} tickLine={false} width={42} />
-                <YAxis yAxisId="right" orientation="right" domain={[450, 800]} ticks={[500, 600, 700, 800]} axisLine={false} tickLine={false} width={38} />
-                <ReTooltip content={<ChartTooltip formatter={(value, name) => (name === 'Readiness' ? `${value}%` : `${value} / 1000`)} />} />
+                <YAxis yAxisId="left" domain={[0, 100]} tickFormatter={(v) => `${v}%`} axisLine={false} tickLine={false} width={42} />
+                <YAxis yAxisId="right" orientation="right" domain={[0, metrics.maxMarks]} axisLine={false} tickLine={false} width={38} />
+                <ReTooltip content={<ChartTooltip formatter={(value, name) => (name === 'Readiness' ? `${value}%` : `${value} / ${metrics.maxMarks}`)} />} />
                 <Area yAxisId="left" type="monotone" dataKey="readiness" name="Readiness" stroke="#556B2F" strokeWidth={2.5} fill="url(#progressFill)" dot={{ r: 4, fill: '#556B2F', stroke: '#FDFBF5', strokeWidth: 2 }} activeDot={{ r: 6, stroke: '#FDFBF5', strokeWidth: 2 }} />
                 <Line yAxisId="right" type="monotone" dataKey="marks" name="Illustrative marks" stroke="#BA9655" strokeWidth={2} dot={{ r: 3.5, fill: '#BA9655', stroke: '#FDFBF5', strokeWidth: 1.5 }} activeDot={{ r: 5 }} />
               </ComposedChart>
@@ -301,7 +304,7 @@ export default function Progress() {
               <BarChart data={flowData} margin={{ top: 8, right: 0, left: -22, bottom: 0 }} barCategoryGap="28%">
                 <CartesianGrid stroke="#E6E1D3" strokeDasharray="3 5" vertical={false} />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tickMargin={8} />
-                <YAxis axisLine={false} tickLine={false} width={34} domain={[0, 60]} ticks={[0, 20, 40, 60]} />
+                <YAxis axisLine={false} tickLine={false} width={34} allowDecimals={false} />
                 <ReTooltip content={<ChartTooltip formatter={(v) => `${v} records`} />} cursor={{ fill: 'rgba(85,107,47,0.05)' }} />
                 <Bar dataKey="evidence" name="Evidence records" radius={[7, 7, 3, 3]} animationDuration={650}>
                   {flowData.map((d, i) => (
@@ -342,9 +345,12 @@ export default function Progress() {
             <div>
               <p className="eyebrow">Department improvement comparison</p>
               <h2 id="prog-dept-title" className="section-title mt-1">Readiness by department</h2>
-              <p className="mt-1 text-[12px] text-muted">Current department readiness, shown against the 54% baseline and the current institution average.</p>
+              <p className="mt-1 text-[12px] text-muted">Current department readiness and institution-wide reference values.</p>
             </div>
-            <LegendDots items={[{ label: 'Baseline 54%', color: '#C6D2AE' }, { label: 'Institution now', color: '#BA9655' }]} />
+            <LegendDots items={[
+              ...(baseline === undefined ? [] : [{ label: `Baseline ${baseline}%`, color: '#C6D2AE' }]),
+              { label: 'Institution now', color: '#BA9655' },
+            ]} />
           </div>
 
           <ul className="mt-5 space-y-5">
@@ -357,14 +363,14 @@ export default function Progress() {
                       <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-[10px] bg-linen font-display text-[10.5px] font-extrabold text-olive-800">{d.id}</span>
                       <div className="min-w-0">
                         <p className="truncate text-[12.5px] font-semibold text-charcoal">{d.name}</p>
-                        <p className="text-[10.5px] text-muted">{metrics.deptScores[d.id] ?? 0} / 875 illustrative program marks</p>
+                        <p className="text-[10.5px] text-muted">{metrics.deptScores[d.id] ?? 0} / {metrics.programMaxMarks} illustrative program marks</p>
                       </div>
                     </div>
                     <span className="font-display text-[18px] font-extrabold leading-none text-charcoal tabular">{r}%</span>
                   </div>
-                  <div className="relative mt-2.5 h-[11px] rounded-full bg-linen/90" role="img" aria-label={`${d.name} readiness ${r} percent; baseline 54 percent; institution average 68 percent`}>
-                    <span className={cn('absolute inset-y-0 left-0 rounded-full transition-[width] duration-700', r >= 68 ? 'bg-olive-600' : r >= 54 ? 'bg-gold' : 'bg-terracotta')} style={{ width: `${r}%` }} />
-                    <span className="absolute -bottom-1 -top-1 w-[2px] rounded-full bg-olive-300" style={{ left: '54%' }} title="Baseline 54%" aria-hidden="true" />
+                  <div className="relative mt-2.5 h-[11px] rounded-full bg-linen/90" role="img" aria-label={`${d.name} readiness ${r} percent; institution readiness ${metrics.readiness} percent`}>
+                    <span className={cn('absolute inset-y-0 left-0 rounded-full transition-[width] duration-700', r >= metrics.readiness ? 'bg-olive-600' : 'bg-gold')} style={{ width: `${r}%` }} />
+                    {baseline !== undefined && <span className="absolute -bottom-1 -top-1 w-[2px] rounded-full bg-olive-300" style={{ left: `${baseline}%` }} title={`Baseline ${baseline}%`} aria-hidden="true" />}
                     <span className="absolute -bottom-1 -top-1 w-[2px] rounded-full bg-gold" style={{ left: `${metrics.readiness}%` }} title={`Institution now ${metrics.readiness}%`} aria-hidden="true" />
                   </div>
                   <div className="mt-1.5 flex justify-between text-[10px] text-muted">
@@ -378,7 +384,7 @@ export default function Progress() {
           </ul>
           <p className="mt-4 flex items-start gap-1.5 border-t border-stone/55 pt-3 text-[10.5px] leading-snug text-muted">
             <Info size={12} className="mt-[1px] shrink-0" aria-hidden="true" />
-            Department-level historical snapshots are not stored in this prototype, so the baseline and institution-average markers are context only. They are not claims about a department’s own starting value.
+            Use milestone comparisons to review department-specific history.
           </p>
         </section>
       </div>
@@ -407,7 +413,7 @@ export default function Progress() {
                   <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-muted">{c.note}</p>
                   <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-stone/55 pt-3">
                     <div><p className="font-display text-[16px] font-extrabold leading-none text-charcoal tabular">{c.readiness}%</p><p className="mt-1 text-[9.5px] text-muted">Readiness</p></div>
-                    <div><p className="font-display text-[16px] font-extrabold leading-none text-charcoal tabular">{c.marks}</p><p className="mt-1 text-[9.5px] text-muted">Marks / 1000</p></div>
+                    <div><p className="font-display text-[16px] font-extrabold leading-none text-charcoal tabular">{c.marks}</p><p className="mt-1 text-[9.5px] text-muted">Marks / {metrics.maxMarks}</p></div>
                     <div><p className="font-display text-[13px] font-extrabold leading-none text-charcoal tabular">{c.evidence}</p><p className="mt-1 text-[9.5px] text-muted">Evidence records</p></div>
                     <div><p className="font-display text-[13px] font-extrabold leading-none text-charcoal tabular">{c.open} open · {c.resolved} closed</p><p className="mt-1 text-[9.5px] text-muted">Gaps</p></div>
                   </div>
@@ -426,8 +432,8 @@ export default function Progress() {
             <CalendarDays size={18} className="mt-1 shrink-0 text-terracotta" aria-hidden="true" />
           </div>
           <div className="mt-4 rounded-[13px] border border-gold-light bg-gold-light/25 px-3 py-2.5">
-            <p className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#6d5324]"><span>Final review deadline</span><span className="tabular">{fmtDate(state.settings.deadline, { day: 'numeric', month: 'short' })}</span></p>
-            <p className="mt-0.5 text-[10.5px] text-[#6d5324]/80">{metrics.daysRemaining} days remaining · reports, SAR draft review and mock expert visit.</p>
+            <p className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#6d5324]"><span>Final review deadline</span><span className="tabular">{hasDeadline ? fmtDate(state.settings.deadline) : 'No deadline set'}</span></p>
+            {hasDeadline && <p className="mt-0.5 text-[10.5px] text-[#6d5324]/80">{metrics.daysRemaining} days remaining · reports, SAR draft review and mock expert visit.</p>}
           </div>
           <ul className="mt-3 space-y-1">
             {upcomingGaps.map((g) => (

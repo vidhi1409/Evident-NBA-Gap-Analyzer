@@ -11,7 +11,7 @@ from .database import Base
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="microseconds")
 
 
 def new_id(prefix: str) -> str:

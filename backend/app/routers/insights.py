@@ -17,13 +17,16 @@ router = APIRouter(prefix="/api", tags=["insights"])
 @router.get("/scoring/explain")
 def scoring_explain(criterionId: str = "", programmeId: str = "", departmentId: str = "", lang: str = "en",
                     db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
-    dept = departmentId if departmentId and departmentId not in ("all", "INST") else None
+    dept = departmentId if departmentId and departmentId.lower() != "all" else None
+    allowed = allowed_department_ids(user)
+    if allowed is not None and dept is None:
+        if not user.department_id:
+            raise HTTPException(status_code=403, detail="A department must be assigned before viewing scores.")
+        dept = user.department_id
     if dept:
-        from ..security import allowed_department_ids
-        allowed = allowed_department_ids(user)
         if allowed is not None and dept not in allowed:
             raise HTTPException(status_code=403, detail="This department is outside your access scope.")
-        if db.get(models.Department, dept) is None:
+        if dept != "INST" and db.get(models.Department, dept) is None:
             raise HTTPException(status_code=404, detail="Selected department does not exist.")
     result = svc.score_explanation(db, user, criterion_id=criterionId or None,
                                    programme_id=programmeId or None, lang=lang, department_id=dept)
@@ -80,6 +83,8 @@ def planner_effort(payload: EffortIn, db: Session = Depends(get_db),
 class AuditPackIn(BaseModel):
     programmeId: str | None = None
     departmentId: str | None = None
+    cycleLabel: str | None = None
+    frameworkId: str | None = None
     lang: str = "en"
     includeEvidence: bool = True
     includeAudit: bool = True
@@ -92,6 +97,7 @@ def audit_pack(payload: AuditPackIn, db: Session = Depends(get_db),
     try:
         data, filename, manifest = svc.audit_pack(
             db, user, programme_id=payload.programmeId or None, department_id=payload.departmentId or None,
+            cycle_label=payload.cycleLabel, framework_id=payload.frameworkId,
             include_evidence=payload.includeEvidence, include_audit=payload.includeAudit, include_sar=payload.includeSar,
             lang=(payload.lang or "en").lower(),
         )

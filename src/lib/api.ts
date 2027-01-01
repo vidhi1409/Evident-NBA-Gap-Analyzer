@@ -85,7 +85,7 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
   if (!res.ok) {
     const detail = data && typeof data === 'object' && 'detail' in data ? detailMessage((data as { detail: unknown }).detail) : '';
     const message = detail || (res.status === 401 ? 'Your session has expired. Sign in again.' : `Request failed (HTTP ${res.status}).`);
-    if (res.status === 401 && opts.auth !== false) {
+    if (res.status === 401 && opts.auth !== false && token && getToken() === token) {
       setToken(null);
       window.dispatchEvent(new CustomEvent('evident-unauthorized'));
     }

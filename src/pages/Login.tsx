@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { BrandLockup, BrandMark } from '../components/Brand';
 import { Btn } from '../components/ui';
+import { ApiError, api, errorMessage } from '../lib/api';
 import { useStore } from '../lib/store';
 import { useI18n } from '../lib/i18n';
 import { cn } from '../lib/utils';
@@ -47,12 +48,16 @@ export default function Login() {
   }));
   const navigate = useNavigate();
   const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
+  const destination = from?.startsWith('/') && !from.startsWith('//') ? from : '/';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
+  const [setupKeyRequired, setSetupKeyRequired] = useState(false);
+  const [setupKey, setSetupKey] = useState('');
   const [setup, setSetup] = useState({ institutionName: '', name: '', email: '', password: '', cycleLabel: '2026-27', departmentName: '', departmentShortName: '', programName: '' });
   const [panel, setPanel] = useState<'none' | 'forgot' | 'reset'>('none');
   const [recover, setRecover] = useState({ email: '', code: '', newPassword: '' });
@@ -77,20 +82,14 @@ export default function Login() {
     }
     setRecoverBusy(true);
     try {
-      const res = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: target }),
-      });
-      setRecoverBusy(false);
-      if (!res.ok) {
-        setRecoverError('Recovery could not be started. Try again shortly.');
-        return;
-      }
+      await api('/api/auth/forgot-password', { auth: false, body: { email: target } });
       setNotice('If the address belongs to an active account, recovery instructions have been sent.');
-    } catch {
+    } catch (err) {
+      setRecoverError(err instanceof ApiError && err.status > 0
+        ? 'Recovery could not be started. Try again shortly.'
+        : 'Cannot reach the server. Check your connection and try again.');
+    } finally {
       setRecoverBusy(false);
-      setRecoverError('Cannot reach the server. Check your connection and try again.');
     }
   }
 
@@ -112,42 +111,37 @@ export default function Login() {
     }
     setRecoverBusy(true);
     try {
-      const res = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: recover.email.trim(), token: recover.code.trim(), newPassword: recover.newPassword }),
+      await api('/api/auth/reset-password', {
+        auth: false,
+        body: { email: recover.email.trim(), token: recover.code.trim(), newPassword: recover.newPassword },
       });
-      const data = await res.json().catch(() => ({}));
-      setRecoverBusy(false);
-      if (!res.ok) {
-        setRecoverError(typeof data.detail === 'string' ? data.detail : 'The recovery code is invalid or has expired.');
-        return;
-      }
       setPanel('none');
       setEmail(recover.email.trim());
       setPassword('');
       setRecover({ email: '', code: '', newPassword: '' });
       setNotice('Password reset. Sign in with your new password.');
-    } catch {
+    } catch (err) {
+      setRecoverError(errorMessage(err));
+    } finally {
       setRecoverBusy(false);
-      setRecoverError('Cannot reach the server. Check your connection and try again.');
     }
   }
 
   useEffect(() => {
-    if (currentUser) navigate('/', { replace: true });
-  }, [currentUser, navigate]);
+    if (currentUser) navigate(destination, { replace: true });
+  }, [currentUser, destination, navigate]);
 
   useEffect(() => {
-    let active = true;
-    fetch('/api/auth/bootstrap')
-      .then((r) => (r.ok ? r.json() : null))
+    const controller = new AbortController();
+    api<{ needsBootstrap: boolean; setupKeyRequired: boolean }>('/api/auth/bootstrap', { auth: false, signal: controller.signal })
       .then((data) => {
-        if (!active || !data) return;
-        setNeedsBootstrap(Boolean(data.needsBootstrap));
+        if (!controller.signal.aborted) {
+          setNeedsBootstrap(data.needsBootstrap);
+          setSetupKeyRequired(data.setupKeyRequired);
+        }
       })
       .catch(() => undefined);
-    return () => { active = false; };
+    return () => controller.abort();
   }, []);
 
   async function submitSetup(e: FormEvent) {
@@ -159,29 +153,20 @@ export default function Login() {
     }
     setBusy(true);
     try {
-      const res = await fetch('/api/auth/bootstrap', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(setup),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(typeof data.detail === 'string' ? data.detail : 'Initial setup failed. Check the details and try again.');
-        setBusy(false);
-        return;
-      }
+      await api('/api/auth/bootstrap', { auth: false, body: { ...setup, setupKey } });
+      setSetupKey('');
       const result = await authenticate(setup.email, setup.password);
-      setBusy(false);
       if (!result.ok) {
         setError(result.error ?? 'Administrator created. Sign in with your new account.');
+        setEmail(setup.email);
         setNeedsBootstrap(false);
         return;
       }
       toast('Institution workspace created.');
-      navigate('/', { replace: true });
-    } catch {
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
       setBusy(false);
-      setError('Initial setup failed. Check that the backend is running.');
     }
   }
 
@@ -208,8 +193,6 @@ export default function Login() {
       return;
     }
     toast('Signed in to the workspace.');
-    const from = (location.state as { from?: string } | null)?.from ?? '/';
-    navigate(from, { replace: true });
   }
 
   if (needsBootstrap) {
@@ -237,6 +220,7 @@ export default function Login() {
                 <div><label className="field-label" htmlFor="setup-email">Administrator email</label><input id="setup-email" type="email" className="input" required value={setup.email} onChange={(e) => setSetup({ ...setup, email: e.target.value })} placeholder="name@institution.ac.in" /></div>
               </div>
               <div><label className="field-label" htmlFor="setup-pw">Administrator password</label><input id="setup-pw" type="password" className="input" required minLength={8} value={setup.password} onChange={(e) => setSetup({ ...setup, password: e.target.value })} placeholder="At least 8 characters" /></div>
+              {setupKeyRequired && <div><label className="field-label" htmlFor="setup-key">Hosting setup key</label><input id="setup-key" type="password" autoComplete="off" className="input" required value={setupKey} onChange={(e) => setSetupKey(e.target.value)} /></div>}
               <div className="rounded-[14px] border border-stone/70 bg-cream/40 p-4">
                 <p className="font-display text-[12px] font-bold text-charcoal">First department and programme (optional)</p>
                 <p className="mt-1 text-[11px] text-muted">You can add more departments and programmes later. The official NBA 2019 Diploma Engineering framework is selected by default.</p>

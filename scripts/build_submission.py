@@ -14,7 +14,10 @@ EXCLUDE_DIRS = {
     "node_modules", ".venv", "__pycache__", ".pytest_cache", ".git", "release",
     ".mypy_cache", ".ruff_cache", "venv", ".idea", ".vscode", "dist-ssr",
 }
-EXCLUDE_FILES = {"*.pyc", "*.pyo", "*.log", "*.sqlite", "*.db", ".env", "*.tsbuildinfo", "*.tmp"}
+EXCLUDE_FILES = {
+    "*.pyc", "*.pyo", "*.log", "*.sqlite", "*.sqlite3", "*.db", "*.db-*", "*.sqlite-*",
+    ".env", ".env.*", "*.pem", "*.key", "*.tsbuildinfo", "*.tmp", "*.zip",
+}
 INCLUDE_TOP = {
     "src", "backend", "docs", "scripts", "sample-docs", "public", "dist",
 }
@@ -22,7 +25,8 @@ INCLUDE_ROOT_FILES = [
     "README.md", "CHECKPOINT.md", ".env.example", ".gitignore", "package.json", "package-lock.json",
     "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json", "vite.config.ts", "tailwind.config.js",
     "tailwind.config.ts", "postcss.config.js", "index.html", "eslint.config.js", "Dockerfile",
-    "docker-compose.yml", "nginx.conf",
+    "docker-compose.yml", "nginx.conf", ".dockerignore", "vercel.json", "compose.local.yml", "render.yaml",
+    "Dockerfile.render", "Dockerfile.render.dockerignore",
 ]
 
 
@@ -36,7 +40,7 @@ def excluded(rel: Path) -> bool:
     if len(rel.parts) >= 2 and rel.parts[0] == "backend" and rel.parts[1] == "data":
         return True
     name = rel.name
-    return any(fnmatch.fnmatch(name, pat) for pat in EXCLUDE_FILES)
+    return name != ".env.example" and any(fnmatch.fnmatch(name, pat) for pat in EXCLUDE_FILES)
 
 
 def main() -> int:

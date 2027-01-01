@@ -1,0 +1,38 @@
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html tsconfig*.json vite.config.ts ./
+COPY src ./src
+RUN npm run build
+
+# Keep PostgreSQL 18 client tools available for backups of supported Supabase versions.
+FROM postgres:18-bookworm
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    PATH=/opt/evident-venv/bin:$PATH \
+    OMP_THREAD_LIMIT=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3 python3-venv ca-certificates curl libgomp1 \
+      tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin tesseract-ocr-mar tesseract-ocr-osd \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /opt/evident-venv \
+    && for lang in eng hin mar osd; do tesseract --list-langs 2>/dev/null | grep -Fx "$lang" || exit 1; done \
+    && pg_dump --version
+
+WORKDIR /app
+COPY backend/requirements.txt ./requirements.txt
+RUN sed -E '/^(pytest|pgserver)[<>=]/d' requirements.txt > /tmp/evident-runtime.txt \
+    && pip install -r /tmp/evident-runtime.txt
+COPY backend/app ./app
+COPY backend/alembic ./alembic
+COPY backend/alembic.ini ./alembic.ini
+COPY --from=frontend /src/dist ./frontend
+
+ENV PORT=10000 EVIDENT_FRONTEND_DIR=/app/frontend EVIDENT_TESSERACT_CMD=/usr/bin/tesseract \
+    EVIDENT_STORAGE_DIR=/tmp/evident/storage EVIDENT_BACKUP_DIR=/tmp/evident/backups \
+    EVIDENT_MODEL_DIR=/tmp/evident/models EVIDENT_SYNC_PROCESSING=1 EVIDENT_RECOVER_JOBS_ON_START=true \
+    EVIDENT_SCHEDULER_ENABLED=true EVIDENT_DEMO_ACCOUNTS=false
+EXPOSE 10000
+ENTRYPOINT []
+CMD ["sh", "-c", "exec python -m uvicorn app.web:app --host 0.0.0.0 --port \"${PORT}\" --workers 1"]

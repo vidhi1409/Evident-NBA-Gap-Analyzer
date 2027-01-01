@@ -19,7 +19,7 @@ import type {
   Role,
   User,
 } from '../types';
-import { createInitialState, DEMO_TODAY } from '../data/seed';
+import { createInitialState } from '../data/seed';
 import { clamp, uid } from './utils';
 import { api, ApiError, errorMessage, getToken, setToken } from './api';
 
@@ -74,7 +74,7 @@ interface StoreValue {
   activateFramework: (id: string) => void;
   toggleUserStatus: (userId: string) => void;
   updateUserRole: (userId: string, role: Role) => void;
-  addUser: (input: { name: string; email: string; role: Role; title: string; departmentId?: string; password?: string }) => void;
+  addUser: (input: { name: string; email: string; role: Role; title: string; departmentId?: string; password?: string }) => Promise<boolean>;
   addDepartment: (input: { name: string; shortName: string; hod: string; intake: number }) => void;
   addProgram: (input: { name: string; departmentId: string; level: string }) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
@@ -124,7 +124,7 @@ export function computeMetrics(state: AppState): DerivedMetrics {
   const deptReadiness: Record<string, number> = {};
   const deptScores: Record<string, number> = {};
   const programCriteria = state.criteria.filter((c) => c.kind === 'program');
-  const programMax = programCriteria.reduce((a, c) => a + c.maxMarks, 0) || 1;
+  const programMax = programCriteria.reduce((a, c) => a + c.maxMarks, 0);
   for (const d of state.departments) {
     const row = state.matrix[d.id];
     if (!row) {
@@ -133,7 +133,7 @@ export function computeMetrics(state: AppState): DerivedMetrics {
       continue;
     }
     const weighted = programCriteria.reduce((acc, c) => acc + (row[c.id as ProgramCriterionId] ?? 0) * c.maxMarks, 0);
-    deptReadiness[d.id] = Math.round(weighted / programMax);
+    deptReadiness[d.id] = programMax ? Math.round(weighted / programMax) : 0;
     deptScores[d.id] = Math.round(weighted / 100);
   }
 
@@ -146,13 +146,16 @@ export function computeMetrics(state: AppState): DerivedMetrics {
 
   const liveDocs = state.docs.filter((d) => d.status !== 'archived' && d.status !== 'rejected');
   const openGaps = state.gaps.filter((g) => g.status !== 'resolved');
-  const deadline = new Date(`${state.settings.deadline}T23:59:59+05:30`);
-  const daysRemaining = Math.max(0, Math.floor((deadline.getTime() - DEMO_TODAY.getTime()) / 86400000));
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const deadline = Date.parse(`${state.settings.deadline}T00:00:00Z`);
+  const daysRemaining = Number.isFinite(deadline) ? Math.max(0, (deadline - today) / 86400000) : null;
 
   return {
     readiness,
     marks,
     maxMarks: totalMax,
+    programMaxMarks: programMax,
     totalDocs: liveDocs.length,
     verifiedDocs: state.docs.filter((d) => d.status === 'verified').length,
     pendingReviews: state.docs.filter((d) => d.status === 'review').length,
@@ -167,6 +170,13 @@ export function computeMetrics(state: AppState): DerivedMetrics {
     deptScores,
     projectedMax,
   };
+}
+
+export function institutionSnapshots(state: AppState) {
+  return state.snapshots.filter((snapshot) => !snapshot.departmentId
+    && (!snapshot.programmeId || snapshot.programmeId.toLowerCase() === 'all')
+    && (!snapshot.frameworkId || snapshot.frameworkId === state.activeFrameworkId)
+    && (!snapshot.cycleLabel || snapshot.cycleLabel === state.selectedAcademicYear));
 }
 
 function readSidebar(): boolean {
@@ -304,13 +314,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   const logout: StoreValue['logout'] = async () => {
-    try {
-      await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
-    } finally {
-      setToken(null);
-      setCurrentUser(null);
-      setState({ ...createInitialState(), sidebarCollapsed: readSidebar() });
-    }
+    const request = api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    setToken(null);
+    setCurrentUser(null);
+    setState({ ...createInitialState(), sidebarCollapsed: readSidebar() });
+    await request;
   };
 
   const action = (fn: () => Promise<ApiStateResponse>, successMessage?: string) => {
@@ -411,7 +419,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       action(() => api<ApiStateResponse>(`/api/frameworks/${id}/activate`, { method: 'POST', body: {} }), 'Framework activated for the current cycle.'),
     toggleUserStatus: (userId) => action(() => api<ApiStateResponse>(`/api/admin/users/${userId}/toggle`, { method: 'POST' }), 'Account status updated.'),
     updateUserRole: (userId, role) => action(() => api<ApiStateResponse>(`/api/admin/users/${userId}/role`, { method: 'POST', body: { role } }), 'Role updated.'),
-    addUser: (input) => action(() => api<ApiStateResponse>('/api/admin/users', { method: 'POST', body: input }), 'Account created. Share the sign-in details privately with the user.'),
+    addUser: async (input) => Boolean(await run(() => api<ApiStateResponse>('/api/admin/users', { method: 'POST', body: input }), 'Account created. Share the sign-in details privately with the user.')),
     addDepartment: (input) => action(() => api<ApiStateResponse>('/api/admin/departments', { method: 'POST', body: input }), 'Department created.'),
     addProgram: (input) => action(() => api<ApiStateResponse>('/api/admin/programs', { method: 'POST', body: input }), 'Programme created.'),
     updateSettings: (patch) => {

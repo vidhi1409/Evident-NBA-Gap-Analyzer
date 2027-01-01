@@ -25,12 +25,13 @@ from sqlalchemy.orm import Session
 from ..config import BASE_DIR, get_settings
 from ..database import engine, SessionLocal
 from ..models import (
-    AuditEvent, BackupRecord, BaseMark, ClassificationFeedback, CoverageCell, Department, Document, ErpConnection,
+    AttainmentDataset, AuditEvent, BackupRecord, BaseMark, ClassificationFeedback, CoverageCell, Department, Document,
+    DocumentVersion, ErpConnection,
     ErpImport, ErpRecord, ErpSyncLog, FrameworkCriterion, FrameworkVersion, Gap, Program, QualitativeAssessment,
-    Reminder, ScoreCalculation, ScoreInput, Setting, SharedCoverage, Task, User, now_iso,
+    Reminder, ScoreCalculation, ScoreInput, Setting, SharedCoverage, SupportTicket, Task, User, now_iso,
 )
-from . import get_setting, log_audit, notify, set_setting
-from .documents import framework_criteria, storage_root
+from . import get_setting, log_audit, notify, object_storage, set_setting
+from .documents import framework_criteria, storage_path, storage_root
 from .eligibility import evaluate_eligibility
 from .rules import (
     doc_sub_code, eligibility_ok, evaluate_calculation, framework_validation_status, rule_applies_to_cycle,
@@ -332,10 +333,9 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
                 "cycleLabel": cycle_label, "programmeId": programme_id, "mode": "none",
                 "officialDecision": None, "error": "No framework is configured."}
     criteria = framework_criteria(db, fw.id)
+    institution_only = department_id == "INST"
     if department_id:
-        # Department snapshots cover programme-level criteria only. Shared institution-level
-        # criteria C8-C9 are reported at institution/programme scope and are not attributed here.
-        criteria = [c for c in criteria if c.kind != "institution"]
+        criteria = [c for c in criteria if (c.kind == "institution") == institution_only]
     fw_status = framework_validation_status(fw)
     mode = "provisional_baseline" if not any(c.rules for c in criteria) else (
         "rule_based" if all(c.rules for c in criteria) else "hybrid")
@@ -349,7 +349,10 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
     shared = {s.criterion_id: s.value for s in db.query(SharedCoverage).all()}
     bases = {b.criterion_id: b.value for b in db.query(BaseMark).all()}
     gaps = db.query(Gap).all()
-    docs = db.query(Document).filter(Document.deleted_at.is_(None)).all()
+    docs_query = db.query(Document).filter(Document.deleted_at.is_(None))
+    if department_id:
+        docs_query = docs_query.filter(Document.department_id == department_id)
+    docs = docs_query.all()
     scenario_ids = set(scenario_resolved_gap_ids or [])
 
     criterion_coverage: dict[str, float] = {}
@@ -583,7 +586,8 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
 
     # Framework-level eligibility inputs (if the active framework defines eligibility rules).
     eligibility_inputs: dict[str, float | None] = {}
-    for inp in (fw.eligibility_rules or {}).get("requiredInputs") or []:
+    required_inputs = [] if department_id else (fw.eligibility_rules or {}).get("requiredInputs") or []
+    for inp in required_inputs:
         key = str(inp.get("key") or "")
         if not key:
             continue
@@ -598,16 +602,18 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
             ).first()
         eligibility_inputs[key] = float(row.value) if row is not None else None
     if department_id:
+        scope_name = "institution criteria" if institution_only else "department"
+        outcome = f"Eligibility is not evaluated for a {scope_name} scope"
         eligibility = {
-            "status": "not_applicable", "outcomeCode": "department_scope",
-            "expectedOutcome": "Eligibility is not evaluated for a department-only scope",
-            "label": "Eligibility is not evaluated for a department-only scope",
-            "reason": "Eligibility conditions apply to the full programme/institution score out of 1000. This snapshot covers department programme-level criteria only, excluding shared institution criteria C8-C9.",
+            "status": "not_applicable", "outcomeCode": "institution_criteria_scope" if institution_only else "department_scope",
+            "expectedOutcome": outcome,
+            "label": outcome,
+            "reason": "Eligibility conditions apply to the full programme or institution score.",
             "missingInputs": [], "requiredInputs": (fw.eligibility_rules or {}).get("requiredInputs") or [],
             "inputs": eligibility_inputs, "outcomes": [], "selectedOutcomeId": None,
             "totalMarks": marks, "source": "Framework eligibility configuration",
             "officialDecision": None,
-            "provisionalDisclaimer": "Department-scope view only. Use the institution/programme scope for eligibility simulation.",
+            "provisionalDisclaimer": "Use the full programme or institution scope for eligibility simulation.",
         }
     else:
         eligibility = evaluate_eligibility(
@@ -639,9 +645,9 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
         "cycleLabel": cycle_label,
         "cycleId": cycle_label,
         "programmeId": programme_id,
-        "scope": "department" if department_id else "institution_or_programme",
+        "scope": "institution_criteria" if institution_only else "department" if department_id else "institution_or_programme",
         "departmentId": department_id,
-        "excludedCriteria": [c.code for c in framework_criteria(db, fw.id) if c.kind == "institution"] if department_id else [],
+        "excludedCriteria": [c.code for c in framework_criteria(db, fw.id) if (c.kind == "institution") != institution_only] if department_id else [],
         "mode": mode,
         "provisional": provisional,
         "provisionalReason": (
@@ -887,7 +893,7 @@ def send_reminder_email(db: Session, reminder: Reminder, recipients: list[str] |
             smtp_ctx = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=timeout)
         with smtp_ctx as smtp:
             smtp.ehlo()
-            if not settings.smtp_ssl and settings.smtp_starttls and smtp.has_extn("starttls"):
+            if not settings.smtp_ssl and settings.smtp_starttls:
                 smtp.starttls(context=ssl.create_default_context())
                 smtp.ehlo()
             if settings.smtp_user:
@@ -1168,8 +1174,41 @@ def _tool(name: str) -> str | None:
     return None
 
 
-def _libpq_url() -> str:
-    return engine.url.render_as_string(hide_password=False).replace("postgresql+psycopg://", "postgresql://")
+def _pg_environment() -> dict:
+    from psycopg.conninfo import conninfo_to_dict
+
+    url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
+    options = conninfo_to_dict(url)
+    env = {name: value for name, value in os.environ.items() if not name.startswith("PG")}
+    names = {
+        "host": "PGHOST", "port": "PGPORT", "dbname": "PGDATABASE", "user": "PGUSER", "password": "PGPASSWORD",
+        "sslmode": "PGSSLMODE", "sslrootcert": "PGSSLROOTCERT", "connect_timeout": "PGCONNECT_TIMEOUT",
+    }
+    env.update({variable: str(options[key]) for key, variable in names.items() if key in options})
+    return env
+
+
+def backup_file(rec: BackupRecord) -> Path | None:
+    if rec.path.startswith("supabase:"):
+        key = object_storage.safe_key(rec.path.removeprefix("supabase:"))
+        return object_storage.materialize(key, get_settings().backup_path / Path(key).name)
+    path = Path(rec.path)
+    return path if path.is_file() else None
+
+
+def _backup_evidence_files(db: Session):
+    if not object_storage.enabled():
+        root = storage_root()
+        yield from ((file.relative_to(root).as_posix(), file) for file in root.rglob("*") if file.is_file())
+        return
+    columns = (Document.storage_key, DocumentVersion.storage_key, FrameworkVersion.document_path,
+               SupportTicket.attachment_path, AttainmentDataset.source_file_path)
+    keys = {key for column in columns for (key,) in db.query(column).filter(column.is_not(None)).distinct() if key}
+    for key in sorted(keys):
+        file = storage_path(key)
+        if file is None:
+            raise RuntimeError(f"Cannot create a complete backup: stored evidence file {key} is missing.")
+        yield key, file
 
 
 def _sqlite_db_file() -> Path | None:
@@ -1206,7 +1245,10 @@ def create_backup(db: Session, actor: User | None, backup_type: str = "manual", 
             "gaps": db.query(func.count(Gap.id)).scalar(), "audit_events": db.query(func.count(AuditEvent.id)).scalar(),
         }
         manifest["counts"] = counts
-        manifest["storage_files"] = sum(1 for _ in storage_root().rglob("*") if _.is_file())
+        manifest["storage_files"] = 0
+        schema = settings.postgres_schema if engine.url.get_backend_name() == "postgresql" else ""
+        if schema:
+            manifest["db_schema"] = schema
 
         with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zf:
             if engine.url.get_backend_name() == "sqlite":
@@ -1231,20 +1273,26 @@ def create_backup(db: Session, actor: User | None, backup_type: str = "manual", 
                     raise RuntimeError("pg_dump was not found. Set EVIDENT_PG_DUMP_PATH.")
                 with tempfile.TemporaryDirectory() as tmpdir:
                     dump_file = Path(tmpdir) / "database.sql"
-                    cmd = [pg_dump, "--format=plain", "--no-owner", "--no-privileges", "--file", str(dump_file), _libpq_url()]
-                    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+                    cmd = [pg_dump, "--format=plain", "--no-owner", "--no-privileges", "--file", str(dump_file)]
+                    if schema:
+                        cmd.extend(["--schema", schema])
+                    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=_pg_environment())
                     if proc.returncode != 0:
                         raise RuntimeError(f"pg_dump failed: {proc.stderr.strip()[:300]}")
                     zf.write(dump_file, "database/database.sql")
-            root = storage_root()
-            for f in root.rglob("*"):
-                if f.is_file():
-                    zf.write(f, "storage/" + f.relative_to(root).as_posix())
+            for key, file in _backup_evidence_files(db):
+                zf.write(file, "storage/" + key)
+                manifest["storage_files"] += 1
             zf.writestr("manifest.json", json.dumps(manifest, indent=2))
 
         os.replace(tmp_zip, final_path)
         sha = _sha256_file(final_path)
-        rec.path = str(final_path)
+        if object_storage.enabled():
+            key = f"backups/{filename}"
+            object_storage.upload(key, final_path)
+            rec.path = f"supabase:{key}"
+        else:
+            rec.path = str(final_path)
         rec.size_bytes = final_path.stat().st_size
         rec.sha256 = sha
         rec.status = "success"
@@ -1275,7 +1323,7 @@ def _sha256_file(path: Path) -> str:
 
 
 def verify_backup(rec: BackupRecord) -> dict:
-    path = Path(rec.path)
+    path = backup_file(rec)
     checks: list[dict] = []
     ok = True
 
@@ -1285,8 +1333,8 @@ def verify_backup(rec: BackupRecord) -> dict:
         if not passed:
             ok = False
 
-    check("file_exists", path.is_file(), f"{rec.filename} {'found' if path.is_file() else 'missing'}")
-    if not path.is_file():
+    check("file_exists", path is not None, f"{rec.filename} {'found' if path else 'missing'}")
+    if path is None:
         return {"ok": False, "checks": checks, "verifiedAt": now_iso()}
     sha = _sha256_file(path)
     check("checksum", sha == rec.sha256, "SHA-256 matches the recorded value" if sha == rec.sha256 else "SHA-256 does not match")
@@ -1323,7 +1371,11 @@ def _apply_retention(db: Session) -> None:
         except Exception:
             continue
         if created < cutoff:
-            Path(r.path).unlink(missing_ok=True)
+            if r.path.startswith("supabase:"):
+                object_storage.remove(r.path.removeprefix("supabase:"))
+                (settings.backup_path / r.filename).unlink(missing_ok=True)
+            else:
+                Path(r.path).unlink(missing_ok=True)
             db.delete(r)
     db.commit()
 
@@ -1371,13 +1423,31 @@ def restore_backup(backup_id: str, actor_id: str) -> dict:
         from .documents import _job_lock
         _job_lock.acquire()
         try:
-            with zipfile.ZipFile(rec.path) as zf:
+            archive = backup_file(rec)
+            if archive is None:
+                raise ValueError("The verified backup file could not be opened.")
+            with zipfile.ZipFile(archive) as zf:
                 zf.extractall(tmpdir)
             manifest = json.loads((tmpdir / "manifest.json").read_text(encoding="utf-8"))
             expected_engine = manifest.get("db_engine")
             current_engine = engine.url.get_backend_name()
             if expected_engine != current_engine:
                 raise ValueError(f"Backup was made with {expected_engine}, but this server uses {current_engine}.")
+            schema = settings.postgres_schema if current_engine == "postgresql" else ""
+            if (manifest.get("db_schema") or "") != schema:
+                raise ValueError("The backup belongs to a different database schema.")
+            src_storage = tmpdir / "storage"
+            restored_files = 0
+            if object_storage.enabled() and src_storage.exists():
+                for file in src_storage.rglob("*"):
+                    if file.is_file():
+                        key = file.relative_to(src_storage).as_posix()
+                        remote = storage_path(key)
+                        if remote is None:
+                            object_storage.upload(f"evidence/{key}", file)
+                        elif _sha256_file(remote) != _sha256_file(file):
+                            raise ValueError(f"Stored evidence no longer matches the backup at {key}.")
+                        restored_files += 1
             db.close()
             engine.dispose()
             if current_engine == "sqlite":
@@ -1397,36 +1467,30 @@ def restore_backup(backup_id: str, actor_id: str) -> dict:
                 dump = tmpdir / "database" / "database.sql"
                 if not dump.exists():
                     raise ValueError("Database dump missing in backup archive.")
-                url = _libpq_url()
-                # Terminate other sessions on this database so the schema reset is not blocked by idle pooled connections.
-                # Options must come before the connection string for psql on Windows.
-                terminate_cmd = [psql, "-c", "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid();", url]
-                subprocess.run(terminate_cmd, capture_output=True, text=True, timeout=30)
-                reset_cmd = [psql, "-v", "ON_ERROR_STOP=1", "-c", "DROP SCHEMA public CASCADE; CREATE SCHEMA public;", url]
-                proc = subprocess.run(reset_cmd, capture_output=True, text=True, timeout=120)
-                if proc.returncode != 0:
-                    raise ValueError(f"Could not reset schema: {proc.stderr.strip()[:200]}")
-                restore_cmd = [psql, "-v", "ON_ERROR_STOP=1", "-f", str(dump), url]
-                proc = subprocess.run(restore_cmd, capture_output=True, text=True, timeout=600)
+                if schema:
+                    reset = f'SET lock_timeout TO \'10s\'; DROP SCHEMA IF EXISTS "{schema}" CASCADE;'
+                else:
+                    reset = "SET lock_timeout TO '10s'; DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+                restore_cmd = [psql, "-X", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-c", reset, "-f", str(dump)]
+                proc = subprocess.run(restore_cmd, capture_output=True, text=True, timeout=600, env=_pg_environment())
                 if proc.returncode != 0:
                     raise ValueError(f"psql restore failed: {proc.stderr.strip()[:300]}")
             engine.dispose()  # drop any connection opened during the swap
             # Restore stored files
-            root = storage_root()
-            for child in list(root.iterdir()):
-                if child.is_dir():
-                    shutil.rmtree(child)
-                else:
-                    child.unlink(missing_ok=True)
-            restored_files = 0
-            src_storage = tmpdir / "storage"
-            if src_storage.exists():
-                for f in src_storage.rglob("*"):
-                    if f.is_file():
-                        target = root / f.relative_to(src_storage)
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(f, target)
-                        restored_files += 1
+            if not object_storage.enabled():
+                root = storage_root()
+                for child in list(root.iterdir()):
+                    if child.is_dir():
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink(missing_ok=True)
+                if src_storage.exists():
+                    for f in src_storage.rglob("*"):
+                        if f.is_file():
+                            target = root / f.relative_to(src_storage)
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(f, target)
+                            restored_files += 1
         finally:
             _job_lock.release()
             shutil.rmtree(tmpdir, ignore_errors=True)

@@ -33,9 +33,9 @@ import {
 } from 'lucide-react';
 import { NAV_GROUPS, pageTitle } from '../lib/navigation';
 import { LANGUAGES, useI18n, type Language } from '../lib/i18n';
-import { useStore, visibleDeptIds } from '../lib/store';
+import { institutionSnapshots, useStore, visibleDeptIds } from '../lib/store';
 import { api, errorMessage, setToken } from '../lib/api';
-import { cn, fmtRelative } from '../lib/utils';
+import { cn, fmtDate, fmtRelative } from '../lib/utils';
 import { BrandLockup, BrandMark } from './Brand';
 import { Avatar, Badge, Btn, DocStatusBadge, Drawer, Modal, SearchInput } from './ui';
 import type { Notification, Role } from '../types';
@@ -71,6 +71,8 @@ export default function Shell() {
 
   const collapsed = state.sidebarCollapsed;
   const role: Role = currentUser?.role ?? 'hod';
+  const baseline = institutionSnapshots(state)[0];
+  const deadline = metrics.daysRemaining === null ? 'No deadline set' : fmtDate(state.settings.deadline);
   const activeNavGroup = NAV_GROUPS.find((g) =>
     g.items.some((i) => {
       if (!i.roles.includes(role)) return false;
@@ -136,14 +138,16 @@ export default function Shell() {
 
   const primary = useMemo(() => {
     const p = location.pathname;
+    const canReport = role === 'admin' || role === 'coordinator';
     if (p === '/gaps') return { label: 'Open recommendation engine', icon: Sparkles, to: '/recommendations' };
-    if (p === '/simulator') return { label: 'Generate readiness report', icon: FileText, to: '/reports' };
-    if (p === '/progress' || p === '/progress/milestones') return { label: 'Open reports', icon: FileText, to: '/reports' };
+    if (canReport && p === '/simulator') return { label: 'Generate readiness report', icon: FileText, to: '/reports' };
+    if (canReport && (p === '/progress' || p === '/progress/milestones')) return { label: 'Open reports', icon: FileText, to: '/reports' };
     if (p === '/attainment') return { label: 'Review linked gaps', icon: Flag, to: '/gaps' };
     if (p.startsWith('/admin')) return { label: 'Review audit trail', icon: ShieldCheck, to: '/audit' };
-    if (currentUser?.role === 'admin') return { label: 'Open reports', icon: FileText, to: '/reports' };
+    if (role === 'admin') return { label: 'Open reports', icon: FileText, to: '/reports' };
+    if (role === 'faculty') return { label: 'Tasks & assignments', icon: Flag, to: '/tasks' };
     return { label: 'Upload evidence', icon: UploadCloud, to: '/upload' };
-  }, [location.pathname, currentUser?.role]);
+  }, [location.pathname, role]);
 
   return (
     <div className={cn('app-bg min-h-screen', state.settings.compactTables && 'compact-table')}>
@@ -282,25 +286,25 @@ export default function Shell() {
             <div className="rounded-[16px] border border-ivory/10 bg-white/[0.055] p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-[11px] font-bold uppercase tracking-[0.13em] text-ivory/45">Cycle · Final review</span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-bold text-gold-light">
+                {metrics.daysRemaining !== null && <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-bold text-gold-light">
                   <Clock size={10} /> {metrics.daysRemaining}d left
-                </span>
+                </span>}
               </div>
               <div className="mt-2.5 flex items-baseline justify-between">
-                <span className="text-[12px] text-ivory/70">Readiness improved</span>
+                <span className="text-[12px] text-ivory/70">Evidence readiness</span>
                 <span className="font-display text-[15px] font-extrabold text-ivory tabular">{metrics.readiness}%</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
                 <div className="h-full rounded-full bg-gradient-to-r from-sage to-gold transition-[width] duration-700" style={{ width: `${metrics.readiness}%` }} />
               </div>
               <div className="mt-2 flex items-center justify-between text-[10.5px] text-ivory/40">
-                <span>Baseline 54%</span>
-                <span>Deadline 31 Dec</span>
+                <span>{baseline && `Baseline ${baseline.readiness}%`}</span>
+                <span>{deadline}</span>
               </div>
             </div>
           ) : (
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-[11px] font-bold text-gold-light tabular" title={`${metrics.daysRemaining} days remaining`}>
-              {metrics.daysRemaining}d
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-[11px] font-bold text-gold-light tabular" title={metrics.daysRemaining === null ? deadline : `${metrics.daysRemaining} days remaining`}>
+              {metrics.daysRemaining === null ? '—' : `${metrics.daysRemaining}d`}
             </div>
           )}
           {!collapsed && (
@@ -513,11 +517,6 @@ export default function Shell() {
             </div>
           </div>
 
-          {state.selectedAcademicYear !== '2025-26' && (
-            <div className="border-t border-gold/25 bg-gold-light/35 px-4 py-2 text-center text-[11.5px] font-medium text-[#6d5324]">
-              Viewing archived cycle {state.selectedAcademicYear.replace('-', '–')}. Evidence lists are filtered to this cycle; live readiness still reflects 2025–26.
-            </div>
-          )}
         </header>
 
         <main ref={mainRef} className="mx-auto w-full max-w-[1680px] flex-1 px-4 pb-20 pt-5 sm:px-6 lg:px-8 lg:pt-7">

@@ -1,0 +1,62 @@
+name: evident-local
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: evident
+      POSTGRES_USER: evident
+      POSTGRES_PASSWORD: evident-local-only
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evident -d evident"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  clamav:
+    image: clamav/clamav:stable
+    volumes:
+      - clamav:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 10s
+      timeout: 10s
+      start_period: 300s
+      retries: 6
+
+  web:
+    mem_limit: ${EVIDENT_WEB_MEMORY:-512m}
+    build:
+      context: .
+      dockerfile: Dockerfile.render
+    depends_on:
+      db:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+    environment:
+      EVIDENT_ENVIRONMENT: development
+      EVIDENT_DATABASE_URL: postgresql+psycopg://evident:evident-local-only@db:5432/evident
+      EVIDENT_POSTGRES_SCHEMA: evident
+      EVIDENT_STORAGE_DIR: /data/storage
+      EVIDENT_BACKUP_DIR: /data/backups
+      EVIDENT_MODEL_DIR: /data/models
+      EVIDENT_MALWARE_SCAN_ENABLED: "true"
+      EVIDENT_CLAMAV_HOST: clamav
+      EVIDENT_OCR_MAX_PAGES: "20"
+    ports:
+      - "127.0.0.1:8080:10000"
+    volumes:
+      - files:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:10000/api/ready"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 6
+
+volumes:
+  postgres:
+  clamav:
+  files:

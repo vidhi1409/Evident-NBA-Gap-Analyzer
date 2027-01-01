@@ -11,6 +11,7 @@ from email.message import EmailMessage
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -26,9 +27,10 @@ from ..schemas import (
 )
 from ..security import create_access_token, get_current_user, hash_password, require_roles, verify_password
 from ..serializers import state_snapshot, user_out
-from ..services import get_setting, log_audit, login_failed, login_succeeded, login_throttled, notify, set_setting
-from ..services.documents import enqueue, run_all_jobs
+from ..services import get_setting, log_audit, login_failed, login_succeeded, login_throttled, notify, set_setting, visible_notifications
+from ..services.documents import enqueue
 from ..services.engine import compute_scores, generate_reminders, resolve_gap_record
+from .evidence import start_processing
 
 router = APIRouter(prefix="/api", tags=["workspace"])
 
@@ -47,13 +49,16 @@ class BootstrapIn(BaseModel):
     departmentName: str = ""
     departmentShortName: str = ""
     programName: str = ""
+    setupKey: str = Field(default="", max_length=256)
 
 
 @router.get("/auth/bootstrap")
 def bootstrap_status(db: Session = Depends(get_db)):
     """Public onboarding status: true only while the database has no user accounts."""
-    return {"needsBootstrap": db.query(User).count() == 0,
-            "demoAccounts": bool(get_settings().demo_accounts) and bool(get_setting(db, "demoAccounts", True))}
+    settings = get_settings()
+    needs_setup = db.query(User).count() == 0
+    return {"needsBootstrap": needs_setup, "setupKeyRequired": needs_setup and bool(settings.bootstrap_key),
+            "demoAccounts": bool(settings.demo_accounts) and bool(get_setting(db, "demoAccounts", True))}
 
 
 @router.post("/auth/bootstrap")
@@ -61,12 +66,21 @@ def bootstrap(body: BootstrapIn, db: Session = Depends(get_db)):
     """Create the first administrator and initial institutional configuration. Allowed only once."""
     if db.query(User).count() > 0:
         raise HTTPException(status_code=409, detail="Initial setup is already complete. Sign in as an administrator.")
+    key = get_settings().bootstrap_key
+    if key and not secrets.compare_digest(key.encode(), body.setupKey.encode()):
+        raise HTTPException(status_code=403, detail="The setup key is missing or invalid.")
     fw = db.get(FrameworkVersion, body.frameworkId)
     if not fw or fw.status != "published":
         raise HTTPException(status_code=422, detail="Select a published framework version.")
     email = str(body.email).strip().lower()
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists.")
+    db.add(Setting(key="bootstrapCompleted", value=True))
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Initial setup is already complete. Sign in as an administrator.") from exc
     admin = User(
         id=new_id("u"), name=body.name.strip(), email=email, password_hash=hash_password(body.password),
         role="admin", title="Administrator", department_id=None, status="active", last_active=now_iso(),
@@ -92,6 +106,7 @@ def bootstrap(body: BootstrapIn, db: Session = Depends(get_db)):
     set_setting(db, "institutionName", body.institutionName.strip())
     set_setting(db, "activeFrameworkId", fw.id)
     set_setting(db, "currentCycleId", cycle_id)
+    set_setting(db, "selectedAcademicYear", body.cycleLabel.strip())
     set_setting(db, "deadline", "")
     log_audit(db, admin, "Initial setup completed", "System", body.institutionName.strip(),
               f"First administrator created. Active framework {fw.id}; assessment cycle {body.cycleLabel.strip()}.", commit=False)
@@ -166,7 +181,8 @@ class ResetPasswordIn(BaseModel):
 
 def _new_password_stamp() -> str:
     """Unique session stamp: any password change or recovery ends earlier sessions, even within one second."""
-    return f"{now_iso()}#{secrets.token_hex(6)}"
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return f"{timestamp}#{secrets.token_hex(6)}"
 
 
 def _hash_reset_token(token: str) -> str:
@@ -215,7 +231,7 @@ def _send_reset_email(to_email: str, code: str) -> bool:
             ctx = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=timeout)
         with ctx as smtp:
             smtp.ehlo()
-            if not settings.smtp_ssl and settings.smtp_starttls and smtp.has_extn("starttls"):
+            if not settings.smtp_ssl and settings.smtp_starttls:
                 smtp.starttls(context=ssl.create_default_context())
                 smtp.ehlo()
             if settings.smtp_user:
@@ -383,7 +399,7 @@ def patch_context(body: dict, user: User = Depends(get_current_user), db: Sessio
 
 @router.post("/notifications/{notification_id}/read")
 def read_notification(notification_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    n = db.get(Notification, notification_id)
+    n = visible_notifications(db, user).filter(Notification.id == notification_id).first()
     if not n:
         raise HTTPException(status_code=404, detail="Notification not found.")
     if n.read_at is None:
@@ -394,9 +410,7 @@ def read_notification(notification_id: str, user: User = Depends(get_current_use
 
 @router.post("/notifications/read-all")
 def read_all_notifications(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    rows = db.query(Notification).filter(Notification.read_at.is_(None))
-    if user.role in ("hod", "faculty"):
-        rows = rows.filter((Notification.department_id == user.department_id) | (Notification.department_id.is_(None)))
+    rows = visible_notifications(db, user).filter(Notification.read_at.is_(None))
     now = now_iso()
     for n in rows.all():
         n.read_at = now
@@ -598,8 +612,7 @@ def retry_evidence(doc_id: str, user: User = Depends(require_roles("coordinator"
     enqueue(db, "process_document", {"doc_id": doc.id})
     log_audit(db, user, "Reprocessing requested", "Evidence", doc.file_name, f"Processing pipeline re-queued for {doc.file_name}.", doc.department_id)
     db.commit()
-    run_all_jobs(db)
-    db.refresh(doc)
+    start_processing()
     return {"ok": True, "doc": _doc_out(db, doc_id), "state": state_snapshot(db, user)}
 
 
@@ -758,6 +771,8 @@ def add_user(body: UserCreateIn, user: User = Depends(require_roles("admin")), d
         raise HTTPException(status_code=422, detail="Name and email are required.")
     if body.role not in ("coordinator", "hod", "admin", "faculty"):
         raise HTTPException(status_code=422, detail="Unknown role.")
+    if body.role in ("hod", "faculty") and (not body.departmentId or db.get(Department, body.departmentId) is None):
+        raise HTTPException(status_code=422, detail="Select a valid department for this account.")
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists.")
     if not body.password and not get_settings().demo_accounts:
@@ -802,6 +817,8 @@ def update_role(user_id: str, body: UserRoleIn, user: User = Depends(require_rol
         raise HTTPException(status_code=422, detail="Unknown role.")
     if target.role == body.role:
         return {"ok": True, "state": state_snapshot(db, user)}
+    if target.id == user.id:
+        raise HTTPException(status_code=409, detail="You cannot change your own role.")
     old = target.role
     target.role = body.role
     if body.role in ("hod", "faculty") and not target.department_id:

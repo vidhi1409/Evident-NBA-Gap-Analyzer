@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!alembic.ini
+!alembic/
+!alembic/**
+!app/
+!app/**
+!model_artifacts/
+!model_artifacts/**
+**/__pycache__/
+**/*.pyc

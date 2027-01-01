@@ -48,7 +48,7 @@ services:
       EVIDENT_BACKUP_DIR: /data/backups
       EVIDENT_MODEL_DIR: /data/models
       EVIDENT_SCHEDULER_ENABLED: "false"
-      EVIDENT_SYNC_PROCESSING: "0"
+      EVIDENT_SYNC_PROCESSING: "1"
       EVIDENT_DEMO_ACCOUNTS: ${EVIDENT_DEMO_ACCOUNTS:-false}
       EVIDENT_TESSERACT_CMD: /usr/bin/tesseract
       EVIDENT_OCR_LANGUAGES: eng+hin+mar

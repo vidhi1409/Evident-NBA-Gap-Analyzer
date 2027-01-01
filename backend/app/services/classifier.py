@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..config import get_settings
+from . import object_storage
 from .classification_corpus_v2 import (
     CORPUS_VERSION, HELDOUT_GROUPS, HELDOUT_SAMPLES, OOD_HELDOUT_SAMPLES, OOD_TRAIN_SAMPLES,
     PROVENANCE, TRAIN_GROUPS, TRAIN_SAMPLES, corpus_stats,
@@ -52,6 +53,32 @@ HISTORY_DIR = "history"
 
 def _artifact_path() -> Path:
     return get_settings().model_path / ARTIFACT_FILENAME
+
+
+def _model_key(path: Path) -> str:
+    return f"models/{path.relative_to(get_settings().model_path).as_posix()}"
+
+
+def _materialize_model(path: Path) -> Path | None:
+    return object_storage.materialize(_model_key(path), path)
+
+
+def _publish_model(path: Path, temporary: Path) -> None:
+    try:
+        if object_storage.enabled():
+            object_storage.upload(_model_key(path), temporary, replace=True)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _write_artifact(path: Path, data: dict) -> None:
+    import joblib
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".joblib.tmp")
+    joblib.dump(data, temporary)
+    _publish_model(path, temporary)
 
 
 def normalize_text(text: str) -> str:
@@ -254,7 +281,7 @@ def _synthetic_training_data(criteria: list[dict]) -> tuple[list[str], list[str]
     return texts, labels, cats
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=2)
 def _train_model(signature: str, criteria_key: tuple):
     criteria = _criteria_from_key(criteria_key)
     texts, labels, cats = _synthetic_training_data(criteria)
@@ -271,8 +298,8 @@ def _criteria_key(criteria: list[dict]) -> tuple:
 
 def _load_active_artifact(signature: str, criteria_key: tuple) -> dict | None:
     """Load the active retrained artifact only when it was trained for the current framework criteria."""
-    path = _artifact_path()
-    if not path.is_file():
+    path = _materialize_model(_artifact_path())
+    if path is None:
         return None
     try:
         import joblib
@@ -290,7 +317,9 @@ def _load_active_artifact(signature: str, criteria_key: tuple) -> dict | None:
 
 def clear_active_artifact() -> bool:
     path = _artifact_path()
-    if path.exists():
+    if _materialize_model(path) is not None:
+        if object_storage.enabled():
+            object_storage.remove(_model_key(path))
         path.unlink(missing_ok=True)
         _train_model.cache_clear()
         return True
@@ -302,8 +331,8 @@ def _history_path() -> Path:
 
 
 def _read_history() -> dict:
-    path = _history_path()
-    if not path.is_file():
+    path = _materialize_model(_history_path())
+    if path is None:
         return {"activeVersion": MODEL_VERSION, "versions": [], "archived": {}}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -322,7 +351,7 @@ def _write_history(data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    _publish_model(path, tmp)
 
 
 def record_evaluation(version: str, evaluation: dict) -> None:
@@ -358,8 +387,8 @@ def get_model_history() -> dict:
 
 
 def _load_active_artifact_for_any() -> dict | None:
-    path = _artifact_path()
-    if not path.is_file():
+    path = _materialize_model(_artifact_path())
+    if path is None:
         return None
     try:
         import joblib
@@ -381,8 +410,8 @@ def rollback_model(version: str) -> dict:
             hist_dir = get_settings().model_path / HISTORY_DIR
             hist_dir.mkdir(parents=True, exist_ok=True)
             archive = hist_dir / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', cur_version)}.joblib"
-            if not archive.exists():
-                joblib.dump(current, archive)
+            if _materialize_model(archive) is None:
+                _write_artifact(archive, current)
             history.setdefault("archived", {})[cur_version] = archive.name
         clear_active_artifact()
         history["activeVersion"] = MODEL_VERSION
@@ -396,8 +425,8 @@ def rollback_model(version: str) -> dict:
     if not archive_name:
         raise ValueError("That model version is not archived and cannot be rolled back to.")
     archive = get_settings().model_path / HISTORY_DIR / archive_name
-    if not archive.is_file():
-        raise ValueError("The archived artifact file is missing on disk.")
+    if _materialize_model(archive) is None:
+        raise ValueError("The archived artifact file is missing from storage.")
     data = joblib.load(archive)
     if not isinstance(data, dict) or data.get("modelVersion") != target:
         raise ValueError("The archived artifact is invalid or does not match the requested version.")
@@ -407,14 +436,10 @@ def rollback_model(version: str) -> dict:
         hist_dir = get_settings().model_path / HISTORY_DIR
         hist_dir.mkdir(parents=True, exist_ok=True)
         cur_archive = hist_dir / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', cur_version)}.joblib"
-        if not cur_archive.exists():
-            joblib.dump(current, cur_archive)
+        if _materialize_model(cur_archive) is None:
+            _write_artifact(cur_archive, current)
         history.setdefault("archived", {})[cur_version] = cur_archive.name
-    path = _artifact_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".joblib.tmp")
-    joblib.dump(data, tmp)
-    tmp.replace(path)
+    _write_artifact(_artifact_path(), data)
     history["activeVersion"] = target
     history.setdefault("activations", []).append({
         "at": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -431,8 +456,6 @@ def retrain_from_feedback(criteria: list[dict], feedback_samples: list[dict]) ->
     feedback_samples: [{'feedback_id', 'text', 'criterion', 'category'}]. The synthetic held-out split
     stays untouched and separate so evaluation remains honest and has no training leakage.
     """
-    import joblib
-
     signature = criteria_signature(criteria)
     criteria_key = _criteria_key(criteria)
     codes = {c.get("code") for c in criteria}
@@ -464,24 +487,16 @@ def retrain_from_feedback(criteria: list[dict], feedback_samples: list[dict]) ->
         "trainedAt": trained_at, "feedbackIds": used_ids, "feedbackSamples": added,
         "trainingSamples": len(texts), "corpusVersion": CORPUS_VERSION, "method": "tfidf_logreg_feedback_v2",
     }
-    path = _artifact_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
     history = _read_history()
-    if path.is_file():
-        try:
-            old = joblib.load(path)
-            old_version = str(old.get("modelVersion") or "previous")
-            hist = get_settings().model_path / HISTORY_DIR
-            hist.mkdir(parents=True, exist_ok=True)
-            archive = hist / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', old_version)}.joblib"
-            if not archive.exists():
-                joblib.dump(old, archive)
-            history.setdefault("archived", {})[old_version] = archive.name
-        except Exception:
-            pass
-    tmp = path.with_suffix(".joblib.tmp")
-    joblib.dump(artifact, tmp)
-    tmp.replace(path)
+    old = _load_active_artifact_for_any()
+    if old is not None:
+        old_version = str(old.get("modelVersion") or "previous")
+        hist = get_settings().model_path / HISTORY_DIR
+        archive = hist / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', old_version)}.joblib"
+        if _materialize_model(archive) is None:
+            _write_artifact(archive, old)
+        history.setdefault("archived", {})[old_version] = archive.name
+    _write_artifact(_artifact_path(), artifact)
     history["activeVersion"] = version
     history.setdefault("versions", []).append({
         "modelVersion": version, "trainedAt": trained_at, "feedbackSamples": added,

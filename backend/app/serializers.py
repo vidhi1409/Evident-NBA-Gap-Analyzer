@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 
 from .models import (
     AuditEvent, BaseMark, ConflictGroup, CoverageCell, Department, Document, FrameworkVersion, Gap, Milestone,
-    Notification, Program, SarDraft, Setting, SharedCoverage, Snapshot, User,
+    Notification, Program, SarDraft, Setting, SharedCoverage, User,
 )
+from .services import visible_notifications
 
 
 def user_out(u: User) -> dict:
@@ -111,7 +112,7 @@ def state_snapshot(db: Session, user: User) -> dict:
     all_docs = db.query(Document).filter(Document.deleted_at.is_(None)).order_by(Document.uploaded_at.desc()).all()
     all_gaps = db.query(Gap).all()
     conflicts = db.query(ConflictGroup).all()
-    notifications = db.query(Notification).order_by(Notification.created_at.desc()).all()
+    notifications = visible_notifications(db, user).order_by(Notification.created_at.desc()).all()
     is_scoped = user.role in ("hod", "faculty")
     dept = user.department_id
 
@@ -119,7 +120,6 @@ def state_snapshot(db: Session, user: User) -> dict:
         docs = [d for d in all_docs if d.department_id == dept]
         gaps = [g for g in all_gaps if g.department_id == dept]
         conflicts = [c for c in conflicts if c.department_id == dept]
-        notifications = [n for n in notifications if n.department_id in (None, dept)]
     else:
         docs, gaps = all_docs, all_gaps
 
@@ -147,7 +147,7 @@ def state_snapshot(db: Session, user: User) -> dict:
 
     app_settings = {
         "compactTables": bool(settings.get("compactTables", False)),
-        "deadline": settings.get("deadline", "2026-12-31"),
+        "deadline": settings.get("deadline") or "",
         "lowConfidenceThreshold": settings.get("lowConfidenceThreshold", 70),
         "ocrEnabled": bool(settings.get("ocrEnabled", True)),
         "notifyOnGap": bool(settings.get("notifyOnGap", True)),
@@ -163,6 +163,8 @@ def state_snapshot(db: Session, user: User) -> dict:
         "language": user.language,
     }
 
+    from .services.progress import list_snapshots
+
     return {
         "version": 1,
         "currentUserId": user.id,
@@ -177,20 +179,7 @@ def state_snapshot(db: Session, user: User) -> dict:
         "matrix": matrix,
         "sharedCoverage": {"C8": shared.get("C8", 0), "C9": shared.get("C9", 0)},
         "baseMarks": base_marks,
-        "snapshots": [
-            {"id": s.id, "label": s.label, "shortLabel": s.short_label, "date": s.date, "readiness": s.readiness,
-             "marks": s.marks, "evidenceCount": s.evidence_count, "gapsOpen": s.gaps_open,
-             "gapsResolved": s.gaps_resolved, "note": s.note, "state": s.state,
-             "type": getattr(s, "snake_type", None) or "manual",
-             "programmeId": getattr(s, "programme_id", None) or "all",
-             "departmentId": getattr(s, "department_id", None),
-             "frameworkId": getattr(s, "framework_id", None) or "",
-             "cycleLabel": getattr(s, "cycle_label", None) or "",
-             "createdBy": getattr(s, "created_by", None) or "",
-             "createdAt": getattr(s, "created_at", None) or "",
-             "payload": getattr(s, "payload", None) or {}}
-            for s in db.query(Snapshot).order_by(Snapshot.date, Snapshot.created_at).all()
-        ],
+        "snapshots": list_snapshots(db, user),
         "milestones": [
             {"id": m.id, "label": m.label, "short": m.short, "date": m.date, "state": m.state,
              "checkpoint": m.checkpoint, "description": m.description}

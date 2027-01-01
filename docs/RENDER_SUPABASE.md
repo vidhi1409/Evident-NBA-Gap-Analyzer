@@ -1,0 +1,56 @@
+# Render Free with Supabase
+
+The `Dockerfile.render` image serves React and FastAPI on Render's `$PORT`. It runs one application process with a PostgreSQL-backed queue. The image installs Tesseract and its English, Hindi, Marathi, and orientation data as part of the Docker build. Browser requests and OCR stay on the Evident server.
+
+## Local start
+
+Install Node.js and Docker with Compose, then run `npm start` from the repository root. Open `http://localhost:8080` and complete the first-time institutional setup. The web container uses the same image as Render with a 512 MB local memory limit. PostgreSQL, ClamAV, and persistent local volumes are included. ClamAV may need a few minutes on the first start. The local command uses its own database, configuration, and file volumes.
+
+## Connect the fresh Supabase project
+
+Use the PostgreSQL **Session pooler** string from the project's Connect dialog. Fill in the database password, and URL-encode it if it contains reserved URL characters. Keep `sslmode=require` or configure full certificate verification. Supply the connection URL to the backend only. Supabase's transaction pooler on port 6543 is incompatible with this app's session-level schema and migration locking. [Supabase connection methods](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+Evident creates or migrates its application tables in the `evident` schema at startup. Keep this schema outside the Supabase Data API's exposed schemas. Application users continue to sign in to Evident. The browser uses neither Supabase Auth nor a Supabase key. The server uses a private bucket named `evident-private` for evidence, supporting files, backup archives, and model artifacts. [Supabase custom schemas](https://supabase.com/docs/guides/api/using-custom-schemas), [Supabase secret keys](https://supabase.com/docs/guides/getting-started/api-keys)
+
+## Existing Render service
+
+Use the existing Docker web service, its Git branch, and its free compute plan. Use the repository root as both the root directory and Docker build context. Set Dockerfile Path to `./Dockerfile.render`, leave Docker Command empty, and set Health Check Path to `/api/ready`. `render.yaml` contains equivalent settings for new deployments.
+
+Set these in the service's Environment page. Keep all credentials in Render, outside Git and chat.
+
+| Variable | Value |
+| --- | --- |
+| `EVIDENT_ENVIRONMENT` | `production` |
+| `EVIDENT_POSTGRES_SCHEMA` | `evident` |
+| `EVIDENT_DATABASE_URL` | Supabase Session pooler connection string with database password |
+| `EVIDENT_SUPABASE_URL` | Supabase project HTTPS URL without `/rest/v1` |
+| `EVIDENT_SUPABASE_STORAGE_KEY` | Supabase server secret key |
+| `EVIDENT_SUPABASE_STORAGE_BUCKET` | `evident-private` |
+| `EVIDENT_JWT_SECRET` | Random secret of at least 32 characters. Preserve it across deploys. |
+| `EVIDENT_BOOTSTRAP_KEY` | Separate random setup secret of at least 24 characters. Enter it on Evident's first-time setup screen. |
+| `EVIDENT_DEMO_ACCOUNTS` | `false` |
+| `EVIDENT_MALWARE_SCAN_ENABLED` | `true` |
+| `EVIDENT_SCHEDULER_ENABLED` | `true` |
+| `EVIDENT_SYNC_PROCESSING` | `1`, so the single scheduler handles the document queue |
+| `EVIDENT_MAX_UPLOAD_MB` | `10` |
+| `EVIDENT_OCR_MAX_PAGES` | `20` |
+| `EVIDENT_BACKUP_AUTO_ENABLED` | `false` for a fresh free workspace. Enable in Backup settings if scheduled backups fit project limits. |
+
+Check `/api/ready` and `/api/system/ocr` after deployment. On a fresh database, the first-time setup screen requests the hosting setup key before creating the administrator. Use synthetic files for the initial hosted test.
+
+## Dependencies and free-plan limits
+
+| Capability | External service or runtime | Free-hosting behavior |
+| --- | --- | --- |
+| Database and persistent files | Supabase PostgreSQL over TLS and private Supabase Storage HTTPS API | Files and records survive Render restarts. Supabase Free has storage and database quotas, a 50 MB per-file maximum, and inactivity pauses. |
+| OCR, classification, and PDF export | In-container Tesseract, scikit-learn, and PDF libraries | OCR works while the web service is running. The free configuration caps new evidence uploads and scanned pages to limit load. |
+| Malware scanning | Local ClamAV or an institution-approved HTTPS scanner | The 512 MB web instance cannot run the full ClamAV signature database alongside Evident. Configure an external scanner for uploads. Without a reachable scanner, file uploads and imports are blocked before storage. |
+| Reminders, document queue, and scheduled backups | Evident scheduler in the web process | Work pauses when Render sleeps. Interrupted document jobs return to the queue on startup. Manual backups are available while awake and share Supabase Storage quotas. |
+| Email alerts and recovery | Optional institutional SMTP provider | Render Free blocks ports 25, 465, and 587. Use a provider that supports STARTTLS on port 2525, and set the provider host, sender, username, and password in Render. Administrator-issued recovery codes work without email. |
+| ERP | Optional read-only vendor HTTP API | Use a reachable, authorised HTTPS endpoint and credentials. CSV and XLSX import are independent of the ERP endpoint and still require the configured file scanner. |
+
+[Render Free limits](https://render.com/docs/free), [Render network limits](https://render.com/docs/outbound-connections), [ClamAV memory requirements](https://docs.clamav.net/manual/Installing/Docker.html), [Supabase Free limits](https://supabase.com/pricing), [Supabase upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits)
+
+To use a managed malware scanner that the institution authorises to receive documents, configure `EVIDENT_SCAN_API_URL` and `EVIDENT_SCAN_API_TOKEN`. The endpoint must accept an HTTPS `POST` with raw file bytes as `application/octet-stream` and `Authorization: Bearer <token>`. On a completed scan it must return JSON `{"verdict":"clean"}` or `{"verdict":"infected"}`. Any other result blocks the upload. Treat a scanner outage as a deployment health issue for the evidence workflow.
+
+Google Translate is used by an optional developer translation-generation script only. English, Hindi, and Marathi UI translations are bundled. The app has no cloud OCR or external LLM dependency.

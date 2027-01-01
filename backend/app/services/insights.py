@@ -81,7 +81,7 @@ def score_explanation(db: Session, user: User, criterion_id: str | None = None,
     """UVP 1: Why this score? Actual rule inputs, evidence, pending checks and limitations."""
     lang = _lang(lang)
     fw = active_framework(db)
-    dept = department_id if department_id and department_id not in ("all", "INST") else None
+    dept = department_id if department_id and department_id.lower() != "all" else None
     scores = compute_scores(db, kind="readiness", persist=False, programme_id=programme_id or None,
                             department_id=dept)
     allowed = allowed_department_ids(user)
@@ -755,6 +755,7 @@ def _sha(data: bytes) -> str:
 
 
 def audit_pack(db: Session, user: User, *, programme_id: str | None = None, department_id: str | None = None,
+               cycle_label: str | None = None, framework_id: str | None = None,
                include_evidence: bool = True, include_audit: bool = True, include_sar: bool = True,
                lang: str = "en") -> tuple[bytes, str, dict]:
     """Build a ZIP accreditation preparation package with manifest checksums and scope enforcement."""
@@ -764,13 +765,15 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
         raise ValueError("Report language must be en, hi or mr.")
     fw = active_framework(db)
     cycle = str(get_setting(db, "selectedAcademicYear", "2025-26") or "2025-26")
+    if (cycle_label and cycle_label != cycle) or (framework_id and (fw is None or framework_id != fw.id)):
+        raise ValueError("Audit packs use the current workspace cycle and active framework. Refresh the workspace and check the report selections.")
     framework_crit = framework_criteria(db, fw.id) if fw else []
     framework_codes = {c.code for c in framework_crit}
     programme_codes = {c.code for c in framework_crit if c.kind != "institution"}
     if programme_id in ("all", "ALL", ""):
         programme_id = None
-    dept = department_id if department_id and department_id not in ("all", "INST") else None
-    if dept and db.get(models.Department, dept) is None:
+    dept = department_id if department_id and department_id.lower() != "all" else None
+    if dept and dept != "INST" and db.get(models.Department, dept) is None:
         raise ValueError("Selected department does not exist.")
     if programme_id:
         prog = db.get(models.Program, programme_id)
@@ -781,7 +784,7 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
         if dept and prog.department_id != dept:
             raise ValueError("Selected programme does not belong to the selected department.")
         dept = prog.department_id
-    scores = compute_scores(db, kind="readiness", persist=False, programme_id=programme_id, department_id=dept)
+    scores = compute_scores(db, kind="readiness", persist=False, programme_id=programme_id or "all", department_id=dept)
 
     dq = db.query(Document).filter(Document.deleted_at.is_(None), Document.status == "verified")
     if cycle and cycle not in ("all", "ALL"):
@@ -795,7 +798,8 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
         gq = gq.filter(Gap.department_id == dept)
     if framework_codes:
         # Only gaps for criteria that exist in the active framework version are in scope.
-        gq = gq.filter(Gap.criterion_id.in_(sorted(programme_codes if dept else framework_codes)))
+        scope_codes = framework_codes - programme_codes if dept == "INST" else programme_codes if dept else framework_codes
+        gq = gq.filter(Gap.criterion_id.in_(sorted(scope_codes)))
     gaps = gq.order_by(Gap.criterion_id, Gap.id).all()
 
     aq = db.query(AttainmentDataset)
@@ -829,6 +833,8 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
             # Include department drafts and shared institution-level drafts only; never another department.
             if dept and sar_dept not in (None, dept):
                 continue
+            if dept == "INST" and s.criterion_id in programme_codes:
+                continue
             sar_rows.append({"criterionId": s.criterion_id, "text": s.text, "updatedAt": s.updated_at,
                              "updatedBy": s.updated_by, "departmentId": sar_dept})
 
@@ -844,7 +850,7 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
         "framework": {"id": fw.id if fw else None, "label": fw.label if fw else None,
                       "status": fw.status if fw else None, "validation": scores.get("frameworkValidation")},
         "cycleLabel": cycle, "programmeId": programme_id or "all", "departmentId": dept, "locale": lang,
-        "scope": "department" if dept else "institution_programme",
+        "scope": "institution_criteria" if dept == "INST" else "department" if dept else "institution_programme",
         "files": [], "checksumAlgorithm": "SHA-256", "excluded": [],
     }
     buf = io.BytesIO()
@@ -886,7 +892,7 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
             "eligibility": scores.get("eligibility"), "expectedSimulatedOutcome": scores.get("expectedSimulatedOutcome"),
             "officialDecision": None, "criterionScores": scores.get("criterionScores"),
             "criterionCoverage": scores.get("criterionCoverage"), "breakdown": scores.get("breakdown"),
-            "explanation": score_explanation(db, user, programme_id=programme_id, department_id=dept, lang=lang),
+            "explanation": score_explanation(db, user, programme_id=programme_id or "all", department_id=dept, lang=lang),
             "disclaimer": "Internal readiness assessment only. Not an official NBA score or decision.",
         }, indent=2), "application/json")
 

@@ -28,6 +28,13 @@ def all_settings(db: Session) -> dict:
     return {s.key: s.value for s in db.query(Setting).all()}
 
 
+def visible_notifications(db: Session, user: User):
+    rows = db.query(Notification).filter((Notification.user_id == user.id) | Notification.user_id.is_(None))
+    if user.role in ("hod", "faculty"):
+        rows = rows.filter((Notification.department_id == user.department_id) | Notification.department_id.is_(None))
+    return rows
+
+
 def next_audit_id(db: Session) -> str:
     # Audit rows are written by API requests and background workers at the same time.
     # A plain max+1 collides under concurrency, so add a short random suffix.

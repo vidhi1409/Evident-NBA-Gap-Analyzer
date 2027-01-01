@@ -217,7 +217,7 @@ export default function Departments() {
                         <ProgressBar value={metrics.deptReadiness[d.id] ?? 0} tone={(metrics.deptReadiness[d.id] ?? 0) >= 65 ? 'olive' : 'gold'} className="min-w-[70px]" label={`${d.shortName} overall readiness`} />
                         <span className="w-10 shrink-0 text-right font-display text-[14px] font-extrabold text-charcoal tabular">{metrics.deptReadiness[d.id] ?? 0}%</span>
                       </div>
-                      <p className="mt-1 text-[10px] text-muted">{metrics.deptScores[d.id] ?? 0} / 875 marks est.</p>
+                      <p className="mt-1 text-[10px] text-muted">{metrics.deptScores[d.id] ?? 0} / {metrics.programMaxMarks} marks est.</p>
                     </td>
                   </tr>
                 );
@@ -280,7 +280,7 @@ export default function Departments() {
                     </div>
                     <div className="mt-2 flex items-center gap-3 pl-[34px]">
                       <ProgressBar value={r} tone={r >= 75 ? 'olive' : r >= 65 ? 'sage' : 'gold'} className="flex-1" label={`${d.name} readiness ${r} percent`} />
-                      <span className="w-[92px] shrink-0 text-right text-[10.5px] text-muted tabular">{metrics.deptScores[d.id] ?? 0} / 875 est.</span>
+                      <span className="w-[92px] shrink-0 text-right text-[10.5px] text-muted tabular">{metrics.deptScores[d.id] ?? 0} / {metrics.programMaxMarks} est.</span>
                     </div>
                   </button>
                 </li>

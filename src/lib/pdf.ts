@@ -96,7 +96,7 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
   const openGapsAll = state.gaps.filter((g) => g.status !== 'resolved');
   const scopeOpenGaps = openGapsAll.filter((g) => scopeDeptId === 'all' || g.departmentId === scopeDeptId);
   const scopeGapsSorted = [...scopeOpenGaps].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || b.marksPotential - a.marksPotential);
-  const scopeDocs = state.docs.filter((d) => d.status !== 'archived' && d.status !== 'rejected' && (scopeDeptId === 'all' || d.departmentId === scopeDeptId || (scopeDeptId !== 'INST' && d.departmentId === 'INST')));
+  const scopeDocs = state.docs.filter((d) => d.academicYear === config.academicYear && d.status !== 'archived' && d.status !== 'rejected' && (scopeDeptId === 'all' || d.departmentId === scopeDeptId || (scopeDeptId !== 'INST' && d.departmentId === 'INST')));
   const scopeVerified = scopeDocs.filter((d) => d.status === 'verified');
   let y = 0;
 
@@ -484,7 +484,7 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
           const d = state.departments.find((x) => x.id === scopeDeptId);
           const dr = metrics.deptReadiness[scopeDeptId] ?? 0;
           const deptOpen = openGapsAll.filter((g) => g.departmentId === scopeDeptId);
-          paragraph(`This report focuses on ${d?.name ?? scopeDeptId} at ${institution}. The department is at ${dr}% evidence readiness across program-level criteria C1 to C7, with an illustrative program-level estimate of ${metrics.deptScores[scopeDeptId] ?? 0} out of 875 marks.`);
+          paragraph(`This report focuses on ${d?.name ?? scopeDeptId} at ${institution}. The department is at ${dr}% evidence readiness across program-level criteria C1 to C7, with an illustrative program-level estimate of ${metrics.deptScores[scopeDeptId] ?? 0} out of ${metrics.programMaxMarks} marks.`);
           paragraph(`${deptOpen.length} gaps are open for this department, of which ${deptOpen.filter((g) => g.priority === 'critical' || g.priority === 'high').length} are critical or high priority. ${scopeDocs.filter((x) => x.status === 'review').length} evidence records from this scope await human review. Institution-wide criteria C8 and C9 are shared and are not attributed to the department in this estimate.`);
         }
       } else {
@@ -538,7 +538,7 @@ export function generateReadinessPdf(state: AppState, metrics: DerivedMetrics, c
         const rows = depts.map((d) => [d.name, ...(['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'] as const).map((id) => `${state.matrix[d.id]?.[id] ?? 0}%`), `${metrics.deptReadiness[d.id] ?? 0}%`]);
         table(['Department', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'Overall'], rows, [56, 15, 15, 15, 15, 15, 15, 15, 17], ['L', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R']);
         paragraph(`Shared institution-level criteria: C8 Student Support Systems ${metrics.criterionCoverage.C8}%; C9 Governance, Institutional Support and Financial Resources ${metrics.criterionCoverage.C9}%. These are not duplicated by department.`, { size: 8, color: MUTED });
-        paragraph('Department values are verified-evidence coverage percentages. Overall is the weighted average across C1 to C7 using reference marks as weights. Illustrative program-level marks are ' + depts.map((d) => `${d.id} ${metrics.deptScores[d.id] ?? 0}/875`).join('; ') + '.', { size: 7.8, color: MUTED });
+        paragraph('Department values are verified-evidence coverage percentages. Overall is the weighted average across C1 to C7 using reference marks as weights. Illustrative program-level marks are ' + depts.map((d) => `${d.id} ${metrics.deptScores[d.id] ?? 0}/${metrics.programMaxMarks}`).join('; ') + '.', { size: 7.8, color: MUTED });
       }
     }
 

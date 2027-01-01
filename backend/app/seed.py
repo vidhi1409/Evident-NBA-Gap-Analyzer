@@ -256,7 +256,7 @@ def ensure_seed(db: Session) -> None:
             if existing == 0:
                 set_setting(db, "activeFrameworkId", "fw-nba-2019")
                 set_setting(db, "reminderScheduleMinutes", 60)
-                set_setting(db, "backupAutoEnabled", True)
+                set_setting(db, "backupAutoEnabled", getattr(get_settings(), "backup_auto_enabled", True))
         from .official_framework import ensure_official_framework
         from .official_framework_2019 import ensure_official_framework_2019
         from .services.attainment import ensure_demo_attainment

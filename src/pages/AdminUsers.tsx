@@ -38,7 +38,7 @@ const ROLE_OPTIONS: { value: Role; label: string; hint: string }[] = [
 const ROLE_TONE: Record<Role, 'olive' | 'gold' | 'sage'> = { coordinator: 'olive', hod: 'gold', admin: 'sage', faculty: 'sage' };
 
 export default function AdminUsers() {
-  const { state, currentUser, addUser, updateUserRole, toggleUserStatus, toast } = useStore();
+  const { state, currentUser, updateUserRole, toggleUserStatus, toast } = useStore();
   const { t } = useI18n();
   const me = currentUser!;
   const [search, setSearch] = useState('');
@@ -146,9 +146,7 @@ export default function AdminUsers() {
             <label htmlFor="users-role" className="field-label text-[11px]">Role</label>
             <SelectInput id="users-role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as 'all' | Role)} className="h-11 text-[12.5px]">
               <option value="all">All roles</option>
-              <option value="coordinator">Accreditation Coordinator</option>
-              <option value="hod">Department Head</option>
-              <option value="admin">Administrator</option>
+              {ROLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </SelectInput>
           </div>
           <div>
@@ -224,8 +222,9 @@ export default function AdminUsers() {
                               <option value="coordinator">Coordinator</option>
                               <option value="hod">Department Head</option>
                               <option value="admin">Administrator</option>
+                              <option value="faculty">Faculty</option>
                             </SelectInput>
-                            <p className="mt-1 text-[10px] leading-snug text-muted">{u.role === 'hod' && !dept ? 'No department mapped — assign one before use.' : roleLabel(u.role)}</p>
+                            <p className="mt-1 text-[10px] leading-snug text-muted">{(u.role === 'hod' || u.role === 'faculty') && !dept ? 'No department mapped — assign one before use.' : roleLabel(u.role)}</p>
                           </div>
                         )}
                       </td>
@@ -235,7 +234,7 @@ export default function AdminUsers() {
                             <p className="text-[12px] font-medium text-charcoal">{dept.name}</p>
                             <p className="mt-0.5 text-[10.5px] text-muted">{dept.id}</p>
                           </div>
-                        ) : u.role === 'hod' ? (
+                        ) : u.role === 'hod' || u.role === 'faculty' ? (
                           <Badge tone="gold">Unassigned</Badge>
                         ) : (
                           <span className="text-[11.5px] text-muted">All departments</span>
@@ -334,7 +333,7 @@ export default function AdminUsers() {
 }
 
 function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { state, addUser, toast } = useStore();
+  const { state, addUser } = useStore();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('hod');
@@ -342,6 +341,8 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
   const [departmentId, setDepartmentId] = useState(state.departments[0]?.id ?? '');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const scoped = role === 'hod' || role === 'faculty';
 
   const roleHint = ROLE_OPTIONS.find((r) => r.value === role)?.hint ?? '';
 
@@ -356,11 +357,13 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
   }
 
   function close() {
+    if (saving) return;
     reset();
     onClose();
   }
 
-  function submit() {
+  async function submit() {
+    if (saving) return;
     const next: Record<string, string> = {};
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
@@ -368,13 +371,14 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
     if (!cleanEmail) next.email = 'Enter an email address.';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) next.email = 'Enter a valid email address.';
     else if (state.users.some((u) => u.email.toLowerCase() === cleanEmail)) next.email = 'An account with this email already exists.';
-    if (role === 'hod' && !departmentId) next.departmentId = 'Select a department for the Department Head.';
-    if (state.departments.length === 0 && role === 'hod') next.departmentId = 'Create a department before adding a Department Head.';
+    if (scoped && !state.departments.some((department) => department.id === departmentId)) next.departmentId = 'Select a valid department for this account.';
     if (password.length < 8) next.password = 'Set an initial password with at least 8 characters.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    addUser({ name: cleanName, email: cleanEmail, role, title: title.trim(), departmentId: role === 'hod' ? departmentId : undefined, password });
-    toast(`${cleanName} was added as ${roleLabel(role)}. Share the initial password privately.`);
+    setSaving(true);
+    const created = await addUser({ name: cleanName, email: cleanEmail, role, title: title.trim(), departmentId: scoped ? departmentId : undefined, password });
+    setSaving(false);
+    if (!created) return;
     reset();
     onClose();
   }
@@ -388,8 +392,8 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
       size="lg"
       footer={
         <>
-          <Btn variant="ghost" onClick={close}>Cancel</Btn>
-          <Btn variant="primary" icon={UserPlus} onClick={submit}>Create account</Btn>
+          <Btn variant="ghost" onClick={close} disabled={saving}>Cancel</Btn>
+          <Btn variant="primary" icon={UserPlus} onClick={() => void submit()} disabled={saving}>Create account</Btn>
         </>
       }
     >
@@ -406,9 +410,7 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
         <div className="grid gap-3.5 sm:grid-cols-2">
           <Field label="Role" htmlFor="new-user-role" required hint={roleHint}>
             <SelectInput id="new-user-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              <option value="hod">Department Head</option>
-              <option value="coordinator">Accreditation Coordinator</option>
-              <option value="admin">Administrator</option>
+              {ROLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </SelectInput>
           </Field>
           <Field label="Initial password" htmlFor="new-user-password" required error={errors.password} hint="At least 8 characters. Share it privately; the user can change it later.">
@@ -419,9 +421,10 @@ function AddUserModal({ open, onClose }: { open: boolean; onClose: () => void })
           </Field>
         </div>
 
-        {role === 'hod' && (
-          <Field label="Department" htmlFor="new-user-dept" required error={errors.departmentId} hint="Department Heads only see and act on their own department (plus institution-level evidence where relevant).">
+        {scoped && (
+          <Field label="Department" htmlFor="new-user-dept" required error={errors.departmentId} hint="Department access is scoped to this selection.">
             <SelectInput id="new-user-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+              <option value="">Select a department</option>
               {state.departments.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.id})</option>)}
             </SelectInput>
           </Field>

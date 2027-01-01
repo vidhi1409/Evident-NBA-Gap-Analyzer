@@ -39,7 +39,19 @@ Evident is an internal readiness assistant. It does not award official NBA accre
 - **Jobs:** DB-backed `jobs` table, in-process scheduler thread, and standalone worker `python -m app.worker`.
 - **Deployment:** multi-stage frontend image on nginx, backend image with Tesseract `eng/hin/mar`, worker container, PostgreSQL with named volumes and health checks.
 
-## Windows installation and start (exact commands)
+## Start the complete local stack
+
+With Node.js and Docker Desktop or Docker Engine with Compose installed, run from the repository root:
+
+```sh
+npm start
+```
+
+Open `http://localhost:8080`. The command builds the frontend and backend, starts a local PostgreSQL database and ClamAV, applies migrations, and runs OCR and background jobs. English, Hindi, and Marathi Tesseract packs are included. The local database and file volumes are separate from Supabase. Use `Ctrl+C` to stop the stack.
+
+See [Render and Supabase deployment](docs/RENDER_SUPABASE.md) for cloud configuration and free-plan limits.
+
+## Native Windows development
 
 Prerequisites: Python 3.11, Node.js 20+, Tesseract 5 with `eng`, `hin`, `mar` language data (optional for OCR), Git Bash or PowerShell.
 

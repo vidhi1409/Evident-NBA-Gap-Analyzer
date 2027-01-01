@@ -35,7 +35,7 @@ def test_clean_production_start_creates_reference_frameworks_only(monkeypatch):
     db.close()
 
 
-def test_bootstrap_creates_first_admin_cycle_and_blocks_second_run():
+def test_bootstrap_creates_first_admin_cycle_and_blocks_second_run(monkeypatch):
     db = _fresh_session()
     seen = SimpleNamespace(demo_accounts=False)
     # Reference frameworks are needed before selection.
@@ -50,8 +50,18 @@ def test_bootstrap_creates_first_admin_cycle_and_blocks_second_run():
         institutionName="Government Polytechnic Example", cycleLabel="2026-27", frameworkId="fw-nba-2019",
         departmentName="Computer Engineering", departmentShortName="CSE", programName="Diploma in Computer Engineering",
     )
-    res = core.bootstrap(body, db=db)
+    monkeypatch.setenv("EVIDENT_BOOTSTRAP_KEY", "test-setup-key-kept-out-of-the-browser-bundle")
+    core.get_settings.cache_clear()
+    try:
+        assert core.bootstrap_status(db=db)["setupKeyRequired"] is True
+        with pytest.raises(HTTPException) as missing_key:
+            core.bootstrap(body, db=db)
+        assert missing_key.value.status_code == 403
+        res = core.bootstrap(body.model_copy(update={"setupKey": "test-setup-key-kept-out-of-the-browser-bundle"}), db=db)
+    finally:
+        core.get_settings.cache_clear()
     assert res["user"]["role"] == "admin"
+    assert res["state"]["selectedAcademicYear"] == "2026-27"
     admin = db.query(models.User).one()
     assert verify_password("StrongPass123!", admin.password_hash)
     assert db.get(models.Department, "CSE").name == "Computer Engineering"

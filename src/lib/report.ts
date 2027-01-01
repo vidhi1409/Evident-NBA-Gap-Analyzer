@@ -1,3 +1,5 @@
+import { localDateIso } from './utils';
+
 export type ReportTypeId =
   | 'overall'
   | 'criteria'
@@ -120,7 +122,7 @@ export function defaultReportConfig(preparedBy: string): ReportConfig {
     programId: 'all',
     academicYear: '2025-26',
     frameworkId: 'fw-2-4',
-    reportingDate: '2026-12-15',
+    reportingDate: localDateIso(),
     sections: REPORT_TYPES[0].defaultSections,
     preparedBy,
   };

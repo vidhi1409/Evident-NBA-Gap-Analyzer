@@ -155,11 +155,11 @@ def _live_snapshot(db: Session, user: User, scope_dept: str | None, programme_id
 
 def list_snapshots(db: Session, user: User) -> list[dict]:
     q = db.query(Snapshot)
-    if user.role in ("hod", "faculty") and user.department_id:
+    if user.role in ("hod", "faculty"):
         rows = [s for s in q.all() if (s.department_id in (None, user.department_id)) and (s.payload or {}).get("departmentId") in (None, user.department_id)]
     else:
         rows = q.all()
-    rows.sort(key=lambda s: s.date or "")
+    rows.sort(key=lambda s: (s.date or "", s.created_at or "", s.id))
     return [_snapshot_out(s) for s in rows]
 
 

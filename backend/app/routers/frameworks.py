@@ -17,8 +17,9 @@ from ..schemas import FrameworkCreateIn, FrameworkUpdateIn, ActivateFrameworkIn
 from ..security import get_current_user, require_roles
 from ..serializers import framework_out, state_snapshot
 from ..services import get_setting, log_audit, notify, set_setting
-from ..services.documents import framework_criteria, save_bytes, storage_path
+from ..services.documents import framework_criteria, save_bytes, sniff_type, storage_path
 from ..services.engine import compute_scores, generate_reminders
+from ..services.malware import scan_upload
 from ..services.rules import framework_validation_status, normalise_rules
 
 router = APIRouter(prefix="/api/frameworks", tags=["frameworks"])
@@ -350,6 +351,10 @@ async def upload_framework_document(
         raise HTTPException(status_code=413, detail="Supporting framework document must be 15 MB or smaller.")
     if len(data) == 0:
         raise HTTPException(status_code=422, detail="The supporting document is empty.")
+    _, error = sniff_type(file.filename or "framework.pdf", data)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    await scan_upload(data, db=db, user=user, filename=file.filename or "framework.pdf", record_type="Framework")
     key = save_bytes(f"framework-{framework_id}", file.filename or "framework.pdf", data)
     fw.document_name = file.filename
     fw.document_path = key

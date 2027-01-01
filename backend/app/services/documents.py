@@ -21,6 +21,7 @@ from ..models import Document, DocumentVersion, FrameworkCriterion, FrameworkVer
 from .classifier import (
     CATEGORY_CUES, STOPWORDS, baseline_scores, classify_with_model, tokenize,
 )
+from . import object_storage
 
 ALLOWED_EXTENSIONS = {
     ".pdf": "pdf",
@@ -57,21 +58,32 @@ def safe_name(name: str) -> str:
 
 def save_bytes(doc_id: str, file_name: str, data: bytes) -> str:
     """Store a file outside the public web root. Returns the storage key (relative path)."""
-    folder = storage_root() / doc_id
-    folder.mkdir(parents=True, exist_ok=True)
-    key = f"{doc_id}/{uuid.uuid4().hex[:8]}_{safe_name(file_name)}"
-    (storage_root() / key).write_bytes(data)
+    key = f"{safe_name(doc_id)}/{uuid.uuid4().hex[:12]}_{safe_name(file_name)}"
+    if object_storage.enabled():
+        object_storage.upload(f"evidence/{key}", data)
+    else:
+        path = storage_root() / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
     return key
 
 
 def storage_path(key: str) -> Path | None:
     root = storage_root()
-    target = (root / key).resolve()
     try:
+        key = object_storage.safe_key(key)
+        target = (root / key).resolve()
         target.relative_to(root.resolve())
-    except ValueError:
+    except (ValueError, object_storage.StorageError):
         return None
-    return target if target.is_file() else None
+    return object_storage.materialize(f"evidence/{key}", target)
+
+
+def remove_stored_file(key: str) -> None:
+    key = object_storage.safe_key(key)
+    if object_storage.enabled():
+        object_storage.remove(f"evidence/{key}")
+    (storage_root() / key).unlink(missing_ok=True)
 
 
 def read_bytes(key: str) -> bytes | None:
@@ -1221,6 +1233,6 @@ def process_next_job(db: Session) -> bool:
 
 def run_all_jobs(db: Session) -> int:
     count = 0
-    while process_next_job(db) and count < 50:
+    while count < 50 and process_next_job(db):
         count += 1
     return count

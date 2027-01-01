@@ -28,16 +28,18 @@ from ..security import get_current_user, require_roles
 from ..serializers import state_snapshot, task_out
 from ..services import get_setting, log_audit, notify, set_setting
 from ..services.documents import (
-    enqueue, read_bytes, run_all_jobs, safe_name, save_bytes, sha256_hex, sniff_type, storage_path,
+    enqueue, read_bytes, safe_name, save_bytes, sha256_hex, sniff_type, storage_path,
 )
 from ..services.engine import (
-    ERP_ENTITIES, _tool, auto_map, commit_import, compute_scores, create_backup, decrypt_secret, email_config_summary, email_configured,
+    ERP_ENTITIES, _tool, auto_map, backup_file, commit_import, compute_scores, create_backup, decrypt_secret, email_config_summary, email_configured,
     encrypt_secret, gap_can_resolve, generate_reminders, parse_import_file, preview_import, resolve_gap_record,
     restore_backup, send_reminder_email, verify_backup_record,
 )
 from ..services.erp_connector import (
     erp_sync_out, run_erp_sync, validate_erp_mapping, validate_erp_url,
 )
+from ..services.malware import scan_upload
+from .evidence import start_processing
 
 router = APIRouter(prefix="/api", tags=["operations"])
 
@@ -388,6 +390,7 @@ async def upload_task_evidence(
     dept_id = task.department_id or user.department_id
     if not dept_id:
         raise HTTPException(status_code=422, detail="Task has no department.")
+    await scan_upload(data, db=db, user=user, filename=file.filename or "file", department_id=dept_id)
     doc_id = f"d-{uuid.uuid4().hex[:10]}"
     storage_key = save_bytes(doc_id, file.filename or "file", data)
     now = now_iso()
@@ -413,19 +416,8 @@ async def upload_task_evidence(
         task.progress = 50
     _audit_task(db, user, "Task evidence submitted", task, f"Uploaded {doc.file_name} ({doc_id}) against {task.id}. Processing and human verification required before it counts as evidence.")
     db.commit()
-    start_bg_jobs()
+    start_processing()
     return {"ok": True, "documentId": doc_id, "task": task_detail(db, task), "state": state_snapshot(db, user)}
-
-
-def start_bg_jobs():
-    import threading
-    def _run():
-        s = SessionLocal()
-        try:
-            run_all_jobs(s)
-        finally:
-            s.close()
-    threading.Thread(target=_run, daemon=True).start()
 
 
 @router.post("/tasks/{task_id}/evidence/link")
@@ -757,8 +749,8 @@ def download_backup(backup_id: str, user: User = Depends(require_roles("admin"))
     rec = db.get(BackupRecord, backup_id)
     if not rec or rec.status != "success":
         raise HTTPException(status_code=404, detail="Backup not found.")
-    file_path = Path(rec.path)
-    if not file_path.is_file():
+    file_path = backup_file(rec)
+    if file_path is None:
         raise HTTPException(status_code=404, detail="Backup file is missing on disk.")
     return FileResponse(file_path, filename=rec.filename, media_type="application/zip")
 
@@ -905,6 +897,7 @@ async def erp_import_preview(
     data = await file.read(10 * 1024 * 1024 + 1)
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Import file must be 10 MB or smaller.")
+    await scan_upload(data, db=db, user=user, filename=file.filename or "import.csv", record_type="ERP import")
     try:
         headers, rows = parse_import_file(file.filename or "import.csv", data)
     except ValueError as exc:
@@ -1020,6 +1013,22 @@ async def create_ticket(
         category = "other"
     if priority not in ("low", "medium", "high"):
         priority = "medium"
+    attachment_name = ""
+    attachment_data = b""
+    if attachment is not None and attachment.filename:
+        attachment_name = attachment.filename
+        ext = Path(attachment_name).suffix.lower()
+        if ext not in (".png", ".jpg", ".jpeg", ".pdf", ".docx", ".xlsx", ".csv", ".txt", ".log"):
+            raise HTTPException(status_code=422, detail="Attach a PNG, JPG, PDF, DOCX, XLSX, CSV, TXT or LOG file.")
+        attachment_data = await attachment.read(10 * 1024 * 1024 + 1)
+        if len(attachment_data) > 10 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Attachment must be 10 MB or smaller.")
+        if attachment_data and ext not in (".txt", ".log"):
+            _, error = sniff_type(attachment_name, attachment_data)
+            if error:
+                raise HTTPException(status_code=422, detail=error)
+        if attachment_data:
+            await scan_upload(attachment_data, db=db, user=user, filename=attachment_name, record_type="Support ticket")
     count = db.query(SupportTicket).count()
     ticket = SupportTicket(
         id=f"TKT-{uuid.uuid4().hex[:8]}", ticket_no=f"SUP-{count + 1:04d}", category=category, subject=subject.strip()[:240],
@@ -1028,17 +1037,9 @@ async def create_ticket(
     )
     db.add(ticket)
     db.flush()
-    if attachment is not None and attachment.filename:
-        ext = attachment.filename.lower().rsplit(".", 1)[-1] if "." in attachment.filename else ""
-        if ext not in ("png", "jpg", "jpeg", "pdf", "docx", "xlsx", "csv", "txt", "log"):
-            raise HTTPException(status_code=422, detail="Attach a PNG, JPG, PDF, DOCX, XLSX, CSV, TXT or LOG file.")
-        data = await attachment.read(10 * 1024 * 1024 + 1)
-        if len(data) > 10 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="Attachment must be 10 MB or smaller.")
-        if data:
-            key = save_bytes(f"support-{ticket.id}", attachment.filename, data)
-            ticket.attachment_name = safe_name(attachment.filename)
-            ticket.attachment_path = key
+    if attachment_data:
+        ticket.attachment_name = safe_name(attachment_name)
+        ticket.attachment_path = save_bytes(f"support-{ticket.id}", attachment_name, attachment_data)
     db.add(SupportMessage(id=f"sm-{uuid.uuid4().hex[:8]}", ticket_id=ticket.id, author_id=user.id, author_name=user.name, author_role=user.role, body=description.strip(), created_at=now_iso()))
     log_audit(db, user, "Support ticket created", "Support ticket", f"{ticket.ticket_no} · {ticket.subject}", f"Category: {category}; priority: {priority}; attachment: {ticket.attachment_name or 'none'}.", None)
     notify(db, f"Support ticket {ticket.ticket_no} opened", f"{user.name} reported: {ticket.subject}", "system", "/help?tab=tickets&ticket=" + ticket.id)
@@ -1125,6 +1126,10 @@ def ticket_attachment(ticket_id: str, user: User = Depends(get_current_user), db
 
 @router.get("/scoring/current")
 def scoring_current(programmeId: str = "", user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role in ("hod", "faculty"):
+        if not user.department_id:
+            raise HTTPException(status_code=403, detail="A department must be assigned before viewing scores.")
+        return compute_scores(db, kind="readiness", persist=False, programme_id="all", department_id=user.department_id)
     return compute_scores(db, kind="readiness", persist=False, programme_id=programmeId or None)
 
 

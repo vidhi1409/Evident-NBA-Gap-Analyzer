@@ -128,24 +128,31 @@ def _alembic_config(eng: Engine) -> Config:
     cfg.set_main_option("sqlalchemy.url", eng.url.render_as_string(hide_password=False).replace("%", "%%"))
     # env.py reads this value first, so the migration always targets the same engine as the application.
     cfg.attributes["evident_url"] = eng.url.render_as_string(hide_password=False)
+    cfg.attributes["evident_schema"] = _app_schema(eng)
     return cfg
+
+
+def _app_schema(eng: Engine) -> str | None:
+    return (get_settings().postgres_schema or None) if eng.dialect.name == "postgresql" else None
 
 
 def get_schema_revision(eng: Engine | None = None) -> str | None:
     """Return the Alembic revision recorded in the database, or None when not stamped."""
     target = eng or default_engine
     try:
-        if "alembic_version" not in inspect(target).get_table_names():
+        schema = _app_schema(target)
+        if "alembic_version" not in inspect(target).get_table_names(schema=schema):
             return None
         with target.connect() as conn:
-            row = conn.execute(text("SELECT version_num FROM alembic_version")).first()
+            table = f'"{schema}".alembic_version' if schema else "alembic_version"
+            row = conn.execute(text(f"SELECT version_num FROM {table}")).first()
         return str(row[0]) if row else None
     except Exception:
         return None
 
 
 def _has_application_tables(eng: Engine) -> bool:
-    tables = set(inspect(eng).get_table_names())
+    tables = set(inspect(eng).get_table_names(schema=_app_schema(eng)))
     return any(name in tables for name in Base.metadata.tables)
 
 
@@ -157,13 +164,14 @@ def verify_schema(eng: Engine | None = None) -> list[str]:
     """
     target = eng or default_engine
     inspector = inspect(target)
-    tables = set(inspector.get_table_names())
+    schema = _app_schema(target)
+    tables = set(inspector.get_table_names(schema=schema))
     problems: list[str] = []
     for table_name, table in Base.metadata.tables.items():
         if table_name not in tables:
             problems.append(f"missing table '{table_name}'")
             continue
-        existing = {col["name"] for col in inspector.get_columns(table_name)}
+        existing = {col["name"] for col in inspector.get_columns(table_name, schema=schema)}
         missing = [col.name for col in table.columns if col.name not in existing]
         if missing:
             problems.append(f"table '{table_name}' is missing column(s): {', '.join(missing)}")

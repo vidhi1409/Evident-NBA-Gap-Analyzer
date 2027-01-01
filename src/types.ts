@@ -303,6 +303,7 @@ export interface DerivedMetrics {
   readiness: number;
   marks: number;
   maxMarks: number;
+  programMaxMarks: number;
   totalDocs: number;
   verifiedDocs: number;
   pendingReviews: number;
@@ -310,7 +311,7 @@ export interface DerivedMetrics {
   urgentGaps: number;
   criticalGaps: number;
   resolvedGaps: number;
-  daysRemaining: number;
+  daysRemaining: number | null;
   criterionScores: Record<CriterionId, number>;
   criterionCoverage: Record<CriterionId, number>;
   deptReadiness: Record<string, number>;

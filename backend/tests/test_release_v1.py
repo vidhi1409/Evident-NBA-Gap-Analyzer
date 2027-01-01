@@ -113,6 +113,22 @@ def test_audit_pack_scope_cycle_framework_and_explanation(client, coord, faculty
     assert client.get("/api/scoring/explain?departmentId=CSE", headers=faculty).status_code in (200, 403)
 
 
+def test_institution_criteria_audit_pack_and_selected_cycle(client, coord):
+    blocked = client.post("/api/reports/audit-pack", headers=coord, json={"cycleLabel": "2020-21"})
+    assert blocked.status_code == 422
+    pack = client.post("/api/reports/audit-pack", headers=coord, json={
+        "departmentId": "INST", "cycleLabel": "2025-26", "frameworkId": "fw-2-4", "includeEvidence": False,
+    })
+    assert pack.status_code == 200, pack.text
+    with zipfile.ZipFile(io.BytesIO(pack.content)) as zf:
+        manifest = json.loads(zf.read("manifest.json"))
+        report = json.loads(zf.read("readiness_report.json"))
+        assert manifest["scope"] == "institution_criteria" and manifest["departmentId"] == "INST"
+        assert set(report["criterionScores"]) == {"C8", "C9"}
+        assert report["maxMarks"] == 125
+        assert {row["criterionId"] for row in report["explanation"]["criteria"]} == {"C8", "C9"}
+
+
 def test_attainment_overview_and_institution_settings(client, coord, admin):
     ov = client.get("/api/attainment/overview", headers=coord)
     assert ov.status_code == 200, ov.text

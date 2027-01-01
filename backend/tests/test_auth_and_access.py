@@ -94,6 +94,32 @@ def test_department_scoping_for_hod_and_direct_access(client, coord, hod):
     # HOD cannot review even own department documents
     cse_review = next(d for d in hstate["docs"] if d["status"] == "review")
     assert client.post(f"/api/evidence/{cse_review['id']}/review", headers=hod, json={"decision": "reject"}).status_code == 403
+    scoring = client.get("/api/scoring/current?programmeId=mech-dip", headers=hod).json()
+    assert scoring["departmentId"] == "CSE"
+    assert set(scoring["excludedCriteria"]) == {"C8", "C9"}
+    cse_ids = {doc["id"] for doc in hstate["docs"]}
+    assert all(doc["id"] in cse_ids for criterion in scoring["breakdown"] for doc in criterion["evidence"])
+
+
+def test_notifications_respect_recipients_and_department(client, coord, hod, faculty):
+    from app.database import SessionLocal
+    from app.models import Notification
+    from app.services import notify
+
+    with SessionLocal() as db:
+        private = notify(db, "Faculty assignment", "Visible to the assignee", user_id="u-fac", department_id="CSE")
+        other_department = notify(db, "Mechanical notice", "Department notice", department_id="MECH")
+        db.commit()
+        private_id, other_department_id = private.id, other_department.id
+    for headers in (coord, hod):
+        assert private_id not in {n["id"] for n in client.get("/api/state", headers=headers).json()["notifications"]}
+        assert client.post(f"/api/notifications/{private_id}/read", headers=headers).status_code == 404
+    assert client.post(f"/api/notifications/{other_department_id}/read", headers=hod).status_code == 404
+    assert client.post("/api/notifications/read-all", headers=hod).status_code == 200
+    with SessionLocal() as db:
+        assert db.get(Notification, private_id).read_at is None
+        assert db.get(Notification, other_department_id).read_at is None
+    assert client.post(f"/api/notifications/{private_id}/read", headers=faculty).status_code == 200
 
 
 def test_faculty_sees_only_own_assigned_tasks(client, coord, faculty, admin):

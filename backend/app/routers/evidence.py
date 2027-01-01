@@ -24,7 +24,7 @@ from ..services.documents import (
     save_bytes, sha256_hex, sniff_type, storage_path,
 )
 from ..services.engine import compute_scores, generate_reminders
-from ..services.malware import scan_bytes
+from ..services.malware import UploadScanError, scan_upload
 
 router = APIRouter(prefix="/api/evidence", tags=["evidence"], dependencies=[Depends(get_current_user)])
 
@@ -98,8 +98,8 @@ async def upload_evidence(
     override_by_name = {str(o.get("fileName", "")): o for o in overrides if isinstance(o, dict) and o.get("fileName")}
 
     gap = db.get(Gap, gapId) if gapId else None
-    if gap and gap.status == "resolved":
-        gap = None
+    if gapId and (gap is None or gap.department_id != departmentId or gap.status == "resolved"):
+        raise HTTPException(status_code=422, detail="Choose an open gap in the selected department.")
 
     results = []
     accepted_docs: list[Document] = []
@@ -117,24 +117,17 @@ async def upload_evidence(
             entry["error"] = err or "Unsupported file format."
             results.append(entry)
             continue
-        # Malware scan happens after size/signature checks and before the file is stored or processed.
-        verdict, scan_detail = scan_bytes(data)
-        if verdict == "infected":
-            entry["error"] = f"The file was rejected by malware scanning ({scan_detail}). It was not stored."
-            entry["malwareScan"] = "infected"
-            log_audit(db, user, "Upload blocked by malware scan", "Evidence", safe_name(file_name),
-                      f"File rejected by malware scanning ({scan_detail}). Not stored or processed.", departmentId)
-            db.commit()
-            results.append(entry)
-            continue
-        if verdict == "unavailable":
-            entry["error"] = "Malware scanning is enabled but the scanner is unavailable. The file was not accepted. Try again later."
-            entry["malwareScan"] = "unavailable"
+        try:
+            verdict = await scan_upload(data, db=db, user=user, filename=file_name, department_id=departmentId)
+        except UploadScanError as exc:
+            entry.update(error=exc.detail, malwareScan=exc.verdict)
             results.append(entry)
             continue
         entry["malwareScan"] = verdict
         sha = sha256_hex(data)
-        dup = db.query(Document).filter(Document.sha256 == sha, Document.deleted_at.is_(None)).first()
+        existing = db.query(Document).filter(Document.department_id == departmentId, Document.deleted_at.is_(None))
+        existing = existing.order_by(Document.version.desc(), Document.uploaded_at.desc(), Document.id)
+        dup = existing.filter(Document.sha256 == sha).first()
         if dup and not allowDuplicate:
             entry["error"] = f"Duplicate of existing evidence “{dup.title}” ({dup.file_name}). Enable upload-as-new-version to keep it as a separate version."
             entry["duplicate"] = True
@@ -149,7 +142,7 @@ async def upload_evidence(
             version = dup.version + 1
             replaces = dup.id
         elif not allowDuplicate:
-            same_name = db.query(Document).filter(func.lower(Document.file_name) == file_name.lower(), Document.deleted_at.is_(None)).first()
+            same_name = existing.filter(func.lower(Document.file_name) == safe_name(file_name).lower()).first()
             if same_name:
                 version = same_name.version + 1
                 replaces = same_name.id
@@ -175,7 +168,7 @@ async def upload_evidence(
             storage_key=storage_key, sha256=sha, size_kb=doc.size_kb, note=(ov.get("description") or description or "Initial upload"),
             replaced_at=now, replaced_by=user.name, replaced_by_id=user.id,
         ))
-        if gap and gap.department_id == departmentId:
+        if gap:
             doc.supports_gap_id = gap.id
         log_audit(db, user, "Evidence uploaded", "Evidence", doc.file_name,
                   f"Uploaded as version {version} for {departmentId} ({category}). File validated, malware scan {verdict}, and stored in protected storage; extraction and classification queued.",
@@ -414,12 +407,14 @@ async def replace_evidence(
     file_type, err = sniff_type(file.filename or "file", data)
     if err or not file_type:
         raise HTTPException(status_code=422, detail=err or "Unsupported file format.")
+    await scan_upload(data, db=db, user=user, filename=file.filename or "file", department_id=doc.department_id)
     storage_key = save_bytes(doc.id, file.filename or "file", data)
     doc.version += 1
     doc.file_name = safe_name(file.filename or "file")
     doc.storage_key = storage_key
     doc.sha256 = sha256_hex(data)
     doc.file_type = file_type
+    doc.mime = file.content_type or ""
     doc.size_kb = max(1, round(len(data) / 1024))
     doc.status = "processing"
     doc.processing_status = "queued"
@@ -428,6 +423,15 @@ async def replace_evidence(
     doc.quality_issues = []
     doc.review_flag = None
     doc.reviewer = None
+    doc.is_demo_seed = False
+    doc.confidence = 0
+    doc.confidence_kind = "rule_match_score"
+    doc.excerpt = ""
+    doc.pages = 1
+    doc.extracted_text = ""
+    doc.extracted_meta = {}
+    doc.ocr_meta = {}
+    doc.classification = {}
     doc.extraction_note = "Reprocessing replacement version"
     db.add(DocumentVersion(
         id=f"dv-{uuid.uuid4().hex[:10]}", document_id=doc.id, version=doc.version, file_name=doc.file_name,

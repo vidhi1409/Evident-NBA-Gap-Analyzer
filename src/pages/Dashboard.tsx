@@ -8,6 +8,7 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   FileCheck2,
   FileText,
@@ -37,8 +38,8 @@ import {
 import { ChartTooltip, LegendDots, ReadinessRing } from '../components/Charts';
 import { Badge, Btn, Tooltip } from '../components/ui';
 import { api } from '../lib/api';
-import { useStore } from '../lib/store';
-import { cn, fmtDate, PRIORITY_ORDER, priorityLabel, scoreTone } from '../lib/utils';
+import { institutionSnapshots, useStore } from '../lib/store';
+import { cn, fmtDate, localDateIso, PRIORITY_ORDER, priorityLabel, scoreTone } from '../lib/utils';
 import type { CriterionId, Gap, Priority } from '../types';
 
 const PRIORITY_DOT: Record<Priority, string> = {
@@ -108,7 +109,8 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const user = currentUser!;
   const role = user.role;
-  const isHod = role === 'hod';
+  const isHod = role === 'hod' || role === 'faculty';
+  const canUpload = role === 'coordinator' || role === 'hod';
   const isAdmin = role === 'admin';
 
   const scopedGaps = useMemo(
@@ -131,6 +133,14 @@ export default function Dashboard() {
 
   const activeUsers = state.users.filter((u) => u.status === 'active').length;
   const openConflicts = state.conflictGroups.filter((g) => g.status === 'open').length;
+  const snapshots = useMemo(() => institutionSnapshots(state), [state]);
+  const baseline = snapshots[0];
+  const readinessChange = baseline ? metrics.readiness - baseline.readiness : null;
+  const baselineSummary = readinessChange === null ? 'No saved baseline' : `${readinessChange >= 0 ? '+' : ''}${readinessChange} pts since baseline`;
+  const deadline = metrics.daysRemaining === null ? 'No deadline set' : fmtDate(state.settings.deadline);
+  const deadlineValue = metrics.daysRemaining === null ? '—' : String(metrics.daysRemaining);
+  const frameworkLabel = state.frameworkVersions.find((version) => version.id === state.activeFrameworkId)?.label;
+  const milestone = state.milestones.find((entry) => entry.state === 'current');
 
   const heroReadiness = isHod ? metrics.deptReadiness[user.departmentId ?? ''] ?? 0 : metrics.readiness;
   const heroRingLabel = isHod ? 'Department readiness' : isAdmin ? 'Institution readiness' : 'Evidence readiness';
@@ -150,8 +160,7 @@ export default function Dashboard() {
     if (isAdmin) {
       return [
         { id: 'admin-fw', title: 'Confirm the applicable NBA framework and SAR version', meta: 'Framework configuration is provisional', label: 'Governance', criterion: 'C1–C9', dept: 'INST', impact: 'Removes assumptions', route: '/admin/framework', priority: 'critical' as Priority },
-        { id: 'admin-cg', title: 'Review open evidence conflicts before final sign-off', meta: `${openConflicts} conflicts still need a decision`, label: 'Quality check', criterion: 'C6', dept: 'CSE', impact: 'Protects evidence integrity', route: '/conflicts', priority: 'high' as Priority },
-        { id: 'admin-users', title: 'Review accounts and department access permissions', meta: `${activeUsers} active accounts · 1 deactivated`, label: 'Access', criterion: 'C9', dept: 'INST', impact: 'Keeps roles current', route: '/admin/users', priority: 'medium' as Priority },
+        { id: 'admin-users', title: 'Review accounts and department access permissions', meta: `${activeUsers} active accounts · ${state.users.length - activeUsers} deactivated`, label: 'Access', criterion: 'C9', dept: 'INST', impact: 'Keeps roles current', route: '/admin/users', priority: 'medium' as Priority },
         { id: 'admin-audit', title: 'Verify the final-review audit record', meta: `${state.audit.length} traceable events in this cycle`, label: 'Audit', criterion: 'C9', dept: 'INST', impact: 'Traceability', route: '/audit', priority: 'low' as Priority },
       ];
     }
@@ -166,45 +175,45 @@ export default function Dashboard() {
       route: `/gaps?gap=${g.id}`,
       priority: g.priority,
     }));
-  }, [isAdmin, sortedGaps, openConflicts, activeUsers, state.audit.length]);
+  }, [isAdmin, sortedGaps, activeUsers, state.audit.length, state.users.length]);
 
   const kpis = useMemo(() => {
     if (isHod) {
       return [
         { label: 'Department readiness', value: `${metrics.deptReadiness[user.departmentId ?? ''] ?? 0}%`, sub: `Rank ${deptRank} of ${state.departments.length} departments`, icon: ShieldCheck, tone: 'sage', tip: 'Weighted verified-evidence coverage across program-level criteria C1–C7.' },
-        { label: 'Illustrative program marks', value: `${metrics.deptScores[user.departmentId ?? ''] ?? 0}`, suffix: '/ 875', sub: 'Estimate, not an NBA score', icon: Gauge, tone: 'gold', tip: 'Illustrative estimate for program-level criteria only. It is separate from evidence readiness.' },
+        { label: 'Illustrative program marks', value: `${metrics.deptScores[user.departmentId ?? ''] ?? 0}`, suffix: `/ ${metrics.programMaxMarks}`, sub: 'Estimate, not an NBA score', icon: Gauge, tone: 'gold', tip: 'Illustrative estimate for program-level criteria only. It is separate from evidence readiness.' },
         { label: 'Department evidence', value: String(deptDocs.length), sub: `${deptVerified} verified · ${deptDocs.length - deptVerified} need review`, icon: FileText, tone: 'cream', tip: 'Current evidence records for your department.' },
         { label: 'Open department gaps', value: String(deptOpen), sub: `${sortedGaps.filter((g) => g.priority === 'critical' || g.priority === 'high').length} high priority`, icon: AlertTriangle, tone: 'terra', tip: 'Gaps assigned to your department that are open or in progress.' },
         { label: 'Pending reviews', value: String(deptDocs.filter((d) => d.status === 'review').length), sub: 'Coordinator approval required', icon: Clock, tone: 'linen', tip: 'Uploaded records waiting for coordinator review.' },
-        { label: 'Days to final review', value: String(metrics.daysRemaining), sub: `Deadline ${fmtDate(state.settings.deadline, { day: 'numeric', month: 'short' })}`, icon: CalendarClock, tone: 'olive', tip: 'Days remaining in the three-month preparation cycle.' },
+        { label: 'Days to final review', value: deadlineValue, sub: deadline, icon: CalendarClock, tone: 'olive', tip: 'Days remaining in the three-month preparation cycle.' },
       ];
     }
     if (isAdmin) {
       return [
-        { label: 'Institution readiness', value: `${metrics.readiness}%`, sub: '+14 pts since baseline', icon: ShieldCheck, tone: 'sage', tip: 'Weighted verified-evidence coverage across all nine criteria.' },
-        { label: 'Illustrative marks', value: String(metrics.marks), suffix: '/ 1000', sub: 'Estimate, not an official score', icon: Gauge, tone: 'gold', tip: 'Illustrative estimate only. Eligibility is not confirmed by marks alone.' },
+        { label: 'Institution readiness', value: `${metrics.readiness}%`, sub: baselineSummary, icon: ShieldCheck, tone: 'sage', tip: 'Weighted verified-evidence coverage across all nine criteria.' },
+        { label: 'Illustrative marks', value: String(metrics.marks), suffix: `/ ${metrics.maxMarks}`, sub: 'Estimate, not an official score', icon: Gauge, tone: 'gold', tip: 'Illustrative estimate only. Eligibility is not confirmed by marks alone.' },
         { label: 'Active accounts', value: String(activeUsers), sub: `${state.users.length - activeUsers} deactivated`, icon: Building2, tone: 'cream', tip: 'Users with access to this workspace.' },
         { label: 'Open evidence gaps', value: String(metrics.openGaps), sub: `${metrics.urgentGaps} high priority`, icon: AlertTriangle, tone: 'terra', tip: 'Institution-wide gaps that remain open or in progress.' },
         { label: 'Open conflicts', value: String(openConflicts), sub: 'Awaiting coordinator decision', icon: Layers, tone: 'linen', tip: 'Duplicate, version or metadata conflicts that need a reviewer.' },
-        { label: 'Days to final review', value: String(metrics.daysRemaining), sub: 'Deadline 31 Dec 2026', icon: CalendarClock, tone: 'olive', tip: 'Days remaining in the preparation cycle.' },
+        { label: 'Days to final review', value: deadlineValue, sub: deadline, icon: CalendarClock, tone: 'olive', tip: 'Days remaining in the preparation cycle.' },
       ];
     }
     return [
-      { label: 'Evidence readiness', value: `${metrics.readiness}%`, sub: '+14 pts since baseline', icon: ShieldCheck, tone: 'sage', tip: 'Weighted coverage of verified evidence across the nine criteria. It is separate from simulated marks.' },
-      { label: 'Illustrative marks', value: String(metrics.marks), suffix: '/ 1000', sub: `${metrics.projectedMax - metrics.marks} more marks in reach`, icon: Gauge, tone: 'gold', tip: 'Sum of illustrative criterion estimates. Not an official NBA score and not proof of eligibility.' },
+      { label: 'Evidence readiness', value: `${metrics.readiness}%`, sub: baselineSummary, icon: ShieldCheck, tone: 'sage', tip: 'Weighted coverage of verified evidence across the nine criteria. It is separate from simulated marks.' },
+      { label: 'Illustrative marks', value: String(metrics.marks), suffix: `/ ${metrics.maxMarks}`, sub: `${metrics.projectedMax - metrics.marks} more marks in reach`, icon: Gauge, tone: 'gold', tip: 'Sum of illustrative criterion estimates. Not an official NBA score and not proof of eligibility.' },
       { label: 'Evidence records', value: String(metrics.totalDocs), sub: `${metrics.verifiedDocs} verified · ${metrics.totalDocs - metrics.verifiedDocs} pending`, icon: FileText, tone: 'cream', tip: 'Current, non-archived evidence records in the library.' },
       { label: 'Open gaps', value: String(metrics.openGaps), sub: `${metrics.criticalGaps} critical · ${metrics.urgentGaps} high priority`, icon: AlertTriangle, tone: 'terra', tip: 'Gaps that remain open or in progress across all departments.' },
       { label: 'Pending reviews', value: String(metrics.pendingReviews), sub: 'Awaiting human classification', icon: Clock, tone: 'linen', tip: 'AI suggestions never count as verified evidence until a coordinator reviews them.' },
-      { label: 'Days to deadline', value: String(metrics.daysRemaining), sub: 'Final review · 31 Dec 2026', icon: CalendarClock, tone: 'olive', tip: 'Days remaining in the three-month preparation cycle.' },
+      { label: 'Days to deadline', value: deadlineValue, sub: deadline, icon: CalendarClock, tone: 'olive', tip: 'Days remaining in the three-month preparation cycle.' },
     ];
-  }, [isHod, isAdmin, state, metrics, user, deptRank, deptDocs, deptVerified, deptOpen, sortedGaps, activeUsers, openConflicts]);
+  }, [isHod, isAdmin, state, metrics, user, deptRank, deptDocs, deptVerified, deptOpen, sortedGaps, activeUsers, openConflicts, baselineSummary, deadline, deadlineValue]);
 
   const trend = useMemo(
     () => [
-      ...state.snapshots.map((s) => ({ name: s.shortLabel, readiness: s.readiness, marks: s.marks, evidence: s.evidenceCount })),
+      ...snapshots.map((s) => ({ name: s.shortLabel, readiness: s.readiness, marks: s.marks, evidence: s.evidenceCount })),
       { name: 'Today', readiness: metrics.readiness, marks: metrics.marks, evidence: metrics.totalDocs },
     ],
-    [state.snapshots, metrics],
+    [snapshots, metrics],
   );
 
   const gapMix = useMemo(() => {
@@ -227,12 +236,12 @@ export default function Dashboard() {
   const heroCopy = isHod
     ? `${dept?.name ?? 'Your department'} is at ${heroReadiness}% evidence readiness — rank ${deptRank} of ${state.departments.length}. ${deptOpen} open ${deptOpen === 1 ? 'gap needs' : 'gaps need'} action before the final review.`
     : isAdmin
-      ? `The final review is ${metrics.daysRemaining} days away. Account access, framework configuration and the audit record are ready for a governance check.`
-      : `Three months of steady work moved readiness from 54% to 68%. The final review is ${metrics.daysRemaining} days away — ${metrics.openGaps} open gaps remain in scope.`;
+      ? `${activeUsers} active accounts across ${state.departments.length} configured departments.`
+      : `${metrics.readiness}% evidence readiness · ${metrics.openGaps} open gaps remain in scope.`;
 
   const heroStats = isHod
     ? [
-        { value: String(metrics.deptScores[user.departmentId ?? ''] ?? 0), suffix: '/ 875', label: 'Illustrative program marks' },
+        { value: String(metrics.deptScores[user.departmentId ?? ''] ?? 0), suffix: `/ ${metrics.programMaxMarks}`, label: 'Illustrative program marks' },
         { value: String(deptVerified), label: 'Verified department records' },
         { value: String(deptOpen), label: 'Open department gaps' },
       ]
@@ -243,7 +252,7 @@ export default function Dashboard() {
           { value: String(openConflicts), label: 'Open evidence conflicts' },
         ]
       : [
-          { value: String(metrics.marks), suffix: '/ 1000', label: 'Illustrative marks' },
+          { value: String(metrics.marks), suffix: `/ ${metrics.maxMarks}`, label: 'Illustrative marks' },
           { value: String(metrics.verifiedDocs), label: 'Verified evidence records' },
           { value: String(metrics.openGaps), label: 'Open evidence gaps' },
         ];
@@ -253,16 +262,16 @@ export default function Dashboard() {
       {/* Page heading */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">Overview · {fmtDate('2026-12-15')}</p>
+          <p className="eyebrow">Overview · {fmtDate(localDateIso())}</p>
           <h1 className="page-title mt-1">Accreditation readiness</h1>
           <p className="mt-1 text-[13px] text-muted">
             {isHod ? `${dept?.name ?? 'Department'} workspace · ${state.settings.institutionName?.trim() || 'Institution'}` : `A connected view of evidence, gaps and readiness for ${state.settings.institutionName?.trim() || 'your institution'}.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="gold" dot className="bg-gold-light/50">Provisional framework v2.4</Badge>
+          {frameworkLabel && <Badge tone="gold" dot className="bg-gold-light/50">{frameworkLabel}</Badge>}
           <Badge tone="olive" className="bg-ivory/80">AY {state.selectedAcademicYear.replace('-', '–')}</Badge>
-          {isHod && <Badge tone="sage" className="bg-ivory/80">Department Head view</Badge>}
+          {role === 'hod' && <Badge tone="sage" className="bg-ivory/80">Department Head view</Badge>}
           {isAdmin && <Badge tone="olive" className="bg-ivory/80">Administrator view</Badge>}
         </div>
       </div>
@@ -317,10 +326,10 @@ export default function Dashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 font-display text-[10.5px] font-bold uppercase tracking-[0.16em] text-gold-light/85">
                 <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
-                Month 3 · Final preparation review
+                {milestone?.label ?? 'Preparation cycle'}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-ivory/15 bg-white/[0.06] px-2.5 py-1 text-[10.5px] font-semibold text-ivory/70">
-                <Clock size={11} aria-hidden="true" /> {metrics.daysRemaining} days remaining
+                <Clock size={11} aria-hidden="true" /> {metrics.daysRemaining === null ? deadline : `${deadlineValue} days remaining`}
               </span>
             </div>
 
@@ -342,7 +351,8 @@ export default function Dashboard() {
                     </>
                   ) : (
                     <>
-                      <Btn variant="gold" icon={UploadCloud} onClick={() => navigate('/upload')}>Upload evidence</Btn>
+                      {canUpload && <Btn variant="gold" icon={UploadCloud} onClick={() => navigate('/upload')}>Upload evidence</Btn>}
+                      {role === 'faculty' && <Btn variant="gold" icon={ClipboardCheck} onClick={() => navigate('/tasks')}>Tasks &amp; assignments</Btn>}
                       <button
                         type="button"
                         onClick={() => navigate(isHod ? '/progress' : '/reports')}
@@ -359,7 +369,7 @@ export default function Dashboard() {
                 <ReadinessRing value={heroReadiness} size={196} stroke={13} dark label={heroRingLabel} sublabel={heroRingSub} />
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-ivory/12 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-ivory/70">
                   <TrendingUp size={13} className="text-gold-light" aria-hidden="true" />
-                  {isHod ? 'C1–C7 weighted coverage' : 'Up from 54% at baseline'}
+                  {isHod ? 'C1–C7 weighted coverage' : baselineSummary}
                 </div>
               </div>
             </div>
@@ -580,11 +590,11 @@ export default function Dashboard() {
             <div>
               <p className="eyebrow">Three-month preparation cycle</p>
               <h2 id="cw-trend-title" className="section-title mt-1">Progress trend</h2>
-              <p className="mt-1 text-[12px] text-muted">Readiness (%) and illustrative marks (/1000) across preserved snapshots.</p>
+              <p className="mt-1 text-[12px] text-muted">Readiness and illustrative marks across preserved snapshots.</p>
             </div>
             <LegendDots items={[{ label: 'Readiness', color: '#556B2F' }, { label: 'Illustrative marks', color: '#BA9655' }]} />
           </div>
-          <div className="mt-5 h-[248px] w-full min-w-0" role="img" aria-label={`Progress trend. Baseline ${trend[0]?.readiness}% and ${trend[0]?.marks} marks; today ${metrics.readiness}% and ${metrics.marks} marks.`}>
+          <div className="mt-5 h-[248px] w-full min-w-0" role="img" aria-label={`Progress trend. Today ${metrics.readiness}% and ${metrics.marks} marks.`}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={trend} margin={{ top: 8, right: 2, left: -12, bottom: 0 }}>
                 <defs>
@@ -595,12 +605,12 @@ export default function Dashboard() {
                 </defs>
                 <CartesianGrid stroke="#E6E1D3" strokeDasharray="3 5" vertical={false} />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tickMargin={10} />
-                <YAxis yAxisId="left" domain={[40, 80]} ticks={[40, 50, 60, 70, 80]} tickFormatter={(v) => `${v}%`} axisLine={false} tickLine={false} width={42} />
-                <YAxis yAxisId="right" orientation="right" domain={[450, 800]} ticks={[500, 600, 700, 800]} axisLine={false} tickLine={false} width={36} />
+                <YAxis yAxisId="left" domain={[0, 100]} tickFormatter={(v) => `${v}%`} axisLine={false} tickLine={false} width={42} />
+                <YAxis yAxisId="right" orientation="right" domain={[0, metrics.maxMarks]} axisLine={false} tickLine={false} width={36} />
                 <ReTooltip
                   content={
                     <ChartTooltip
-                      formatter={(value, name) => (name === 'Readiness' ? `${value}%` : `${value} / 1000`)}
+                      formatter={(value, name) => (name === 'Readiness' ? `${value}%` : `${value} / ${metrics.maxMarks}`)}
                     />
                   }
                 />
@@ -611,9 +621,9 @@ export default function Dashboard() {
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2 rounded-[14px] bg-cream/70 p-3">
             {[
-              ['Readiness gained', `+${metrics.readiness - (state.snapshots[0]?.readiness ?? metrics.readiness)} pts`],
-              ['Marks gained', `+${metrics.marks - (state.snapshots[0]?.marks ?? metrics.marks)}`],
-              ['Evidence added', `+${Math.max(0, metrics.totalDocs - (state.snapshots[0]?.evidenceCount ?? metrics.totalDocs))} records`],
+              ['Readiness change', baseline ? `${metrics.readiness - baseline.readiness} pts` : '—'],
+              ['Marks change', baseline ? `${metrics.marks - baseline.marks}` : '—'],
+              ['Evidence change', baseline ? `${metrics.totalDocs - baseline.evidenceCount} records` : '—'],
             ].map(([l, v]) => (
               <div key={l} className="text-center">
                 <p className="font-display text-[16px] font-extrabold text-olive-800 tabular">{v}</p>
@@ -629,7 +639,7 @@ export default function Dashboard() {
             <div>
               <p className="eyebrow">Preparation cycle</p>
               <h2 id="cw-milestones-title" className="section-title mt-1">Milestone path</h2>
-              <p className="mt-1 text-[12px] text-muted">October — December 2026</p>
+              <p className="mt-1 text-[12px] text-muted">{state.selectedAcademicYear}</p>
             </div>
             <Link to="/progress/milestones" className="icon-btn -mr-1 -mt-1" aria-label="Open milestone comparisons">
               <ArrowUpRight size={17} />
@@ -659,7 +669,7 @@ export default function Dashboard() {
                       <span className={cn('text-[10px] font-semibold tabular', current ? 'text-gold-dark' : 'text-muted')}>{fmtDate(m.date, { day: 'numeric', month: 'short' })}</span>
                     </div>
                     <p className="mt-0.5 text-[11px] leading-snug text-muted">{m.description}</p>
-                    {current && (
+                    {current && metrics.daysRemaining !== null && (
                       <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-gold-light/45 px-2 py-0.5 text-[10px] font-bold text-[#6d5324]">
                         <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" /> In progress · {metrics.daysRemaining} days left
                       </span>

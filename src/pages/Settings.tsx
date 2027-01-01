@@ -23,7 +23,7 @@ import {
 } from '../components/ui';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
-import { cn, fmtDate, roleLabel } from '../lib/utils';
+import { cn, fmtDate, localDateIso, roleLabel } from '../lib/utils';
 import type { AppSettings, Role } from '../types';
 
 const ACADEMIC_YEARS = ['2025-26', '2024-25', '2023-24'];
@@ -264,7 +264,7 @@ export default function Settings() {
                 aria-valuenow={threshold}
               />
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-muted">
-                <span>40% — most suggestions accepted automatically</span>
+                <span>40% — lower threshold for suggestions</span>
                 <span>95% — strict manual review</span>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[11px] bg-ivory px-3 py-2 text-[11.5px] text-charcoal/85">
@@ -293,8 +293,10 @@ export default function Settings() {
               </Field>
               <div className="flex items-end">
                 <div className="w-full rounded-[13px] border border-gold/25 bg-gold-light/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#6d5324]">
-                  {state.settings.deadline < '2026-12-15' ? (
-                    <span><strong className="font-bold">This date is before the demo “today” (15 Dec 2026).</strong> Days remaining will show 0. Milestone dates are not changed.</span>
+                  {!state.settings.deadline ? (
+                    <span>No deadline set</span>
+                  ) : state.settings.deadline < localDateIso() ? (
+                    <span><strong className="font-bold">The review deadline has passed.</strong> Days remaining will show 0. Milestone dates are not changed.</span>
                   ) : (
                     <span>Timeline milestones (Baseline, Month 1, Month 2, Month 3) are fixed and are not moved when the final deadline changes.</span>
                   )}

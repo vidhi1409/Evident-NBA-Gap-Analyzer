@@ -102,7 +102,7 @@ export function fmtDateTime(iso: string) {
   }
 }
 
-export function fmtRelative(iso: string, now: Date = new Date('2026-12-15T10:30:00+05:30')) {
+export function fmtRelative(iso: string, now: Date = new Date()) {
   const d = new Date(iso);
   const diff = now.getTime() - d.getTime();
   const mins = Math.floor(diff / 60000);
@@ -146,6 +146,12 @@ export function fmtBytes(bytes: number) {
 
 export function nowIso() {
   return new Date().toISOString();
+}
+
+export function localDateIso(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 let idCounter = 100;

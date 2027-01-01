@@ -5,7 +5,8 @@ import threading
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
@@ -13,6 +14,7 @@ from .database import SessionLocal, engine
 from .routers import advisories, attainment, core, evidence, frameworks, insights, operations, progress
 from .seed import ensure_seed
 from .startup import get_schema_revision, prepare_database
+from .services import object_storage
 
 MIN_JWT_SECRET_LENGTH = 32
 
@@ -105,12 +107,17 @@ async def lifespan(app: FastAPI):
     validate_production_settings(settings)
     settings.storage_path.mkdir(parents=True, exist_ok=True)
     settings.backup_path.mkdir(parents=True, exist_ok=True)
+    object_storage.ensure_private_bucket()
     # Connectivity check, pending Alembic migrations and schema verification run automatically.
     # This prevents schema mismatch errors after an update; existing records are preserved.
     prepare_database(engine)
     db = SessionLocal()
     try:
         ensure_seed(db)
+        if settings.recover_jobs_on_start:
+            from .services.documents import recover_stale_jobs
+
+            recover_stale_jobs(db, older_than_seconds=0)
     finally:
         db.close()
     _stop.clear()
@@ -138,13 +145,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+@app.exception_handler(object_storage.StorageError)
+async def storage_error(_request: Request, exc: object_storage.StorageError):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_list,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
-    expose_headers=["Content-Disposition"],
+    expose_headers=["Content-Disposition", "X-Evident-Pack-Files", "X-Evident-Pack-Label"],
 )
 
 app.include_router(core.router)

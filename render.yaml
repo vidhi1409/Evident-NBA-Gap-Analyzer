@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: evident-nba
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerContext: .
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /api/ready
+    envVars:
+      - key: EVIDENT_ENVIRONMENT
+        value: production
+      - key: EVIDENT_POSTGRES_SCHEMA
+        value: evident
+      - key: EVIDENT_DATABASE_URL
+        sync: false
+      - key: EVIDENT_SUPABASE_URL
+        sync: false
+      - key: EVIDENT_SUPABASE_STORAGE_KEY
+        sync: false
+      - key: EVIDENT_SUPABASE_STORAGE_BUCKET
+        value: evident-private
+      - key: EVIDENT_JWT_SECRET
+        generateValue: true
+      - key: EVIDENT_BOOTSTRAP_KEY
+        generateValue: true
+      - key: EVIDENT_MALWARE_SCAN_ENABLED
+        value: "true"
+      - key: EVIDENT_BACKUP_AUTO_ENABLED
+        value: "false"
+      - key: EVIDENT_MAX_UPLOAD_MB
+        value: "10"
+      - key: EVIDENT_OCR_MAX_PAGES
+        value: "20"

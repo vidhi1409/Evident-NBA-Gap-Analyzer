@@ -3,13 +3,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
 
 from .. import models, schemas
+from ..config import get_settings
 from ..database import get_db
 from ..security import get_current_user, require_roles
 from ..services import attainment as svc
-from ..services.documents import save_bytes
+from ..services.documents import remove_stored_file, save_bytes, storage_path
+from ..services.malware import scan_upload
 
 router = APIRouter(prefix="/api/attainment", tags=["attainment"])
 
@@ -25,8 +26,7 @@ def _scoped_query(db: Session, user: models.User):
     if user.role in ("admin", "coordinator", "reviewer"):
         return q
     if user.department_id:
-        return q.filter(or_(models.AttainmentDataset.department_id == user.department_id,
-                            models.AttainmentDataset.programme_id == "ALL"))
+        return q.filter(models.AttainmentDataset.department_id == user.department_id)
     return q.filter(models.AttainmentDataset.id == "__none__")
 
 
@@ -101,16 +101,18 @@ async def attainment_import(
     if db.get(models.Department, department_id) is None:
         raise HTTPException(status_code=422, detail="Select a valid department.")
     filename = file.filename or "attainment.xlsx"
-    data = await file.read()
+    max_upload_mb = get_settings().max_upload_mb
+    max_bytes = max_upload_mb * 1024 * 1024
+    data = await file.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"File is larger than the {max_upload_mb} MB upload limit.")
+    await scan_upload(data, db=db, user=user, filename=filename, record_type="Attainment", department_id=department_id)
     try:
         parsed = svc.parse_workbook(filename, data)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     meta = parsed["meta"]
-    try:
-        stored_path = save_bytes(f"attainment-{department_id}-{course_code or 'course'}", filename, data)
-    except Exception:
-        stored_path = None
+    stored_path = save_bytes(models.new_id("attainment-source"), filename, data)
     try:
         out = svc.create_dataset(
             db, user, department_id=department_id, programme_id=programme_id or "ALL",
@@ -124,10 +126,13 @@ async def attainment_import(
             source_file_name=filename, source_file_path=stored_path, evidence_doc_id=evidence_doc_id or None,
             notes=notes, parse_issues=meta.get("issues") or [],
         )
-    except ValueError as exc:
+        db.commit()
+    except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=422, detail=str(exc))
-    db.commit()
+        remove_stored_file(stored_path)
+        if isinstance(exc, ValueError):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise
     return out
 
 
@@ -243,10 +248,8 @@ def attainment_download(dataset_id: str, db: Session = Depends(get_db), user: mo
     ds = _get_visible(db, user, dataset_id)
     if not ds.source_file_path:
         raise HTTPException(status_code=404, detail="No stored source workbook exists for this dataset (manual entry).")
-    from pathlib import Path
     from fastapi.responses import FileResponse
-    from ..services.documents import storage_root
-    path = storage_root() / ds.source_file_path
-    if not path.exists():
+    path = storage_path(ds.source_file_path)
+    if path is None:
         raise HTTPException(status_code=404, detail="Stored source workbook is missing.")
     return FileResponse(path, filename=ds.source_file_name or path.name)

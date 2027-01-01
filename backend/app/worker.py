@@ -22,11 +22,20 @@ def run_once() -> int:
     db = SessionLocal()
     try:
         recover_stale_jobs(db)
-        while process_next_job(db) and handled < 100:
+        while handled < 100 and process_next_job(db):
             handled += 1
     finally:
         db.close()
     return handled
+
+
+def _run_scheduled_backup(db):
+    if not bool(get_setting(db, "backupAutoEnabled", True)):
+        return
+    hours = float(get_setting(db, "backupIntervalHours", 24) or 24)
+    last = db.query(BackupRecord).filter(BackupRecord.backup_type == "scheduled", BackupRecord.status == "success").order_by(BackupRecord.created_at.desc()).first()
+    if not last or (datetime.now().astimezone() - datetime.fromisoformat(last.created_at)).total_seconds() >= hours * 3600:
+        create_backup(db, None, "scheduled", "Automatic scheduled backup")
 
 
 def main() -> int:
@@ -40,6 +49,7 @@ def main() -> int:
             res = generate_reminders(db)
             set_setting(db, "remindersLastGeneratedAt", res["checkedAt"])
             db.commit()
+            _run_scheduled_backup(db)
             print(f"Processed {n} job(s); reminders created={res['created']} resolved={res['resolved']} active={res['active']}")
         finally:
             db.close()
@@ -62,11 +72,7 @@ def main() -> int:
                     res = generate_reminders(db)
                     set_setting(db, "remindersLastGeneratedAt", res["checkedAt"])
                     db.commit()
-                if bool(get_setting(db, "backupAutoEnabled", True)):
-                    hours = float(get_setting(db, "backupIntervalHours", 24) or 24)
-                    last_b = db.query(BackupRecord).filter(BackupRecord.backup_type == "scheduled", BackupRecord.status == "success").order_by(BackupRecord.created_at.desc()).first()
-                    if not last_b or (datetime.now().astimezone() - datetime.fromisoformat(last_b.created_at)).total_seconds() >= hours * 3600:
-                        create_backup(db, None, "scheduled", "Automatic scheduled backup")
+                _run_scheduled_backup(db)
             finally:
                 db.close()
         except KeyboardInterrupt:

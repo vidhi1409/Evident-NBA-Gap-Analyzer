@@ -28,6 +28,7 @@ import {
 } from '../components/ui';
 import { CRITERION_MAP } from '../data/seed';
 import { API_BASE, api, errorMessage, getToken } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import { generateReadinessPdf, type PdfSupplementary } from '../lib/pdf';
 import {
   REPORT_SECTIONS,
@@ -40,7 +41,7 @@ import {
   type ReportTypeId,
 } from '../lib/report';
 import { useStore } from '../lib/store';
-import { cn, fmtDate, fmtDateTime, PRIORITY_ORDER, priorityLabel } from '../lib/utils';
+import { cn, fmtDate, fmtDateTime, localDateIso, PRIORITY_ORDER, priorityLabel } from '../lib/utils';
 
 const ACADEMIC_YEARS = ['2025-26', '2024-25', '2023-24'];
 
@@ -84,6 +85,7 @@ function StatTile({ value, label, sub, dark = false, gold = false }: { value: st
 
 export default function Reports() {
   const { state, metrics, currentUser, logReport, refresh, toast } = useStore();
+  const { lang } = useI18n();
   const user = currentUser!;
   const [config, setConfig] = useState<ReportConfig>(() => ({
     ...defaultReportConfig(user.name),
@@ -96,6 +98,7 @@ export default function Reports() {
   const [packBusy, setPackBusy] = useState(false);
   const [packError, setPackError] = useState('');
   const [packOptions, setPackOptions] = useState({ includeEvidence: true, includeAudit: true, includeSar: true });
+  const isLivePackScope = config.academicYear === state.selectedAcademicYear && config.frameworkId === state.activeFrameworkId;
   const [lastPack, setLastPack] = useState<{ fileName: string; files: number; at: string } | null>(null);
   const [attData, setAttData] = useState<AttOverview | null>(null);
   const [liveScoring, setLiveScoring] = useState<LiveScoring | null>(null);
@@ -124,8 +127,8 @@ export default function Reports() {
   const scopeOpenGaps = useMemo(() => openAll.filter((g) => scopeDeptId === 'all' || g.departmentId === scopeDeptId), [openAll, scopeDeptId]);
   const scopeGapsSorted = useMemo(() => [...scopeOpenGaps].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || b.marksPotential - a.marksPotential), [scopeOpenGaps]);
   const scopeDocs = useMemo(
-    () => state.docs.filter((d) => d.status !== 'archived' && d.status !== 'rejected' && (scopeDeptId === 'all' || d.departmentId === scopeDeptId || (scopeDeptId !== 'INST' && d.departmentId === 'INST'))),
-    [state.docs, scopeDeptId],
+    () => state.docs.filter((d) => d.academicYear === config.academicYear && d.status !== 'archived' && d.status !== 'rejected' && (scopeDeptId === 'all' || d.departmentId === scopeDeptId || (scopeDeptId !== 'INST' && d.departmentId === 'INST'))),
+    [state.docs, scopeDeptId, config.academicYear],
   );
   const scopeVerified = useMemo(() => scopeDocs.filter((d) => d.status === 'verified'), [scopeDocs]);
   const pendingInScope = useMemo(() => scopeDocs.filter((d) => d.status === 'review'), [scopeDocs]);
@@ -180,10 +183,14 @@ export default function Reports() {
 
   const scopeDepts = scopeDeptId === 'all' ? state.departments : scopeDeptId === 'INST' ? [] : state.departments.filter((d) => d.id === scopeDeptId);
   const auditEvents = state.audit.filter((a) => scopeDeptId === 'all' || a.departmentId === scopeDeptId || a.departmentId === undefined).slice(0, 12);
-  const recentSnapshots = state.snapshots;
+  const recentSnapshots = state.snapshots.filter((snapshot) => (
+    (!snapshot.frameworkId || snapshot.frameworkId === config.frameworkId)
+    && (!snapshot.cycleLabel || snapshot.cycleLabel === config.academicYear)
+    && (snapshot.departmentId || 'all') === scopeDeptId
+  ));
 
   async function downloadAuditPack() {
-    if (packBusy) return;
+    if (packBusy || !isLivePackScope) return;
     setPackBusy(true);
     setPackError('');
     try {
@@ -193,7 +200,10 @@ export default function Reports() {
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({
           programmeId: config.programId !== 'all' ? config.programId : undefined,
-          departmentId: config.departmentId !== 'all' && config.departmentId !== 'INST' ? config.departmentId : undefined,
+          departmentId: config.departmentId !== 'all' ? config.departmentId : undefined,
+          cycleLabel: config.academicYear,
+          frameworkId: config.frameworkId,
+          lang,
           ...packOptions,
         }),
       });
@@ -272,7 +282,7 @@ export default function Reports() {
         ) : (
           <>
             <p>
-              This report focuses on <strong className="font-semibold text-charcoal">{scopeDeptName}</strong> at {state.settings.institutionName?.trim() || 'the institution'}. The department is at <strong className="font-semibold text-charcoal">{metrics.deptReadiness[scopeDeptId] ?? 0}% evidence readiness</strong> across program-level criteria C1 to C7, with an illustrative program-level estimate of {metrics.deptScores[scopeDeptId] ?? 0} out of 875 marks.
+              This report focuses on <strong className="font-semibold text-charcoal">{scopeDeptName}</strong> at {state.settings.institutionName?.trim() || 'the institution'}. The department is at <strong className="font-semibold text-charcoal">{metrics.deptReadiness[scopeDeptId] ?? 0}% evidence readiness</strong> across program-level criteria C1 to C7, with an illustrative program-level estimate of {metrics.deptScores[scopeDeptId] ?? 0} out of {metrics.programMaxMarks} marks.
             </p>
             <p>
               {scopeOpenGaps.length} gaps are open for this department, of which {scopeOpenGaps.filter((g) => g.priority === 'critical' || g.priority === 'high').length} are critical or high priority. {pendingInScope.length} evidence records from this scope await human review. Institution-wide criteria C8 and C9 are shared and are not attributed to the department in this estimate.
@@ -308,7 +318,7 @@ export default function Reports() {
           <StatTile value={`${metrics.pendingReviews}`} label="Pending reviews" sub="Awaiting human decision" />
           <StatTile value={`${metrics.openGaps}`} label="Open gaps" sub={`${metrics.urgentGaps} critical or high`} />
           <StatTile value={`${metrics.resolvedGaps}`} label="Resolved gaps" sub="Closed with verified evidence" />
-          <StatTile value={`${metrics.daysRemaining}`} label="Days to deadline" sub={fmtDate(state.settings.deadline)} dark />
+          <StatTile value={metrics.daysRemaining?.toString() ?? '—'} label="Days to deadline" sub={state.settings.deadline ? fmtDate(state.settings.deadline) : 'No deadline set'} dark />
           <StatTile value={`+${Math.max(0, metrics.projectedMax - metrics.marks)}`} label="Marks in reach" sub="If open gaps are resolved (estimate)" gold />
         </div>
         <p className="text-[11px] leading-relaxed text-muted">Scope: {scopeLabel}. Scope-specific records: {scopeDocs.length} current evidence records and {scopeOpenGaps.length} open gaps.</p>
@@ -392,7 +402,7 @@ export default function Reports() {
           </table>
         </div>
         <p className="text-[10.5px] leading-relaxed text-muted">
-          Shared institution-level criteria: C8 Student Support Systems {metrics.criterionCoverage.C8}%; C9 Governance, Institutional Support and Financial Resources {metrics.criterionCoverage.C9}%. These are not duplicated by department. Illustrative program-level marks: {scopeDepts.map((d) => `${d.id} ${metrics.deptScores[d.id] ?? 0}/875`).join(' · ')}.
+          Shared institution-level criteria: C8 Student Support Systems {metrics.criterionCoverage.C8}%; C9 Governance, Institutional Support and Financial Resources {metrics.criterionCoverage.C9}%. These are not duplicated by department. Illustrative program-level marks: {scopeDepts.map((d) => `${d.id} ${metrics.deptScores[d.id] ?? 0}/${metrics.programMaxMarks}`).join(' · ')}.
         </p>
       </div>
     );
@@ -559,7 +569,7 @@ export default function Reports() {
   function renderProgress() {
     const rows = [
       ...recentSnapshots.map((s) => ({ name: s.label, date: s.date, readiness: s.readiness, marks: s.marks, evidence: s.evidenceCount, open: s.gapsOpen, resolved: s.gapsResolved })),
-      { name: 'Month 3 · Final preparation review (live)', date: '2026-12-15', readiness: metrics.readiness, marks: metrics.marks, evidence: metrics.totalDocs, open: metrics.openGaps, resolved: metrics.resolvedGaps },
+      { name: 'Live workspace', date: localDateIso(), readiness: metrics.readiness, marks: metrics.marks, evidence: metrics.totalDocs, open: metrics.openGaps, resolved: metrics.resolvedGaps },
     ];
     const first = recentSnapshots[0];
     return (
@@ -751,11 +761,11 @@ export default function Reports() {
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Academic year" htmlFor="rep-year">
                   <SelectInput id="rep-year" value={config.academicYear} onChange={(e) => update('academicYear', e.target.value)}>
-                    {ACADEMIC_YEARS.map((y) => <option key={y} value={y}>{y.replace('-', '–')}</option>)}
+                    {Array.from(new Set([state.selectedAcademicYear, ...state.docs.map((d) => d.academicYear), ...ACADEMIC_YEARS])).filter(Boolean).map((y) => <option key={y} value={y}>{y.replace('-', '–')}</option>)}
                   </SelectInput>
                 </Field>
                 <Field label="Reporting date" htmlFor="rep-date">
-                  <TextInput id="rep-date" type="date" value={config.reportingDate} onChange={(e) => update('reportingDate', e.target.value || '2026-12-15')} />
+                  <TextInput id="rep-date" type="date" value={config.reportingDate} onChange={(e) => update('reportingDate', e.target.value || localDateIso())} />
                 </Field>
               </div>
 
@@ -852,7 +862,8 @@ export default function Reports() {
                 ))}
               </div>
               {packError && <p role="alert" className="mt-1.5 text-[10.5px] text-wine">{packError}</p>}
-              <Btn variant="secondary" size="sm" icon={FileDown} className="mt-2 w-full" onClick={() => void downloadAuditPack()} disabled={packBusy}>{packBusy ? 'Building audit pack…' : 'Generate audit pack (ZIP)'}</Btn>
+              {!isLivePackScope && <p className="mt-1.5 text-[10.5px] text-muted">Select the current workspace cycle and active framework to generate an audit pack.</p>}
+              <Btn variant="secondary" size="sm" icon={FileDown} className="mt-2 w-full" onClick={() => void downloadAuditPack()} disabled={packBusy || !isLivePackScope}>{packBusy ? 'Building audit pack…' : 'Generate audit pack (ZIP)'}</Btn>
               {lastPack && <p className="mt-1.5 text-[10px] leading-snug text-muted">Downloaded {lastPack.fileName} · {lastPack.files} manifest file(s) · {fmtDateTime(lastPack.at)}</p>}
             </div>
             {lastExport && (
