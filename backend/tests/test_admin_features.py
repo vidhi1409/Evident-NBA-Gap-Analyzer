@@ -201,6 +201,9 @@ def test_erp_connection_and_csv_import_workflow(client, admin, coord):
     assert client.get("/api/erp", headers=hod_headers(client)).status_code == 403
     overview = client.get("/api/erp", headers=admin).json()
     assert len(overview["entitySpecs"]) == 6 and overview["canManage"] is True
+    assert {spec["key"] for spec in overview["entitySpecs"]} == set(overview["recordCounts"])
+    student_spec = next(spec for spec in overview["entitySpecs"] if spec["key"] == "students")
+    assert student_spec["naturalKey"] == "student_id"
     # create CSV connector
     r = client.post("/api/erp/connections", headers=admin, json={"name": "College ERP — CSV export", "kind": "csv", "config": {"note": "nightly export"}})
     assert r.status_code == 200
@@ -219,7 +222,7 @@ def test_erp_connection_and_csv_import_workflow(client, admin, coord):
     r = client.post(
         "/api/erp/imports/preview", headers=admin,
         files={"file": ("students_export.csv", make_csv(csv_text), "text/csv")},
-        data={"entity": "students", "connectionId": conn["id"]},
+        data={"entity": student_spec["key"], "connectionId": conn["id"]},
     )
     assert r.status_code == 200, r.text
     imp = r.json()

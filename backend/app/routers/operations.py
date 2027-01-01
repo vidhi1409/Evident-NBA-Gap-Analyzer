@@ -796,7 +796,7 @@ def erp_overview(user: User = Depends(require_roles("admin", "coordinator")), db
         "connections": [connection_out(c) for c in db.query(ErpConnection).order_by(ErpConnection.created_at.desc()).all()],
         "imports": [import_out(i) for i in db.query(ErpImport).order_by(ErpImport.created_at.desc()).limit(30).all()],
         "syncs": [erp_sync_out(s) for s in db.query(ErpSyncLog).order_by(ErpSyncLog.started_at.desc()).limit(30).all()],
-        "entitySpecs": [{"key": k, **v} for k, v in ERP_ENTITIES.items()],
+        "entitySpecs": [{**spec, "key": entity, "naturalKey": spec["key"]} for entity, spec in ERP_ENTITIES.items()],
         "recordCounts": counts,
         "canManage": user.role == "admin",
         "notice": "No ERP vendor has been finalised. CSV/XLSX imports and the generic read-only REST connector are implemented and tested against isolated synthetic services. A live college ERP connection needs the vendor's API documentation, base URL and authorised credentials. REST sync creates a preview only; an administrator commits it. API keys are stored encrypted on the server.",
