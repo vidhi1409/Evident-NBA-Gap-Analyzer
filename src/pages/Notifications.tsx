@@ -140,7 +140,7 @@ export default function Notifications() {
                       <Badge tone="neutral" className="px-2 py-0.5 text-[9.5px]">{meta.label}</Badge>
                         {unread ? <Badge tone="olive">Unread</Badge> : <span className="text-[11px] font-medium text-muted">Read</span>}
                     </div>
-                    <p className={cn('mt-1.5 text-[12.5px] leading-relaxed', unread ? 'text-charcoal/80' : 'text-muted')}>{n.body}</p>
+                    <p className={cn('mt-1.5 text-[12.5px] leading-relaxed wrap-anywhere', unread ? 'text-charcoal/80' : 'text-muted')}>{n.body}</p>
                     <p className="mt-2 text-[10.5px] text-muted">{fmtRelative(n.createdAt)} · {n.readAt ? `Read ${fmtRelative(n.readAt)}` : 'Not yet read'}</p>
                   </button>
                   <div className="flex shrink-0 flex-col items-end gap-2">

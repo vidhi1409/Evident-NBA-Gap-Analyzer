@@ -208,9 +208,9 @@ export default function Scoring() {
       {error && <div role="alert" className="rounded-control border border-burgundy/25 bg-burgundy/[0.06] px-3 py-2.5 text-[12px] text-wine">{error}</div>}
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="block">
+          <label className="block min-w-0 max-w-full">
           <span className="field-label">{t('Programme scope')}</span>
-          <select className="input h-9 w-auto text-[12px]" value={programmeId} onChange={(e) => setProgrammeId(e.target.value)}>
+            <select className="input h-9 w-auto max-w-full text-[12px]" value={programmeId} onChange={(e) => setProgrammeId(e.target.value)}>
             <option value="all">{t('All programmes')}</option>
             {state.programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>

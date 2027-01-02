@@ -330,7 +330,7 @@ export default function MockVisit() {
         Questions change automatically with open gaps, verified coverage, attainment findings, pending reviews and the eligibility simulation. This is a preparation exercise, not an official NBA expert visit; self-ratings do not predict accreditation outcomes.
       </Callout>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="space-y-4">
           <section className="card overflow-hidden" aria-labelledby="mock-list-title">
             <div className="border-b border-stone/60 bg-cream/45 px-4 py-3.5">

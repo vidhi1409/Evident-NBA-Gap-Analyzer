@@ -255,7 +255,7 @@ export default function Departments() {
       </section>
 
       {/* Ranking + improvement areas + peer benchmark */}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
         <section className="card p-5 sm:p-6" aria-labelledby="dept-rank-title">
           <div className="flex items-start justify-between gap-3">
             <div>

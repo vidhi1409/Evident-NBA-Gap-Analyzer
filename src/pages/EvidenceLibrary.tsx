@@ -447,13 +447,13 @@ export default function EvidenceLibrary() {
           <EmptyState icon={Search} title="No evidence matches these filters" description="Try a different keyword, clear some filters, or upload new evidence." />
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data?.items.map((doc) => (
             <button
               key={doc.id}
               type="button"
               onClick={() => openDoc(doc.id)}
-              className="card flex flex-col p-4 text-left transition-shadow hover:shadow-[var(--shadow-float)]"
+              className="card flex min-w-0 flex-col p-4 text-left transition-shadow hover:shadow-[var(--shadow-float)]"
             >
               <div className="flex items-start gap-2.5">
                 <FileTypeIcon type={doc.fileType} size="md" />

@@ -260,7 +260,7 @@ export default function Milestones() {
       </section>
 
       {/* Snapshot register + focus */}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.75fr)]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.75fr)]">
         <section className="card overflow-hidden" aria-labelledby="ms-register-title">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone/60 bg-cream/45 px-5 py-4">
             <div>

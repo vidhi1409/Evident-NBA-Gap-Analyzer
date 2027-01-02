@@ -238,9 +238,9 @@ export default function DesignSystem() {
       </div>
 
       <Section number="06" title="Data display" description="Numbers use tabular lining figures. Readiness and marks are always visually distinct, and table density stays comfortable.">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {[
                 { value: '68%', label: 'Readiness', sub: 'Verified coverage', cls: 'bg-[#EEF2E6] border-olive-100 text-olive-900' },
                 { value: '640', label: 'Illustrative marks', sub: 'out of 1000 · estimate', cls: 'bg-gold-light/40 border-gold/25 text-[#5f4720]' },
@@ -271,7 +271,7 @@ export default function DesignSystem() {
             </div>
             <div>
               <p className="eyebrow mb-2">Heat-map steps (verified coverage)</p>
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5 min-[420px]:grid-cols-7">
                 {HEATMAP.map((v, i) => (
                   <div key={i} className={cn('block rounded-control px-1 py-3 text-center font-display text-[12px] font-extrabold tabular', v >= 80 ? 'bg-[#4F6334] text-ivory' : v >= 70 ? 'bg-[#71874A] text-ivory' : v >= 62 ? 'bg-[#C7B27A] text-olive-950' : 'bg-[#E5D2A9] text-olive-950')} title={`C${i + 1} · ${v}%`}>
                     <span className="block text-[9px] font-semibold opacity-70">C{i + 1}</span>
@@ -284,7 +284,7 @@ export default function DesignSystem() {
           </div>
 
           <div className="space-y-4">
-            <div className="overflow-hidden rounded-panel border border-stone/70">
+            <div className="overflow-x-auto rounded-panel border border-stone/70">
               <table className="data-table">
                 <thead>
                   <tr><th scope="col">Evidence record</th><th scope="col">Criterion</th><th scope="col" className="text-right">Coverage</th></tr>

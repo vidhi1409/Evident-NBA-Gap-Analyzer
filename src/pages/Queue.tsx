@@ -134,7 +134,7 @@ export default function Queue() {
         </div>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-stone/60 px-4 py-3">
             <h2 className="font-display text-[13px] font-extrabold text-charcoal">{visible.length} document{visible.length === 1 ? '' : 's'}</h2>

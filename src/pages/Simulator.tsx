@@ -176,7 +176,7 @@ export default function Simulator() {
             {' '}Eligibility below is evaluated by the active framework rules on the scenario marks using recorded eligibility inputs. Actual records are never modified by this page.
           </Callout>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.78fr)]">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.78fr)]">
             <section className="card min-w-0 p-5 sm:p-6" aria-labelledby="sim-score-title">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone pb-3">
@@ -280,7 +280,7 @@ export default function Simulator() {
             </section>
           </div>
 
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
             <section className="card p-4 sm:p-5" aria-labelledby="sim-actions-title">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div><p className="eyebrow">Scenario actions</p><h2 id="sim-actions-title" className="section-title mt-1">Select gaps to model</h2><p className="mt-1 text-[12px] text-muted">Every option comes from an open gap record in your visible workspace. Unverified evidence is never counted.</p></div>

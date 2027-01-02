@@ -141,7 +141,7 @@ export default function Settings() {
         Preferences below are saved in the Evident database and recorded in the audit trail where relevant. Language can also be changed from the top bar. Some preferences such as the review threshold are workspace-wide. Official accreditation decisions are never issued by Evident.
       </Callout>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.75fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.75fr)]">
         <div className="space-y-5">
           {/* Workspace context */}
           <section className="card p-5 sm:p-6" aria-labelledby="set-context-title">

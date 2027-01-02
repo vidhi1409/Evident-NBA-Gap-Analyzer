@@ -722,7 +722,7 @@ export default function Reports() {
         Reports use stored workspace and server records and an internal scoring engine. The expected simulated outcome is shown when eligibility rules and inputs are available; an official NBA decision is never issued. The downloadable PDF runs in your browser, and the localized print view uses the selected language.
       </Callout>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
         {/* Configuration */}
         <div className="space-y-4 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7.5rem)] xl:overflow-y-auto xl:pr-1">
           <section className="card p-4 sm:p-5" aria-labelledby="rep-setup-title">
