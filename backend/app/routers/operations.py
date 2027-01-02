@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..database import SessionLocal, get_db
 from ..models import (
     AuditEvent, ClassificationFeedback, Department, Document, DocumentVersion, ErpConnection, ErpImport, ErpRecord, ErpSyncLog,
-    FrameworkVersion, Gap, QualitativeAssessment, Reminder, ScoreCalculation, ScoreInput, SupportMessage,
+    FrameworkVersion, Gap, Program, QualitativeAssessment, Reminder, ScoreCalculation, ScoreInput, SupportMessage,
     SupportTicket, Task, TaskComment, TaskEvidence, User, now_iso,
 )
 from ..schemas import (
@@ -1129,8 +1129,29 @@ def scoring_current(programmeId: str = "", user: User = Depends(get_current_user
     if user.role in ("hod", "faculty"):
         if not user.department_id:
             raise HTTPException(status_code=403, detail="A department must be assigned before viewing scores.")
-        return compute_scores(db, kind="readiness", persist=False, programme_id="all", department_id=user.department_id)
+        query = db.query(Program).filter_by(department_id=user.department_id)
+        selected = query.filter_by(id=programmeId).first() if programmeId and programmeId != "all" else query.order_by(Program.id).first()
+        if not selected:
+            if programmeId and programmeId != "all":
+                raise HTTPException(status_code=403, detail="This programme is outside your department.")
+            return compute_scores(db, kind="readiness", persist=False, programme_id="all", department_id=user.department_id)
+        return compute_scores(db, kind="readiness", persist=False, programme_id=selected.id, evidence_department=user.department_id)
     return compute_scores(db, kind="readiness", persist=False, programme_id=programmeId or None)
+
+
+@router.get("/scoring/programmes")
+def programme_scores(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    programmes = db.query(Program).order_by(Program.name)
+    scoped = user.role in ("hod", "faculty")
+    if scoped:
+        programmes = programmes.filter_by(department_id=user.department_id)
+    items = []
+    for programme in programmes:
+        score = compute_scores(db, persist=False, programme_id=programme.id,
+                               evidence_department=user.department_id if scoped else None)
+        items.append({"programmeId": programme.id, "programmeName": programme.name, "marks": score["marks"],
+                      "maxMarks": score["maxMarks"], "criterionScores": score["criterionScores"]})
+    return {"items": items}
 
 
 @router.get("/scoring/history")
@@ -1178,7 +1199,11 @@ def list_score_inputs(frameworkId: str = "", cycleId: str = "", programmeId: str
     cycle = cycleId or str(get_setting(db, "selectedAcademicYear", "2025-26"))
     q = db.query(ScoreInput).filter(ScoreInput.framework_id == fw.id, ScoreInput.cycle_id == cycle)
     if programmeId:
-        q = q.filter(ScoreInput.programme_id == programmeId)
+        if fw.id == "fw-nba-2026" and programmeId != "ALL":
+            q = q.filter((ScoreInput.programme_id == programmeId) |
+                         ((ScoreInput.programme_id == "ALL") & ScoreInput.key.startswith("shared_", autoescape=True)))
+        else:
+            q = q.filter(ScoreInput.programme_id == programmeId)
     items = [{
         "id": r.id, "frameworkId": r.framework_id, "cycleId": r.cycle_id, "programmeId": r.programme_id,
         "key": r.key, "value": r.value, "unit": r.unit, "source": r.source, "note": r.note,
@@ -1239,6 +1264,8 @@ def set_score_input(body: ScoreInputIn, user: User = Depends(require_roles("coor
         raise HTTPException(status_code=422, detail=f"Input '{key}' must be at most {bounds['max']}.")
     cycle = (body.cycleId or str(get_setting(db, "selectedAcademicYear", "2025-26"))).strip()
     programme = (body.programmeId or "ALL").strip()
+    if fw.id == "fw-nba-2026" and key.startswith("shared_"):
+        programme = "ALL"
     if body.value != body.value or body.value in (float("inf"), float("-inf")):
         raise HTTPException(status_code=422, detail="Input value must be a finite number.")
     row = db.query(ScoreInput).filter(
@@ -1262,7 +1289,8 @@ def set_score_input(body: ScoreInputIn, user: User = Depends(require_roles("coor
     log_audit(db, user, "Scoring input recorded", "Scoring input", f"{fw.id} · {cycle} · {programme} · {key}",
               f"Value set to {body.value:g} {body.unit}. Source: {body.source or 'not stated'}. Used by typed scoring rules for this framework/cycle/programme only.", None)
     db.commit()
-    score = compute_scores(db, kind="readiness", persist=True, created_by=user.name)
+    score = compute_scores(db, kind="readiness", persist=True, created_by=user.name,
+                           programme_id=None if programme == "ALL" else programme)
     db.commit()
     return {"ok": True, "input": {
         "id": row.id, "frameworkId": row.framework_id, "cycleId": row.cycle_id, "programmeId": row.programme_id,
@@ -1314,6 +1342,8 @@ def record_qualitative(body: QualitativeAssessmentIn, user: User = Depends(requi
         raise HTTPException(status_code=422, detail="Add a short rationale for the qualitative assessment.")
     cycle = (body.cycleId or str(get_setting(db, "selectedAcademicYear", "2025-26"))).strip()
     programme = (body.programmeId or "ALL").strip()
+    if fw.id == "fw-nba-2026" and crit.kind == "institution":
+        programme = "ALL"
     row = QualitativeAssessment(
         id=f"QA-{uuid.uuid4().hex[:10]}", framework_id=fw.id, cycle_id=cycle, programme_id=programme,
         criterion_id=crit.code, sub_code=sub, reviewer_id=user.id, reviewer_name=user.name,
@@ -1324,7 +1354,8 @@ def record_qualitative(body: QualitativeAssessmentIn, user: User = Depends(requi
     log_audit(db, user, "Qualitative assessment recorded", "Scoring rule", f"{fw.id} · {crit.code}",
               f"Qualitative evaluation by {user.name} ({user.role}): {body.score:g}/{body.maxScore:g}. Rationale: {body.rationale.strip()[:200]}", None)
     db.commit()
-    score = compute_scores(db, kind="readiness", persist=True, created_by=user.name)
+    score = compute_scores(db, kind="readiness", persist=True, created_by=user.name,
+                           programme_id=None if programme == "ALL" else programme)
     db.commit()
     return {"ok": True, "assessment": {
         "id": row.id, "frameworkId": row.framework_id, "cycleId": row.cycle_id, "programmeId": row.programme_id,

@@ -108,24 +108,10 @@ def _verified_docs_for(docs: list[Document], crit_code: str, dept_id: str, insti
     return verified, pending, duplicates
 
 
-def _lookup_input(db: Session, framework_id: str, cycle_label: str, dept_id: str, programme_id: str, key: str) -> ScoreInput | None:
-    order = [dept_id, programme_id if programme_id and programme_id != "all" else "ALL", "ALL"]
-    seen = set()
-    for prog_key in order:
-        if not prog_key or prog_key in seen:
-            continue
-        seen.add(prog_key)
-        prog_val = "ALL" if prog_key.upper() == "ALL" else prog_key
-        row = db.query(ScoreInput).filter(
-            ScoreInput.framework_id == framework_id, ScoreInput.cycle_id == cycle_label,
-            ScoreInput.programme_id == prog_val, ScoreInput.key == key,
-        ).first()
-        if row is not None:
-            return row
-    return db.query(ScoreInput).filter(
-        ScoreInput.framework_id == framework_id, ScoreInput.cycle_id == cycle_label,
-        ScoreInput.programme_id == "ALL", ScoreInput.key == key,
-    ).first()
+def _lookup_input(inputs, scopes, key, *, legacy=False):
+    legacy_key = re.sub(r"^(api_(first|second|third)_|shared_)", "", key) if legacy else key
+    return next((inputs[(scope, candidate)] for candidate in dict.fromkeys((key, legacy_key))
+                 for scope in scopes if (scope, candidate) in inputs), None)
 
 
 def _doc_ref(d: Document) -> dict:
@@ -133,15 +119,16 @@ def _doc_ref(d: Document) -> dict:
             "subCode": doc_sub_code(d), "sha256": (d.sha256 or "")[:16]}
 
 
-def _evaluate_rule_for_dept(db: Session, rule: dict, crit: FrameworkCriterion, dept_id: str, fw: FrameworkVersion,
-                            cycle_label: str, programme_id: str, docs: list[Document], scenario_gap_ids: set[str],
-                            kind: str) -> dict:
+def _evaluate_rule_for_dept(rule: dict, crit: FrameworkCriterion, dept_id: str, fw: FrameworkVersion,
+                            cycle_label: str, programme_id: str, docs: list[Document], inputs, assessments) -> dict:
     institution = crit.kind == "institution"
     rtype = rule.get("type")
     max_marks = float(rule.get("maxMarks", 0))
     target = str(rule.get("target", crit.code)).upper()
     scope = rule.get("scope", "criterion")
     sub_code = target if scope == "subcriterion" else ""
+    shared_diploma = institution and fw.id == "fw-nba-2026"
+    scopes = ("ALL", "INST") if shared_diploma else (programme_id, dept_id, "ALL")
     base = {
         "ruleId": rule.get("id"), "type": rtype, "title": rule.get("title", ""), "scope": scope,
         "target": target, "departmentId": dept_id, "maxMarks": max_marks,
@@ -201,19 +188,12 @@ def _evaluate_rule_for_dept(db: Session, rule: dict, crit: FrameworkCriterion, d
             "pendingVerificationInfo": bool(pending_refs),
         }
     if rtype == "qualitative":
-        q = db.query(QualitativeAssessment).filter(
-            QualitativeAssessment.framework_id == fw.id, QualitativeAssessment.cycle_id == cycle_label,
-            QualitativeAssessment.criterion_id == crit.code,
-        )
-        if not institution and dept_id:
-            q = q.filter(QualitativeAssessment.programme_id.in_([dept_id, programme_id if programme_id != "all" else dept_id, "ALL"]))
-        else:
-            q = q.filter(QualitativeAssessment.programme_id.in_([programme_id if programme_id != "all" else "ALL", "ALL"]))
-        if sub_code:
-            q = q.filter(QualitativeAssessment.sub_code == sub_code)
-        assessment = q.order_by(QualitativeAssessment.created_at.desc()).first()
+        assessment = next((assessments[(p, crit.code, sub_code)] for p in scopes
+                           if (p, crit.code, sub_code) in assessments), None)
         allowed_roles = rule.get("reviewers") or ["coordinator", "admin"]
         verified, pending, _ = _verified_docs_for(docs, crit.code, dept_id, institution, rule, cycle_label, sub_code)
+        if fw.id == "fw-nba-2026":
+            base.update(evidenceRequired=1, evidenceSatisfied=int(bool(verified)))
         if assessment is None:
             return {
                 **base, "status": "pending_verification", "calculatedMarks": 0.0,
@@ -250,13 +230,16 @@ def _evaluate_rule_for_dept(db: Session, rule: dict, crit: FrameworkCriterion, d
             "pendingVerificationInfo": False,
         }
     # quantitative / attainment
+    verified, pending, _ = _verified_docs_for(docs, crit.code, dept_id, institution, rule, cycle_label, sub_code)
+    if fw.id == "fw-nba-2026":
+        base.update(evidenceRequired=1, evidenceSatisfied=int(bool(verified)))
     inputs_declared = rule.get("inputs") or []
     values: dict[str, float] = {}
     actual: dict[str, dict] = {}
     missing: list[str] = []
     for inp in inputs_declared:
         key = inp["key"]
-        row = _lookup_input(db, fw.id, cycle_label, dept_id, programme_id, key)
+        row = _lookup_input(inputs, scopes, key, legacy=fw.id == "fw-nba-2026")
         if row is not None:
             values[key] = float(row.value)
             actual[key] = {"value": float(row.value), "unit": inp.get("unit", row.unit or ""), "label": inp.get("label", key),
@@ -301,7 +284,6 @@ def _evaluate_rule_for_dept(db: Session, rule: dict, crit: FrameworkCriterion, d
             "explanation": trace.get("error", "The configured calculation could not be evaluated."),
             "pendingVerificationInfo": True,
         }
-    verified, pending, _ = _verified_docs_for(docs, crit.code, dept_id, institution, rule, cycle_label, sub_code)
     return {
         **base, "status": "calculated", "calculatedMarks": marks, "formula": formula,
         "calculationTrace": trace, "eligibility": elig_trace, "eligibilityPassed": True,
@@ -317,7 +299,7 @@ def _evaluate_rule_for_dept(db: Session, rule: dict, crit: FrameworkCriterion, d
 
 def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True, created_by: str = "system",
                    scenario_resolved_gap_ids: list[str] | None = None, programme_id: str | None = None,
-                   department_id: str | None = None) -> dict:
+                   department_id: str | None = None, evidence_department: str | None = None) -> dict:
     """Deterministic scoring under the active working framework.
 
     Separate representations are returned: evidence completeness, internal readiness, provisional marks,
@@ -345,6 +327,15 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
     dept_scope = [department_id] if department_id else _dept_scope(db, programme_id)
     if not dept_scope:
         dept_scope = all_depts
+    program_ids_by_dept: dict[str, list[str]] = {}
+    for prog in db.query(Program).all():
+        program_ids_by_dept.setdefault(prog.department_id, []).append(prog.id)
+    inputs = {(row.programme_id, row.key): row for row in db.query(ScoreInput).filter_by(framework_id=fw.id, cycle_id=cycle_label)}
+    assessments = {}
+    assessment_rows = db.query(QualitativeAssessment).filter_by(framework_id=fw.id, cycle_id=cycle_label)
+    for row in assessment_rows.order_by(QualitativeAssessment.created_at.desc(), QualitativeAssessment.id.desc()):
+        assessments.setdefault((row.programme_id, row.criterion_id, row.sub_code), row)
+        assessments.setdefault((row.programme_id, row.criterion_id, ""), row)
     cells = {(c.department_id, c.criterion_id): c.value for c in db.query(CoverageCell).all()}
     shared = {s.criterion_id: s.value for s in db.query(SharedCoverage).all()}
     bases = {b.criterion_id: b.value for b in db.query(BaseMark).all()}
@@ -352,6 +343,8 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
     docs_query = db.query(Document).filter(Document.deleted_at.is_(None))
     if department_id:
         docs_query = docs_query.filter(Document.department_id == department_id)
+    elif evidence_department:
+        docs_query = docs_query.filter(Document.department_id.in_([evidence_department, "INST"]))
     docs = docs_query.all()
     scenario_ids = set(scenario_resolved_gap_ids or [])
 
@@ -403,7 +396,9 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
                     continue
                 per_dept: list[dict] = []
                 for dept_id in sorted(set(target_depts)):
-                    dr = _evaluate_rule_for_dept(db, rule, crit, dept_id, fw, cycle_label, programme_id, docs, scenario_ids, kind)
+                    programs = program_ids_by_dept.get(dept_id, [])
+                    scope_program = programs[0] if programme_id == "all" and len(programs) == 1 else programme_id
+                    dr = _evaluate_rule_for_dept(rule, crit, dept_id, fw, cycle_label, scope_program, docs, inputs, assessments)
                     per_dept.append(dr)
                 # Aggregate per-department results (mean across applicable departments)
                 marks_mean = round(sum(d["calculatedMarks"] for d in per_dept) / len(per_dept), 2)
@@ -441,9 +436,8 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
                 pending_all.extend(rr["pendingVerification"])
                 evidence_refs.extend(rr["evidenceRefs"])
                 duplicates_excluded += rr.get("duplicatesExcluded", 0)
-                if rule.get("type") == "evidence_requirement":
-                    evidence_total_required += rr.get("evidenceRequired", 0)
-                    evidence_total_satisfied += rr.get("evidenceSatisfied", 0)
+                evidence_total_required += rr.get("evidenceRequired", 0)
+                evidence_total_satisfied += rr.get("evidenceSatisfied", 0)
                 rule_results.append(rr)
             score = round(min(max(rule_marks_total, 0.0), crit.max_marks), 2)
             coverage = round(min(100.0, (score / applicable_rule_max * 100)) if applicable_rule_max else 0.0)
@@ -591,15 +585,7 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
         key = str(inp.get("key") or "")
         if not key:
             continue
-        row = db.query(ScoreInput).filter(
-            ScoreInput.framework_id == fw.id, ScoreInput.cycle_id == cycle_label,
-            ScoreInput.programme_id == (programme_id if programme_id != "all" else "ALL"), ScoreInput.key == key,
-        ).first()
-        if row is None and programme_id != "all":
-            row = db.query(ScoreInput).filter(
-                ScoreInput.framework_id == fw.id, ScoreInput.cycle_id == cycle_label,
-                ScoreInput.programme_id == "ALL", ScoreInput.key == key,
-            ).first()
+        row = _lookup_input(inputs, (programme_id, "ALL"), key)
         eligibility_inputs[key] = float(row.value) if row is not None else None
     if department_id:
         scope_name = "institution criteria" if institution_only else "department"

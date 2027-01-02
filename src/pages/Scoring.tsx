@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, RefreshCw, Save, Scale, Sigma } from '../components/icons';
 import { Badge, Btn, Callout, EmptyState, PageHead, ProgressBar } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
@@ -37,6 +37,7 @@ interface ScoringResult {
 }
 
 interface DeclaredInput { key: string; label: string; unit?: string; required: boolean; ruleId: string; criterionId: string; ruleType: string }
+interface ProgrammeScore { programmeId: string; programmeName: string; marks: number; maxMarks: number; criterionScores: Record<string, number> }
 
 interface ScoreReason {
   criterionId: string; name: string; maxMarks: number; estimatedMarks: number; validatedMarks: number | null;
@@ -72,6 +73,11 @@ export default function Scoring() {
   const user = currentUser!;
   const canEdit = user.role === 'coordinator' || user.role === 'admin';
   const [programmeId, setProgrammeId] = useState(state.selectedProgramId || 'all');
+  const visibleProgrammes = state.programs.filter((p) => canEdit || p.departmentId === user.departmentId);
+  const selectedProgramme = visibleProgrammes.find((p) => p.id === programmeId);
+  const scopeId = selectedProgramme?.id ?? (!canEdit ? visibleProgrammes[0]?.id : undefined) ?? 'all';
+  const [programmeScores, setProgrammeScores] = useState<ProgrammeScore[]>([]);
+  const loadSequence = useRef(0);
   const [scoring, setScoring] = useState<ScoringResult | null>(null);
   const [floatResult, setFloatResult] = useState<ScoringResult | null>(null);
   const [declared, setDeclared] = useState<DeclaredInput[]>([]);
@@ -91,28 +97,36 @@ export default function Scoring() {
     setTraceId(criterionId);
     setTraceError('');
     try {
-      const q = programmeId && programmeId !== 'all' ? `&programmeId=${encodeURIComponent(programmeId)}` : '';
+      const q = scopeId !== 'all' ? `&programmeId=${encodeURIComponent(scopeId)}` : '';
       const res = await api<TraceResult>(`/api/scoring/traceability?criterionId=${encodeURIComponent(criterionId)}${q}`);
       setTrace(res);
     } catch (err) {
       setTrace(null);
       setTraceError(errorMessage(err));
     }
-  }, [programmeId]);
+  }, [scopeId]);
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setError('');
     try {
-      const q = programmeId && programmeId !== 'all' ? `?programmeId=${encodeURIComponent(programmeId)}` : '';
+      const q = `?programmeId=${encodeURIComponent(scopeId)}`;
       const res = await api<ScoringResult>(`/api/scoring/current${q}`);
+      if (sequence !== loadSequence.current) return;
       setScoring(res);
-      const ex = await api<{ criteria: ScoreReason[] }>(`/api/scoring/explain${q ? `?programmeId=${encodeURIComponent(programmeId)}` : ''}`).catch(() => ({ criteria: [] }));
+      const [ex, programmeComparison] = await Promise.all([
+        api<{ criteria: ScoreReason[] }>(`/api/scoring/explain${q}`).catch(() => ({ criteria: [] })),
+        scopeId === 'all' ? api<{ items: ProgrammeScore[] }>('/api/scoring/programmes') : Promise.resolve({ items: [] }),
+      ]);
+      if (sequence !== loadSequence.current) return;
       setExplain(Object.fromEntries(ex.criteria.map((c) => [c.criterionId, c])));
+      setProgrammeScores(programmeComparison.items);
       if (canEdit) {
         const inp = await api<{ items: { key: string; value: number; unit: string; programmeId: string }[]; declaredInputs: DeclaredInput[] }>(
-          `/api/scoring/inputs?programmeId=${encodeURIComponent(programmeId === 'all' ? 'ALL' : programmeId)}`,
+          `/api/scoring/inputs?programmeId=${encodeURIComponent(scopeId === 'all' ? 'ALL' : scopeId)}`,
         ).catch(() => ({ items: [], declaredInputs: [] }));
+        if (sequence !== loadSequence.current) return;
         setDeclared(inp.declaredInputs);
         setInputs(inp.items);
         if (inp.declaredInputs.length && !inputForm.key) {
@@ -120,12 +134,12 @@ export default function Scoring() {
         }
       }
     } catch (err) {
-      setError(errorMessage(err));
+      if (sequence === loadSequence.current) setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programmeId, canEdit]);
+  }, [scopeId, canEdit]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -136,7 +150,7 @@ export default function Scoring() {
       await api('/api/scoring/inputs', {
         method: 'PUT',
         body: {
-          frameworkId: scoring?.frameworkId, cycleId: scoring?.cycleLabel, programmeId: programmeId === 'all' ? 'ALL' : programmeId,
+          frameworkId: scoring?.frameworkId, cycleId: scoring?.cycleLabel, programmeId: scopeId === 'all' ? 'ALL' : scopeId,
           key: inputForm.key, value: Number(inputForm.value), unit: inputForm.unit, source: inputForm.source,
         },
       });
@@ -155,7 +169,7 @@ export default function Scoring() {
       await api('/api/scoring/qualitative', {
         method: 'POST',
         body: {
-          frameworkId: scoring?.frameworkId, cycleId: scoring?.cycleLabel, programmeId: programmeId === 'all' ? 'ALL' : programmeId,
+          frameworkId: scoring?.frameworkId, cycleId: scoring?.cycleLabel, programmeId: scopeId === 'all' ? 'ALL' : scopeId,
           criterionId: qual.criterionId, subCode: qual.subCode || undefined,
           score: Number(qual.score), maxScore: Number(qual.maxScore), rationale: qual.rationale,
         },
@@ -176,7 +190,7 @@ export default function Scoring() {
       const ids = whatIfIds.split(',').map((s) => s.trim()).filter(Boolean);
       const res = await api<ScoringResult>('/api/scoring/what-if', {
         method: 'POST',
-        body: { resolveGapIds: ids, programmeId: programmeId === 'all' ? undefined : programmeId },
+        body: { resolveGapIds: ids, programmeId: scopeId === 'all' ? undefined : scopeId },
       });
       setFloatResult(res);
     } catch (err) {
@@ -210,12 +224,46 @@ export default function Scoring() {
       <div className="flex flex-wrap items-end gap-3">
           <label className="block min-w-0 max-w-full">
           <span className="field-label">{t('Programme scope')}</span>
-            <select className="input h-9 w-auto max-w-full text-[12px]" value={programmeId} onChange={(e) => setProgrammeId(e.target.value)}>
-            <option value="all">{t('All programmes')}</option>
-            {state.programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <select className="input h-9 w-auto max-w-full text-[12px]" value={scopeId} onChange={(e) => {
+              setScoring(null);
+              setExplain({});
+              setTrace(null);
+              setTraceId('');
+              setFloatResult(null);
+              setProgrammeId(e.target.value);
+            }}>
+            {(canEdit || !visibleProgrammes.length) && <option value="all">{t('All programmes')}</option>}
+            {visibleProgrammes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
       </div>
+
+      {scopeId === 'all' && programmeScores.length > 0 && (
+        <section className="card overflow-x-auto" aria-label={t('Programme scores')}>
+          <table className="w-full min-w-[48rem] text-left tabular-nums">
+            <caption className="p-4 text-left font-semibold">{t('Programme scores')}</caption>
+            <thead className="border-y border-border bg-ivory/70">
+              <tr>
+                <th scope="col" className="px-4 py-2">{t('Programme')}</th>
+                {state.criteria.map((c) => <th scope="col" key={c.id} className="px-2 py-2 text-right">{c.id}</th>)}
+                <th scope="col" className="px-4 py-2 text-right">{t('Total')}</th>
+              </tr>
+            </thead>
+            <tbody>{programmeScores.map((row) => (
+              <tr key={row.programmeId} className="border-b border-border last:border-b-0">
+                <th scope="row" className="px-4 py-3 font-medium">
+                  <button type="button" className="text-left underline-offset-4 hover:underline" onClick={() => {
+                    setScoring(null);
+                    setProgrammeId(row.programmeId);
+                  }}>{row.programmeName}</button>
+                </th>
+                {state.criteria.map((c) => <td key={c.id} className="px-2 py-3 text-right">{row.criterionScores[c.id] ?? '—'}</td>)}
+                <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">{row.marks} / {row.maxMarks}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </section>
+      )}
 
       {loading && !scoring ? (
         <div className="card h-40 animate-pulse" />
@@ -232,7 +280,7 @@ export default function Scoring() {
             {[
               { label: t('Evidence completeness'), value: `${scoring.evidenceCompleteness ?? 0}%` },
               { label: t('Internal readiness'), value: `${scoring.internalReadiness ?? scoring.readiness}%` },
-              { label: t('Provisional marks'), value: `${scoring.provisionalMarks ?? scoring.marks} / ${scoring.maxMarks}` },
+              { label: t('Total estimated marks'), value: `${scoring.marks} / ${scoring.maxMarks}` },
               { label: t('Validated marks'), value: `${scoring.validatedMarks ?? 0}` },
               { label: t('Official decision'), value: t('Not issued') },
             ].map((s) => (

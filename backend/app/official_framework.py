@@ -17,14 +17,54 @@ OFFICIAL_FRAMEWORK_ID = "fw-nba-2026"
 OFFICIAL_FRAMEWORK_FILE = Path(__file__).resolve().parent / "official_framework_2026.json"
 
 
+def scoped_input_rules(rules: list[dict]) -> list[dict]:
+    """Give C4 year groups and shared first-year faculty their own input keys."""
+    prefixes = {"NBA-4_3": "api_first_", "NBA-4_4": "api_second_", "NBA-4_5": "api_third_", "NBA-8_2": "shared_"}
+    result = []
+    for rule in rules:
+        prefix = prefixes.get(rule["id"])
+        if not prefix:
+            result.append(rule)
+            continue
+        names = {item["key"]: prefix + item["key"] for item in rule["inputs"] if not item["key"].startswith(prefix)}
+        # These names occur as values in the input declarations and formula references.
+        def replace(value):
+            if isinstance(value, str):
+                return names.get(value, value)
+            if isinstance(value, dict):
+                return {key: replace(item) for key, item in value.items()}
+            if isinstance(value, list):
+                return [replace(item) for item in value]
+            return value
+        scoped = replace(rule)
+        if prefix.startswith("api_"):
+            level = {"api_first_": "First-year", "api_second_": "Second-year", "api_third_": "Third-year"}[prefix]
+            scoped["inputs"] = [
+                {**item, "label": item["label"] if item["label"].startswith(level) else f"{level} · {item['label']}"}
+                for item in scoped["inputs"]
+            ]
+        result.append(scoped)
+    return result
+
+
 def load_official_framework() -> dict:
-    return json.loads(OFFICIAL_FRAMEWORK_FILE.read_text(encoding="utf-8"))
+    data = json.loads(OFFICIAL_FRAMEWORK_FILE.read_text(encoding="utf-8"))
+    for criterion in data["criteria"]:
+        criterion["rules"] = scoped_input_rules(criterion["rules"])
+    return data
 
 
 def ensure_official_framework(db: Session) -> bool:
     """Create the official framework version if absent. Returns True when inserted."""
-    if db.get(models.FrameworkVersion, OFFICIAL_FRAMEWORK_ID) is not None:
-        return False
+    existing = db.get(models.FrameworkVersion, OFFICIAL_FRAMEWORK_ID)
+    if existing is not None:
+        updated = False
+        for criterion in existing.criteria:
+            rules = scoped_input_rules(criterion.rules or [])
+            if rules != criterion.rules:
+                criterion.rules = rules
+                updated = True
+        return updated
     data = load_official_framework()
     fw = models.FrameworkVersion(
         id=data["id"], label=data["label"], sar_version=data["sarVersion"],

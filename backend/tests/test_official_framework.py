@@ -150,12 +150,13 @@ def test_activate_and_score_official_framework_with_manual_inputs_and_assessment
 
     values = {
         "average_er_percent": 75, "average_sr_percent": 80,
-        "x1": 8, "y1": 45, "z1": 50, "x2": 8, "y2": 45, "z2": 50, "x3": 8, "y3": 45, "z3": 50,
         "phd_faculty": 2, "mtech_faculty": 6, "btech_faculty": 4, "required_faculty": 12,
         "faculty_1_to_2_years": 2, "faculty_2_to_3_years": 3, "faculty_3_to_4_years": 4, "faculty_over_4_years": 5,
     }
-    # C5.2 and C8.2 use the same phd/mtech/btech/required keys; C5.3 and C8.2 also share some keys.
-    # Set values per framework/programme scope. C5.2 and C8.2 share keys, so test C5.2 result with these numbers.
+    for cohort_year, mean in (("first", 8), ("second", 7), ("third", 6)):
+        for index in range(1, 4):
+            values.update({f"api_{cohort_year}_x{index}": mean, f"api_{cohort_year}_y{index}": 45,
+                           f"api_{cohort_year}_z{index}": 50})
     for key, value in values.items():
         r = client.put("/api/scoring/inputs", headers=coord, json={
             "frameworkId": "fw-nba-2026", "cycleId": "2025-26", "programmeId": prog,
@@ -182,11 +183,10 @@ def test_activate_and_score_official_framework_with_manual_inputs_and_assessment
     assert rules4["NBA-4_1"]["validationStatus"] == "source_declared"
     assert rules4["NBA-4_2"]["calculatedMarks"] == 16.0
     assert rules4["NBA-4_3"]["calculatedMarks"] == 14.4
-    assert rules4["NBA-4_4"]["calculatedMarks"] == 14.4
-    assert rules4["NBA-4_5"]["calculatedMarks"] == 14.4
+    assert rules4["NBA-4_4"]["calculatedMarks"] == 12.6
+    assert rules4["NBA-4_5"]["calculatedMarks"] == 10.8
     assert rules4["NBA-4_6"]["status"] == "calculated" and rules4["NBA-4_6"]["calculatedMarks"] == 24.0
-    # 18.75 + 16 + 14.4×3 + 24 = 101.95; unrecorded qualitative subcriteria contribute 0 and stay pending.
-    assert breakdown["C4"]["score"] == 101.95
+    assert breakdown["C4"]["score"] == 96.55
     rules5 = {r["ruleId"]: r for r in breakdown["C5"]["rules"]}
     assert rules5["NBA-5_2"]["status"] == "calculated" and rules5["NBA-5_2"]["calculatedMarks"] == 14.0
     assert rules5["NBA-5_3"]["status"] == "calculated" and rules5["NBA-5_3"]["calculatedMarks"] == 8.33
@@ -195,3 +195,16 @@ def test_activate_and_score_official_framework_with_manual_inputs_and_assessment
     assert sc["provisional"] is False
     assert sc["validatedMarks"] > 0
     assert sc["readiness"] < 100
+
+    other_programme = "mech-dip"
+    baseline = client.get("/api/scoring/programmes", headers=coord).json()["items"]
+    totals = {item["programmeId"]: item for item in baseline}
+    assert totals[prog]["maxMarks"] == 1000 and len(totals[prog]["criterionScores"]) == 9
+    assert totals[prog]["marks"] == sc["marks"]
+    changed = client.put("/api/scoring/inputs", headers=coord, json={
+        "programmeId": prog, "key": "api_first_x1", "value": 9.5,
+    })
+    assert changed.status_code == 200
+    final = {item["programmeId"]: item for item in client.get("/api/scoring/programmes", headers=coord).json()["items"]}
+    assert final[prog]["marks"] > totals[prog]["marks"]
+    assert final[other_programme]["marks"] == totals[other_programme]["marks"]
