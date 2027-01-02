@@ -1125,10 +1125,13 @@ def ticket_attachment(ticket_id: str, user: User = Depends(get_current_user), db
 # ===========================================================================
 
 @router.get("/scoring/current")
-def scoring_current(programmeId: str = "", user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def scoring_current(programmeId: str = "", user: User = Depends(get_current_user), db: Session = Depends(get_db),
+                    departmentId: str = ""):
     if user.role in ("hod", "faculty"):
         if not user.department_id:
             raise HTTPException(status_code=403, detail="A department must be assigned before viewing scores.")
+        if get_setting(db, "activeFrameworkId") != "fw-nba-2026":
+            return compute_scores(db, kind="readiness", persist=False, programme_id="all", department_id=user.department_id)
         query = db.query(Program).filter_by(department_id=user.department_id)
         selected = query.filter_by(id=programmeId).first() if programmeId and programmeId != "all" else query.order_by(Program.id).first()
         if not selected:
@@ -1136,7 +1139,10 @@ def scoring_current(programmeId: str = "", user: User = Depends(get_current_user
                 raise HTTPException(status_code=403, detail="This programme is outside your department.")
             return compute_scores(db, kind="readiness", persist=False, programme_id="all", department_id=user.department_id)
         return compute_scores(db, kind="readiness", persist=False, programme_id=selected.id, evidence_department=user.department_id)
-    return compute_scores(db, kind="readiness", persist=False, programme_id=programmeId or None)
+    department = departmentId if departmentId and departmentId.lower() != "all" else None
+    if department and department != "INST" and db.get(Department, department) is None:
+        raise HTTPException(status_code=404, detail="Selected department does not exist.")
+    return compute_scores(db, kind="readiness", persist=False, programme_id=programmeId or None, department_id=department)
 
 
 @router.get("/scoring/programmes")

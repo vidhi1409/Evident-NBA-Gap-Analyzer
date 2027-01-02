@@ -344,7 +344,7 @@ def compute_scores(db: Session, *, kind: str = "readiness", persist: bool = True
     if department_id:
         docs_query = docs_query.filter(Document.department_id == department_id)
     elif evidence_department:
-        docs_query = docs_query.filter(Document.department_id.in_([evidence_department, "INST"]))
+        docs_query = docs_query.filter(Document.department_id == evidence_department)
     docs = docs_query.all()
     scenario_ids = set(scenario_resolved_gap_ids or [])
 

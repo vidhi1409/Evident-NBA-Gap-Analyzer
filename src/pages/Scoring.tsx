@@ -281,7 +281,7 @@ export default function Scoring() {
               { label: t('Evidence completeness'), value: `${scoring.evidenceCompleteness ?? 0}%` },
               { label: t('Internal readiness'), value: `${scoring.internalReadiness ?? scoring.readiness}%` },
               { label: t('Total estimated marks'), value: `${scoring.marks} / ${scoring.maxMarks}` },
-              { label: t('Validated marks'), value: `${scoring.validatedMarks ?? 0}` },
+              { label: t('Marks under validated rules'), value: `${scoring.validatedMarks ?? 0}` },
               { label: t('Official decision'), value: t('Not issued') },
             ].map((s) => (
               <div key={s.label} className="card p-3.5">

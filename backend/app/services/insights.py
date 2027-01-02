@@ -784,21 +784,27 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
         if dept and prog.department_id != dept:
             raise ValueError("Selected programme does not belong to the selected department.")
         dept = prog.department_id
-    scores = compute_scores(db, kind="readiness", persist=False, programme_id=programme_id or "all", department_id=dept)
+    full_diploma_programme = bool(programme_id and fw and fw.id == "fw-nba-2026")
+    scores = compute_scores(db, kind="readiness", persist=False, programme_id=programme_id or "all",
+                            department_id=None if full_diploma_programme else dept)
 
     dq = db.query(Document).filter(Document.deleted_at.is_(None), Document.status == "verified")
     if cycle and cycle not in ("all", "ALL"):
         dq = dq.filter(Document.academic_year == cycle)
-    if dept:
+    if full_diploma_programme:
+        dq = dq.filter(Document.department_id.in_([dept, "INST"]))
+    elif dept:
         dq = dq.filter(Document.department_id == dept)
     docs = dq.order_by(Document.criterion_id, Document.department_id, Document.file_name).all()
 
     gq = db.query(Gap)
-    if dept:
+    if full_diploma_programme:
+        gq = gq.filter(Gap.department_id.in_([dept, "INST"]))
+    elif dept:
         gq = gq.filter(Gap.department_id == dept)
     if framework_codes:
         # Only gaps for criteria that exist in the active framework version are in scope.
-        scope_codes = framework_codes - programme_codes if dept == "INST" else programme_codes if dept else framework_codes
+        scope_codes = framework_codes - programme_codes if dept == "INST" else programme_codes if dept and not full_diploma_programme else framework_codes
         gq = gq.filter(Gap.criterion_id.in_(sorted(scope_codes)))
     gaps = gq.order_by(Gap.criterion_id, Gap.id).all()
 
@@ -850,7 +856,7 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
         "framework": {"id": fw.id if fw else None, "label": fw.label if fw else None,
                       "status": fw.status if fw else None, "validation": scores.get("frameworkValidation")},
         "cycleLabel": cycle, "programmeId": programme_id or "all", "departmentId": dept, "locale": lang,
-        "scope": "institution_criteria" if dept == "INST" else "department" if dept else "institution_programme",
+        "scope": "programme" if full_diploma_programme else "institution_criteria" if dept == "INST" else "department" if dept else "institution_programme",
         "files": [], "checksumAlgorithm": "SHA-256", "excluded": [],
     }
     buf = io.BytesIO()
@@ -892,7 +898,8 @@ def audit_pack(db: Session, user: User, *, programme_id: str | None = None, depa
             "eligibility": scores.get("eligibility"), "expectedSimulatedOutcome": scores.get("expectedSimulatedOutcome"),
             "officialDecision": None, "criterionScores": scores.get("criterionScores"),
             "criterionCoverage": scores.get("criterionCoverage"), "breakdown": scores.get("breakdown"),
-            "explanation": score_explanation(db, user, programme_id=programme_id or "all", department_id=dept, lang=lang),
+            "explanation": score_explanation(db, user, programme_id=programme_id or "all",
+                                             department_id=None if full_diploma_programme else dept, lang=lang),
             "disclaimer": "Internal readiness assessment only. Not an official NBA score or decision.",
         }, indent=2), "application/json")
 

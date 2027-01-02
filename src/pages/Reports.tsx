@@ -58,6 +58,7 @@ type AttDataset = {
 type AttOverview = { datasets: AttDataset[]; totals: { datasets: number; outcomes: number; findings: number; highSeverity: number; needsCorrection: number; consistent: number } };
 type LiveScoring = {
   marks: number; maxMarks: number; readiness: number; mode: string; frameworkId: string; frameworkLabel: string; note?: string;
+  projectedMax: number; criterionScores: Record<string, number>; criterionCoverage: Record<string, number>;
   eligibility?: { status: string; expectedOutcome: string; reason: string; missingInputs: string[]; outcomes: { id: string; label: string; status: string; satisfied: boolean; conditions: { id: string; label: string; passed: boolean; detail: string }[] }[]; source?: string; provisionalDisclaimer?: string };
 };
 
@@ -84,7 +85,7 @@ function StatTile({ value, label, sub, dark = false, gold = false }: { value: st
 }
 
 export default function Reports() {
-  const { state, metrics, currentUser, logReport, refresh, toast } = useStore();
+  const { state, metrics: workspaceMetrics, currentUser, logReport, refresh, toast } = useStore();
   const { lang } = useI18n();
   const user = currentUser!;
   const [config, setConfig] = useState<ReportConfig>(() => ({
@@ -101,7 +102,17 @@ export default function Reports() {
   const isLivePackScope = config.academicYear === state.selectedAcademicYear && config.frameworkId === state.activeFrameworkId;
   const [lastPack, setLastPack] = useState<{ fileName: string; files: number; at: string } | null>(null);
   const [attData, setAttData] = useState<AttOverview | null>(null);
-  const [liveScoring, setLiveScoring] = useState<LiveScoring | null>(null);
+  const [scoringResult, setScoringResult] = useState<{ scope: string; score: LiveScoring } | null>(null);
+  const scoreQuery = config.programId !== 'all'
+    ? `programmeId=${encodeURIComponent(config.programId)}`
+    : `programmeId=all&departmentId=${encodeURIComponent(config.departmentId)}`;
+  const scoreScope = `${config.frameworkId}:${config.academicYear}:${scoreQuery}`;
+  const liveScoring = isLivePackScope && scoringResult?.scope === scoreScope ? scoringResult.score : null;
+  const withScore = (score: LiveScoring | null) => score ? {
+    ...workspaceMetrics, marks: score.marks, maxMarks: score.maxMarks, readiness: score.readiness,
+    projectedMax: score.projectedMax, criterionScores: score.criterionScores, criterionCoverage: score.criterionCoverage,
+  } : workspaceMetrics;
+  const metrics = withScore(liveScoring);
 
   useEffect(() => {
     let alive = true;
@@ -110,10 +121,13 @@ export default function Reports() {
   }, [state.activeFrameworkId]);
 
   useEffect(() => {
+    if (!isLivePackScope) return;
     let alive = true;
-    void api<LiveScoring>('/api/scoring/current').then((r) => { if (alive) setLiveScoring(r); }).catch(() => { if (alive) setLiveScoring(null); });
+    void api<LiveScoring>(`/api/scoring/current?${scoreQuery}`).then((score) => {
+      if (alive) setScoringResult({ scope: scoreScope, score });
+    }).catch(() => { if (alive) setScoringResult(null); });
     return () => { alive = false; };
-  }, [state.activeFrameworkId, state.gaps.length, state.docs.length]);
+  }, [isLivePackScope, scoreQuery, scoreScope, state.gaps.length, state.docs.length]);
 
   const typeDef = REPORT_TYPES.find((t) => t.id === config.type) ?? REPORT_TYPES[0];
   const framework = state.frameworkVersions.find((f) => f.id === config.frameworkId) ?? state.frameworkVersions[0] ?? null;
@@ -237,9 +251,10 @@ export default function Reports() {
     }
     setGenerating(true);
     setError(null);
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
       try {
-        const result = generateReadinessPdf(state, metrics, config, user, supplementary);
+        const score = isLivePackScope ? await api<LiveScoring>(`/api/scoring/current?${scoreQuery}`) : null;
+        const result = generateReadinessPdf(state, withScore(score), config, user, { ...supplementary, scoring: score });
         const scopeText = scopeDeptId === 'all' ? 'All departments' : scopeLabel;
         logReport(reportTitle(config.type), `${config.sections.length} sections · scope: ${scopeText} · reporting date ${config.reportingDate} · ${result.pages} pages. Generated in browser from current workspace and server records; internal readiness assessment only.`);
         setLastExport({ ...result, at: new Date().toISOString() });

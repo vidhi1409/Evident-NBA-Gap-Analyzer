@@ -142,7 +142,11 @@ def _new_dept_programme(client, admin):
     return "ROBO", pid
 
 
-def test_activate_and_score_official_framework_with_manual_inputs_and_assessment(client, admin, coord):
+def test_activate_and_score_official_framework_with_manual_inputs_and_assessment(client, admin, coord, hod):
+    import io
+    import json
+    import zipfile
+
     dept, prog = _new_dept_programme(client, admin)
     act = client.post("/api/frameworks/fw-nba-2026/activate", headers=admin, json={"cycleId": "2025-26"})
     assert act.status_code == 200, act.text
@@ -208,3 +212,16 @@ def test_activate_and_score_official_framework_with_manual_inputs_and_assessment
     final = {item["programmeId"]: item for item in client.get("/api/scoring/programmes", headers=coord).json()["items"]}
     assert final[prog]["marks"] > totals[prog]["marks"]
     assert final[other_programme]["marks"] == totals[other_programme]["marks"]
+    own_programmes = client.get("/api/scoring/programmes", headers=hod).json()["items"]
+    assert own_programmes and prog not in {item["programmeId"] for item in own_programmes}
+    own_score = client.get(f"/api/scoring/current?programmeId={own_programmes[0]['programmeId']}", headers=hod)
+    assert own_score.status_code == 200 and own_score.json()["maxMarks"] == 1000
+    assert client.get(f"/api/scoring/current?programmeId={prog}", headers=hod).status_code == 403
+    exported = client.post("/api/reports/audit-pack", headers=coord, json={
+        "programmeId": prog, "departmentId": dept, "includeEvidence": False,
+    })
+    assert exported.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as pack:
+        report = json.loads(pack.read("readiness_report.json"))
+        assert report["maxMarks"] == 1000 and report["marks"] == final[prog]["marks"]
+        assert len(report["explanation"]["criteria"]) == 9
